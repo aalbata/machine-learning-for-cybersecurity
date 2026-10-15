@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 5b. A neural detector and an autoencoder | Machine Learning for Cybersecurity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+MathJax = {
+  tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  svg: { fontCache: "global" }
+};
+</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<div class="topbar"><a href="../index.html">Machine Learning for Cybersecurity</a><a class="gh" href="https://github.com/aalbata/machine-learning-for-cybersecurity">Source on GitHub</a></div>
+<main id="content">
+<header>
+  <p class="kicker"><a href="index.html">Unit 5</a> &middot; Lab 5b</p>
+  <h1>A neural detector and an autoencoder</h1>
+  <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
+</header>
+<div class="labcard"><p class="labcard-kind">Lab 5b</p><p class="labcard-title"><a href="../unit-05/lab05-mlp-autoencoder.html">A neural detector and an autoencoder</a></p><p class="labcard-links"><a href="https://colab.research.google.com/github/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-05/lab05-mlp-autoencoder.ipynb">Open in Colab</a><a href="../unit-05/lab05-mlp-autoencoder.html">Read with outputs</a><a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-05/lab05-mlp-autoencoder.ipynb">Notebook on GitHub</a><span>About 2 minutes to run on a laptop CPU</span></p></div><pre class="nbcode"><code># On Google Colab, install the scikit-learn version the course was built with.
+# On your own computer, install requirements.txt instead; this cell then does nothing.
+import subprocess, sys
+if &quot;google.colab&quot; in sys.modules:
+    subprocess.run([sys.executable, &quot;-m&quot;, &quot;pip&quot;, &quot;install&quot;, &quot;-q&quot;, &quot;scikit-learn==1.9.0&quot;], check=True)</code></pre>
+<h1 id="lab-5b-a-neural-detector-and-an-autoencoder">Lab 5b. A neural detector and an autoencoder</h1>
+<p>This lab trains neural networks on the course dataset with PyTorch, first a supervised multilayer perceptron (MLP) and then an autoencoder that sees only normal traffic. Everything runs on the CPU in a few minutes, and every random choice is seeded, so a rerun prints the same numbers.</p>
+<p>You will:</p>
+<ol>
+<li>prepare features and a time-ordered split with a validation slice taken from the end of the training period;</li>
+<li>train an MLP, plot its training and validation loss per epoch, and compare its average precision (AP) with logistic regression;</li>
+<li>compare plain SGD, SGD with momentum and Adam on the same network;</li>
+<li>weight the loss for class imbalance and see what changes;</li>
+<li>provoke overfitting with a large network on a small training subset, and apply early stopping, weight decay and dropout;</li>
+<li>train an autoencoder on normal records, compare its reconstruction error with PCA and an isolation forest, and set a threshold from an alert budget.</li>
+</ol>
+<p>The data is synthetic (see <code>data/make_dataset.py</code> and Lesson 1.3).</p>
+<pre class="nbcode"><code>import math
+import os
+import warnings
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import torch
+from torch import nn
+
+from sklearn.decomposition import PCA
+from sklearn.ensemble import IsolationForest
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import average_precision_score
+from sklearn.preprocessing import StandardScaler
+
+warnings.filterwarnings(&quot;ignore&quot;)
+torch.set_num_threads(4)
+torch.manual_seed(0)
+rng = np.random.default_rng(5)
+
+LOCAL = &quot;../../data/flows.csv&quot;
+URL = &quot;https://raw.githubusercontent.com/aalbata/machine-learning-for-cybersecurity/main/data/flows.csv&quot;
+flows = pd.read_csv(LOCAL if os.path.exists(LOCAL) else URL).drop_duplicates().reset_index(drop=True)
+print(f&quot;records after removing exact duplicates: {len(flows):,}&quot;)</code></pre>
+<pre class="nbout">records after removing exact duplicates: 36,770
+</pre>
+<h2 id="1-features-and-split">1. Features and split</h2>
+<p>Neural networks are trained by gradient descent, which converges slowly when features have very different scales, so every numeric feature is standardized after a <code>log1p</code> transform of the heavy-tailed ones. The service and protocol are one-hot encoded. As in every lab, <code>label</code>, <code>attack_type</code> and <code>ticket_opened</code> are not features.</p>
+<p>Days 0 to 7 are used for fitting, days 8 and 9 for validation (the end of the training period, so the validation data comes after the data the model learns from), and days 10 to 13 for the final test. Scalers are fitted on days 0 to 7 only.</p>
+<pre class="nbcode"><code>LOG_COLS = [&quot;duration&quot;, &quot;src_bytes&quot;, &quot;dst_bytes&quot;, &quot;packets&quot;, &quot;count&quot;, &quot;srv_count&quot;, &quot;dst_host_count&quot;]
+PLAIN_COLS = [&quot;failed_logins&quot;, &quot;serror_rate&quot;, &quot;rerror_rate&quot;, &quot;same_srv_rate&quot;]
+numeric = np.column_stack([np.log1p(flows[LOG_COLS].to_numpy(float)), flows[PLAIN_COLS].to_numpy(float)])
+hour = flows[[&quot;hour&quot;]].to_numpy(float)
+onehot = pd.get_dummies(flows[[&quot;service&quot;, &quot;protocol&quot;]]).to_numpy(float)
+
+fit_m = (flows[&quot;day&quot;] &lt;= 7).to_numpy()
+val_m = flows[&quot;day&quot;].isin([8, 9]).to_numpy()
+test_m = (flows[&quot;day&quot;] &gt;= 10).to_numpy()
+y = flows[&quot;label&quot;].to_numpy().astype(np.float32)
+
+sc = StandardScaler().fit(np.column_stack([numeric, hour])[fit_m])
+X = np.column_stack([sc.transform(np.column_stack([numeric, hour])), onehot]).astype(np.float32)
+X_fit, X_val, X_test = X[fit_m], X[val_m], X[test_m]
+y_fit, y_val, y_test = y[fit_m], y[val_m], y[test_m]
+for name, yy in ((&quot;fit&quot;, y_fit), (&quot;validation&quot;, y_val), (&quot;test&quot;, y_test)):
+    print(f&quot;{name:&lt;10} {len(yy):6,} records, {int(yy.sum()):4d} attacks&quot;)
+print(&quot;features:&quot;, X.shape[1])</code></pre>
+<pre class="nbout">fit        21,056 records,  515 attacks
+validation  5,219 records,   93 attacks
+test       10,495 records,  432 attacks
+features: 22
+</pre>
+<h2 id="2-a-baseline-and-an-mlp">2. A baseline and an MLP</h2>
+<p>Logistic regression on the same features is the baseline. The MLP has two hidden layers of 64 ReLU units and one output unit whose value is a logit; <code>BCEWithLogitsLoss</code> applies the sigmoid and the cross-entropy together, which is numerically safer than doing them separately.</p>
+<p>One epoch is one pass over the fitting data in mini-batches of 256. With <span class="arithmatex">\(N\)</span> records and batch size <span class="arithmatex">\(B\)</span>, an epoch has <span class="arithmatex">\(\lceil N/B \rceil\)</span> iterations, because the last batch is smaller.</p>
+<pre class="nbcode"><code>logreg = LogisticRegression(max_iter=3000).fit(X_fit, y_fit)
+ap_logreg = average_precision_score(y_test, logreg.decision_function(X_test))
+print(f&quot;logistic regression, test AP: {ap_logreg:.3f}&quot;)
+
+BATCH = 256
+iters_per_epoch = math.ceil(len(X_fit) / BATCH)
+print(f&quot;N = {len(X_fit)}, B = {BATCH}: {iters_per_epoch} iterations per epoch &quot;
+      f&quot;({len(X_fit) // BATCH} full batches and one of {len(X_fit) % BATCH})&quot;)</code></pre>
+<pre class="nbout">logistic regression, test AP: 0.543
+N = 21056, B = 256: 83 iterations per epoch (82 full batches and one of 64)
+</pre>
+<pre class="nbcode"><code>def make_mlp(width, depth=2, dropout=0.0, d_in=X.shape[1]):
+    layers, d = [], d_in
+    for _ in range(depth):
+        layers += [nn.Linear(d, width), nn.ReLU()]
+        if dropout:
+            layers.append(nn.Dropout(dropout))
+        d = width
+    layers.append(nn.Linear(d, 1))
+    return nn.Sequential(*layers)
+
+def evaluate(net, Xa, ya, lossf):
+    net.eval()
+    with torch.no_grad():
+        logits = net(torch.from_numpy(Xa)).squeeze(1)
+        return lossf(logits, torch.from_numpy(ya)).item(), logits.numpy()
+
+def train(net, Xtr, ytr, epochs, batch, opt, pos_weight=None, seed=0):
+    &quot;&quot;&quot;Mini-batch training. Returns per-epoch training and validation loss and the weights
+    of the epoch with the lowest validation loss.&quot;&quot;&quot;
+    g = torch.Generator().manual_seed(seed)
+    pw = None if pos_weight is None else torch.tensor(pos_weight)
+    train_lossf = nn.BCEWithLogitsLoss(pos_weight=pw)
+    plain_lossf = nn.BCEWithLogitsLoss()
+    Xt, yt = torch.from_numpy(Xtr), torch.from_numpy(ytr)
+    hist = {&quot;train&quot;: [], &quot;val&quot;: []}
+    best = (float(&quot;inf&quot;), None, -1)
+    for epoch in range(epochs):
+        net.train()
+        perm = torch.randperm(len(Xt), generator=g)
+        for i in range(0, len(Xt), batch):
+            idx = perm[i:i + batch]
+            opt.zero_grad()
+            loss = train_lossf(net(Xt[idx]).squeeze(1), yt[idx])
+            loss.backward()
+            opt.step()
+        tr_loss, _ = evaluate(net, Xtr, ytr, plain_lossf)
+        va_loss, _ = evaluate(net, X_val, y_val, plain_lossf)
+        hist[&quot;train&quot;].append(tr_loss)
+        hist[&quot;val&quot;].append(va_loss)
+        if va_loss &lt; best[0]:
+            best = (va_loss, {k: v.clone() for k, v in net.state_dict().items()}, epoch + 1)
+    return hist, best
+
+def test_ap(net):
+    _, logits = evaluate(net, X_test, y_test, nn.BCEWithLogitsLoss())
+    return average_precision_score(y_test, logits), logits
+
+EPOCHS = 30
+torch.manual_seed(0)
+mlp = make_mlp(64)
+hist_mlp, best_mlp = train(mlp, X_fit, y_fit, EPOCHS, BATCH, torch.optim.Adam(mlp.parameters(), lr=1e-3))
+ap_mlp_last, logits_last = test_ap(mlp)
+mlp.load_state_dict(best_mlp[1])
+ap_mlp_best, logits_mlp = test_ap(mlp)
+print(f&quot;lowest validation loss {best_mlp[0]:.4f} at epoch {best_mlp[2]}&quot;)
+print(f&quot;MLP test AP: after {EPOCHS} epochs {ap_mlp_last:.3f}, at the best validation epoch {ap_mlp_best:.3f}&quot;)
+
+fig, ax = plt.subplots(figsize=(6, 3))
+ax.plot(range(1, EPOCHS + 1), hist_mlp[&quot;train&quot;], label=&quot;training&quot;)
+ax.plot(range(1, EPOCHS + 1), hist_mlp[&quot;val&quot;], label=&quot;validation&quot;)
+ax.set_xlabel(&quot;epoch&quot;); ax.set_ylabel(&quot;cross-entropy&quot;); ax.legend()
+plt.show()</code></pre>
+<pre class="nbout">lowest validation loss 0.0261 at epoch 28
+MLP test AP: after 30 epochs 0.598, at the best validation epoch 0.598
+</pre>
+<img class="nbimg" src="img/lab05-mlp-autoencoder-1.png" alt="Plot produced by the cell above" loading="lazy">
+<p>The validation loss falls with the training loss and reaches its lowest value near the end of the 30 epochs (the cell prints the epoch), so with about 21,000 records this network has not started to overfit in a way that early stopping would correct. Compare the AP of the MLP with that of logistic regression above before concluding that the extra capacity is worth its cost.</p>
+<p>Which families does the MLP find? The test period contains <code>c2beacon</code>, which the model has never seen.</p>
+<pre class="nbcode"><code>test_types = flows.loc[test_m, &quot;attack_type&quot;].to_numpy()
+order = np.argsort(-logits_mlp, kind=&quot;stable&quot;)
+top100 = np.zeros(len(order), bool)
+top100[order[:100]] = True
+mlp_family_recall = {f: float(top100[test_types == f].mean()) for f in sorted(set(test_types) - {&quot;normal&quot;})}
+print(&quot;recall per family among the 100 highest-scored test records:&quot;, {k: round(v, 2) for k, v in mlp_family_recall.items()})</code></pre>
+<pre class="nbout">recall per family among the 100 highest-scored test records: {&#x27;bruteforce&#x27;: 0.61, &#x27;c2beacon&#x27;: 0.0, &#x27;dos&#x27;: 0.7, &#x27;exfil&#x27;: 0.03, &#x27;scan&#x27;: 0.15}
+</pre>
+<h2 id="3-optimizers">3. Optimizers</h2>
+<p>The same network, from the same initial weights as the MLP above, trained with two further optimizers for 30 epochs. The Adam run is the MLP of section 2. The learning rates are common starting points, not tuned values.</p>
+<pre class="nbcode"><code>opt_specs = {
+    &quot;SGD, lr 0.1&quot;: lambda p: torch.optim.SGD(p, lr=0.1),
+    &quot;SGD with momentum 0.9, lr 0.01&quot;: lambda p: torch.optim.SGD(p, lr=0.01, momentum=0.9),
+}
+opt_hist = {&quot;Adam, lr 0.001&quot;: hist_mlp}
+opt_ap = {&quot;Adam, lr 0.001&quot;: ap_mlp_last}
+for name, make_opt in opt_specs.items():
+    torch.manual_seed(0)
+    net = make_mlp(64)                    # the same initial weights as the MLP of section 2
+    h, _ = train(net, X_fit, y_fit, EPOCHS, BATCH, make_opt(net.parameters()))
+    opt_hist[name] = h
+    opt_ap[name] = test_ap(net)[0]
+for name, h in opt_hist.items():
+    print(f&quot;{name:&lt;32} training loss after 1 epoch {h[&#x27;train&#x27;][0]:.4f}, after {EPOCHS} {h[&#x27;train&#x27;][-1]:.4f}; &quot;
+          f&quot;validation {h[&#x27;val&#x27;][-1]:.4f}; test AP {opt_ap[name]:.3f}&quot;)</code></pre>
+<pre class="nbout">Adam, lr 0.001                   training loss after 1 epoch 0.0672, after 30 0.0086; validation 0.0290; test AP 0.598
+SGD, lr 0.1                      training loss after 1 epoch 0.0855, after 30 0.0211; validation 0.0383; test AP 0.598
+SGD with momentum 0.9, lr 0.01   training loss after 1 epoch 0.0975, after 30 0.0213; validation 0.0371; test AP 0.593
+</pre>
+<h2 id="4-weighting-the-loss-for-class-imbalance">4. Weighting the loss for class imbalance</h2>
+<p>Attacks are about 2.5% of the fitting data. Setting <code>pos_weight</code> to the ratio of normal to attack records makes the attack records, taken together, count as much in the loss as all normal records together. This shifts the predicted probabilities upward for attacks, which changes what a fixed threshold of 0.5 does; it need not change the ranking much.</p>
+<pre class="nbcode"><code>pos_weight = float((y_fit == 0).sum() / (y_fit == 1).sum())
+torch.manual_seed(0)
+mlp_w = make_mlp(64)
+train(mlp_w, X_fit, y_fit, EPOCHS, BATCH, torch.optim.Adam(mlp_w.parameters(), lr=1e-3), pos_weight=pos_weight)
+ap_weighted, logits_w = test_ap(mlp_w)
+# The unweighted model is the MLP of section 2 after its last epoch.
+ap_unweighted, logits_u = ap_mlp_last, logits_last
+
+def at_half(logits):
+    pred = logits &gt; 0                     # probability above 0.5
+    tp = int((pred &amp; (y_test == 1)).sum()); fp = int((pred &amp; (y_test == 0)).sum())
+    return tp, fp, tp / max(tp + fp, 1), tp / int(y_test.sum())
+
+tp_u, fp_u, prec_u, rec_u = at_half(logits_u)
+tp_w, fp_w, prec_w, rec_w = at_half(logits_w)
+print(f&quot;pos_weight = {pos_weight:.1f}&quot;)
+print(f&quot;unweighted: AP {ap_unweighted:.3f}; at 0.5: {tp_u + fp_u} alerts, precision {prec_u:.2f}, recall {rec_u:.2f}&quot;)
+print(f&quot;weighted:   AP {ap_weighted:.3f}; at 0.5: {tp_w + fp_w} alerts, precision {prec_w:.2f}, recall {rec_w:.2f}&quot;)</code></pre>
+<pre class="nbout">pos_weight = 39.9
+unweighted: AP 0.598; at 0.5: 211 alerts, precision 0.99, recall 0.48
+weighted:   AP 0.604; at 0.5: 288 alerts, precision 0.83, recall 0.55
+</pre>
+<h2 id="5-overfitting-and-three-remedies">5. Overfitting and three remedies</h2>
+<p>To make overfitting visible we give a large network (two hidden layers of 256 units, about 72,000 parameters) only 600 records from the fitting period and train it full-batch for 200 epochs, so each epoch is a single iteration. Then we repeat the run with weight decay and with dropout. The validation set is the same as before.</p>
+<pre class="nbcode"><code>small = rng.choice(len(X_fit), 600, replace=False)
+Xs, ys = X_fit[small], y_fit[small]
+print(f&quot;small training set: {len(ys)} records, {int(ys.sum())} attacks&quot;)
+BIG_EPOCHS = 200
+variants = {&quot;no regularization&quot;: {}, &quot;weight decay 0.01&quot;: {&quot;wd&quot;: 1e-2}, &quot;dropout 0.5&quot;: {&quot;dropout&quot;: 0.5}}
+over = {}
+for name, cfg in variants.items():
+    torch.manual_seed(0)
+    net = make_mlp(256, dropout=cfg.get(&quot;dropout&quot;, 0.0))
+    opt = torch.optim.Adam(net.parameters(), lr=1e-3, weight_decay=cfg.get(&quot;wd&quot;, 0.0))
+    h, best = train(net, Xs, ys, BIG_EPOCHS, len(Xs), opt)
+    ap_last = test_ap(net)[0]
+    net.load_state_dict(best[1])
+    ap_best = test_ap(net)[0]
+    over[name] = {&quot;hist&quot;: h, &quot;best_epoch&quot;: best[2], &quot;best_val&quot;: best[0], &quot;ap_last&quot;: ap_last, &quot;ap_best&quot;: ap_best}
+    print(f&quot;{name:&lt;18} final training loss {h[&#x27;train&#x27;][-1]:.4f}, final validation loss {h[&#x27;val&#x27;][-1]:.4f}, &quot;
+          f&quot;lowest validation loss {best[0]:.4f} at epoch {best[2]}; test AP final {ap_last:.3f}, early-stopped {ap_best:.3f}&quot;)
+n_big_params = sum(p.numel() for p in make_mlp(256).parameters())
+print(&quot;parameters in the large network:&quot;, n_big_params)
+
+fig, ax = plt.subplots(figsize=(7, 3.2))
+for name, o in over.items():
+    ax.plot(o[&quot;hist&quot;][&quot;val&quot;], label=f&quot;validation, {name}&quot;)
+ax.plot(over[&quot;no regularization&quot;][&quot;hist&quot;][&quot;train&quot;], color=&quot;k&quot;, lw=1, label=&quot;training, no regularization&quot;)
+ax.set_xlabel(&quot;epoch&quot;); ax.set_ylabel(&quot;cross-entropy&quot;); ax.set_ylim(0, 0.25); ax.legend(fontsize=8)
+plt.show()</code></pre>
+<pre class="nbout">small training set: 600 records, 19 attacks
+</pre>
+<pre class="nbout">no regularization  final training loss 0.0008, final validation loss 0.0874, lowest validation loss 0.0537 at epoch 53; test AP final 0.553, early-stopped 0.526
+</pre>
+<pre class="nbout">weight decay 0.01  final training loss 0.0278, final validation loss 0.0529, lowest validation loss 0.0529 at epoch 200; test AP final 0.517, early-stopped 0.517
+</pre>
+<pre class="nbout">dropout 0.5        final training loss 0.0040, final validation loss 0.0789, lowest validation loss 0.0554 at epoch 65; test AP final 0.544, early-stopped 0.517
+parameters in the large network: 71937
+</pre>
+<img class="nbimg" src="img/lab05-mlp-autoencoder-2.png" alt="Plot produced by the cell above" loading="lazy">
+<p>Without regularization the training loss falls toward zero while the validation loss reaches a minimum early and then rises, because the network is memorizing its 600 records. Early stopping keeps the weights from the epoch of lowest validation loss. Weight decay and dropout change the shape of the validation curve; read the printed numbers to see by how much, and notice that a lower validation loss does not always mean a higher test AP. Cross-entropy also measures how confident the scores are, while AP depends only on their order.</p>
+<h2 id="6-an-autoencoder-trained-on-normal-traffic">6. An autoencoder trained on normal traffic</h2>
+<p>The autoencoder sees the eleven numeric features of Lab 4 (no one-hot columns, no hour), standardized with statistics of the normal fitting records. It compresses each record to 3 numbers and reconstructs it; the anomaly score of a record is its squared reconstruction error. It is trained only on normal records from days 0 to 7, and its validation loss is measured on normal records from days 8 and 9.</p>
+<pre class="nbcode"><code>normal_fit = fit_m &amp; (y == 0)
+normal_val = val_m &amp; (y == 0)
+sc_ae = StandardScaler().fit(numeric[normal_fit])
+N_all = sc_ae.transform(numeric).astype(np.float32)
+A_fit, A_val, A_test = N_all[normal_fit], N_all[normal_val], N_all[test_m]
+CODE = 3
+
+def make_ae(d=A_fit.shape[1], hidden=32, code=CODE, linear=False):
+    act = nn.Identity() if linear else nn.ReLU()
+    return nn.Sequential(nn.Linear(d, hidden), act, nn.Linear(hidden, code),
+                         nn.Linear(code, hidden), act, nn.Linear(hidden, d))
+
+def train_ae(net, epochs=60, seed=0):
+    g = torch.Generator().manual_seed(seed)
+    opt = torch.optim.Adam(net.parameters(), lr=1e-3)
+    Xt, Xv = torch.from_numpy(A_fit), torch.from_numpy(A_val)
+    hist = {&quot;train&quot;: [], &quot;val&quot;: []}
+    for epoch in range(epochs):
+        net.train()
+        perm = torch.randperm(len(Xt), generator=g)
+        for i in range(0, len(Xt), BATCH):
+            b = Xt[perm[i:i + BATCH]]
+            opt.zero_grad()
+            loss = ((net(b) - b) ** 2).mean()
+            loss.backward()
+            opt.step()
+        net.eval()
+        with torch.no_grad():
+            hist[&quot;train&quot;].append(((net(Xt) - Xt) ** 2).mean().item())
+            hist[&quot;val&quot;].append(((net(Xv) - Xv) ** 2).mean().item())
+    return hist
+
+def recon_error(net, A):
+    net.eval()
+    with torch.no_grad():
+        t = torch.from_numpy(A)
+        return ((net(t) - t) ** 2).sum(dim=1).numpy()
+
+torch.manual_seed(0)
+ae = make_ae()
+hist_ae = train_ae(ae)
+score_ae = recon_error(ae, A_test)
+ap_ae = average_precision_score(y_test, score_ae)
+print(f&quot;autoencoder: validation MSE per feature {hist_ae[&#x27;val&#x27;][-1]:.4f}, test AP {ap_ae:.3f}&quot;)</code></pre>
+<pre class="nbout">autoencoder: validation MSE per feature 0.1034, test AP 0.366
+</pre>
+<p>For comparison, PCA with 3 components fitted to the same records gives a linear reconstruction, and an isolation forest is trained on the same records with the same features.</p>
+<pre class="nbcode"><code>pca3 = PCA(n_components=CODE).fit(A_fit)
+def pca_error(A):
+    return ((A - pca3.inverse_transform(pca3.transform(A))) ** 2).sum(axis=1)
+score_pca = pca_error(A_test)
+ap_pca = average_precision_score(y_test, score_pca)
+iso = IsolationForest(n_estimators=200, random_state=0).fit(A_fit)
+score_iso = -iso.score_samples(A_test)
+ap_iso = average_precision_score(y_test, score_iso)
+pca_val_mse = float(pca_error(A_val).mean() / A_val.shape[1])
+print(f&quot;PCA (3 components): validation MSE per feature {pca_val_mse:.4f}, test AP {ap_pca:.3f}&quot;)
+print(f&quot;isolation forest: test AP {ap_iso:.3f}&quot;)
+print(f&quot;base rate in the test period: {y_test.mean():.3f}&quot;)</code></pre>
+<pre class="nbout">PCA (3 components): validation MSE per feature 0.3456, test AP 0.323
+isolation forest: test AP 0.387
+base rate in the test period: 0.041
+</pre>
+<p>The nonlinear autoencoder reconstructs normal validation records with a smaller error than PCA. Whether that makes it a better detector is a separate question, which the AP values answer for this data.</p>
+<h2 id="7-a-linear-autoencoder-learns-the-principal-subspace">7. A linear autoencoder learns the principal subspace</h2>
+<p>Remove the ReLUs and the autoencoder is a composition of linear maps, so its reconstruction is a rank-3 linear map of the input. Baldi and Hornik (1989) showed that the minimum of the squared error is then the projection onto the subspace of the first three principal components. We train one and measure the principal angles between the subspace spanned by its decoder and the PCA subspace (0 degrees means the subspaces coincide).</p>
+<pre class="nbcode"><code>torch.manual_seed(0)
+lin = make_ae(linear=True)
+hist_lin = train_ae(lin, epochs=40)
+# The decoder maps the 3-dimensional code to the output through two linear layers (biases aside).
+dec = (lin[5].weight @ lin[3].weight).detach().numpy().astype(np.float64)   # 11 x 3
+q_dec, _ = np.linalg.qr(dec)
+q_pca, _ = np.linalg.qr(pca3.components_.T)
+cosines = np.clip(np.linalg.svd(q_dec.T @ q_pca, compute_uv=False), -1, 1)
+angles = np.degrees(np.arccos(cosines))
+print(f&quot;linear autoencoder validation MSE per feature {hist_lin[&#x27;val&#x27;][-1]:.4f} (PCA {pca_val_mse:.4f})&quot;)
+print(&quot;principal angles between the two subspaces (degrees):&quot;, np.round(angles, 2))</code></pre>
+<pre class="nbout">linear autoencoder validation MSE per feature 0.3459 (PCA 0.3456)
+principal angles between the two subspaces (degrees): [0.27 0.7  1.09]
+</pre>
+<h2 id="8-score-distributions-and-a-threshold-from-the-alert-budget">8. Score distributions and a threshold from the alert budget</h2>
+<p>A threshold turns scores into alerts. Rather than guessing a "normal" error level, we take the alert budget of Lab 4, 25 alerts per day or 100 over the four test days, and set the threshold at the 100th highest test score. In deployment you would set it from the scores of a recent period of the same length.</p>
+<pre class="nbcode"><code>BUDGET = 100
+def at_budget(score):
+    thr = np.sort(score)[::-1][BUDGET - 1]
+    alert = score &gt;= thr
+    tp = int((alert &amp; (y_test == 1)).sum())
+    fam = {f: float(alert[test_types == f].mean()) for f in sorted(set(test_types) - {&quot;normal&quot;})}
+    return thr, int(alert.sum()), tp / alert.sum(), tp / int(y_test.sum()), fam
+
+thr_ae, n_alert_ae, prec_ae, rec_ae, fam_ae = at_budget(score_ae)
+thr_iso, n_alert_iso, prec_iso, rec_iso, fam_iso = at_budget(score_iso)
+print(f&quot;autoencoder:      threshold {thr_ae:.3f}, {n_alert_ae} alerts, precision {prec_ae:.2f}, recall {rec_ae:.2f}&quot;)
+print(f&quot;isolation forest: threshold {thr_iso:.3f}, {n_alert_iso} alerts, precision {prec_iso:.2f}, recall {rec_iso:.2f}&quot;)
+print(&quot;recall per family, autoencoder:     &quot;, {k: round(v, 2) for k, v in fam_ae.items()})
+print(&quot;recall per family, isolation forest:&quot;, {k: round(v, 2) for k, v in fam_iso.items()})
+
+normal_above = float((score_ae[y_test == 0] &gt;= thr_ae).mean())
+attack_below = float((score_ae[y_test == 1] &lt; thr_ae).mean())
+median_normal = float(np.median(score_ae[y_test == 0]))
+median_attack = float(np.median(score_ae[y_test == 1]))
+print(f&quot;share of normal test records above the threshold: {normal_above:.4f}&quot;)
+print(f&quot;share of attack test records below the threshold: {attack_below:.3f}&quot;)
+print(f&quot;median score: normal {median_normal:.3f}, attack {median_attack:.3f}&quot;)
+
+bins = np.logspace(np.log10(max(score_ae.min(), 1e-3)), np.log10(score_ae.max()), 60)
+fig, ax = plt.subplots(figsize=(7, 3.2))
+ax.hist(score_ae[y_test == 0], bins=bins, alpha=0.6, density=True, label=&quot;normal&quot;)
+ax.hist(score_ae[y_test == 1], bins=bins, alpha=0.6, density=True, label=&quot;attack&quot;)
+ax.axvline(thr_ae, color=&quot;k&quot;, ls=&quot;--&quot;, label=&quot;threshold for 100 alerts&quot;)
+ax.set_xscale(&quot;log&quot;); ax.set_xlabel(&quot;squared reconstruction error&quot;); ax.set_ylabel(&quot;density&quot;); ax.legend()
+plt.show()</code></pre>
+<pre class="nbout">autoencoder:      threshold 13.207, 100 alerts, precision 0.80, recall 0.19
+isolation forest: threshold 0.674, 100 alerts, precision 0.76, recall 0.18
+recall per family, autoencoder:      {&#x27;bruteforce&#x27;: 0.43, &#x27;c2beacon&#x27;: 0.0, &#x27;dos&#x27;: 0.78, &#x27;exfil&#x27;: 0.0, &#x27;scan&#x27;: 0.06}
+recall per family, isolation forest: {&#x27;bruteforce&#x27;: 0.0, &#x27;c2beacon&#x27;: 0.0, &#x27;dos&#x27;: 0.44, &#x27;exfil&#x27;: 0.0, &#x27;scan&#x27;: 0.63}
+share of normal test records above the threshold: 0.0020
+share of attack test records below the threshold: 0.815
+median score: normal 0.723, attack 2.406
+</pre>
+<img class="nbimg" src="img/lab05-mlp-autoencoder-3.png" alt="Plot produced by the cell above" loading="lazy">
+<p>The two distributions overlap heavily. Most attacks fall below the threshold and are not reported, and the alerts above it include normal records. Lesson 5.3 discusses why. Reconstruction error measures how unusual a record is relative to the normal training data, and several attack families, <code>c2beacon</code> above all, are not unusual in that sense.</p>
+<h2 id="try-this">Try this</h2>
+<ul>
+<li>Change <code>CODE</code> to 2 and to 6. Predict whether the validation MSE and the test AP move in the same direction, then run it.</li>
+<li>Train the MLP for 100 epochs instead of 30. At which epoch does the validation loss stop improving?</li>
+<li>Replace <code>weight_decay</code> in Adam by <code>torch.optim.AdamW</code> with the same value. The two are not the same algorithm; compare their validation curves.</li>
+<li>Train the autoencoder on all records of days 0 to 7, attacks included, and measure the change in AP.</li>
+</ul>
+<h2 id="results-summary">Results summary</h2>
+<pre class="nbcode"><code>results = {
+    &quot;n_fit&quot;: int(len(y_fit)), &quot;n_fit_attacks&quot;: int(y_fit.sum()),
+    &quot;n_val&quot;: int(len(y_val)), &quot;n_val_attacks&quot;: int(y_val.sum()),
+    &quot;n_test&quot;: int(len(y_test)), &quot;n_test_attacks&quot;: int(y_test.sum()),
+    &quot;n_features&quot;: int(X.shape[1]),
+    &quot;batch&quot;: BATCH, &quot;iters_per_epoch&quot;: iters_per_epoch, &quot;epochs&quot;: EPOCHS,
+    &quot;ap_logreg&quot;: float(ap_logreg), &quot;ap_mlp_last&quot;: float(ap_mlp_last), &quot;ap_mlp_best&quot;: float(ap_mlp_best),
+    &quot;mlp_best_epoch&quot;: int(best_mlp[2]), &quot;mlp_best_val&quot;: float(best_mlp[0]),
+    &quot;mlp_final_train&quot;: float(hist_mlp[&quot;train&quot;][-1]), &quot;mlp_final_val&quot;: float(hist_mlp[&quot;val&quot;][-1]),
+    &quot;mlp_recall_c2beacon_top100&quot;: mlp_family_recall[&quot;c2beacon&quot;],
+    &quot;pos_weight&quot;: pos_weight,
+    &quot;ap_unweighted&quot;: float(ap_unweighted), &quot;ap_weighted&quot;: float(ap_weighted),
+    &quot;alerts_half_unweighted&quot;: tp_u + fp_u, &quot;prec_half_unweighted&quot;: prec_u, &quot;rec_half_unweighted&quot;: rec_u,
+    &quot;alerts_half_weighted&quot;: tp_w + fp_w, &quot;prec_half_weighted&quot;: prec_w, &quot;rec_half_weighted&quot;: rec_w,
+    &quot;small_n&quot;: int(len(ys)), &quot;small_attacks&quot;: int(ys.sum()), &quot;big_epochs&quot;: BIG_EPOCHS, &quot;big_params&quot;: int(n_big_params),
+    &quot;ae_code&quot;: CODE, &quot;ap_ae&quot;: float(ap_ae), &quot;ap_pca&quot;: float(ap_pca), &quot;ap_iso&quot;: float(ap_iso),
+    &quot;ae_val_mse&quot;: float(hist_ae[&quot;val&quot;][-1]), &quot;pca_val_mse&quot;: pca_val_mse, &quot;lin_val_mse&quot;: float(hist_lin[&quot;val&quot;][-1]),
+    &quot;max_angle_deg&quot;: float(angles.max()),
+    &quot;budget&quot;: BUDGET, &quot;thr_ae&quot;: float(thr_ae), &quot;prec_ae_budget&quot;: float(prec_ae), &quot;rec_ae_budget&quot;: float(rec_ae),
+    &quot;prec_iso_budget&quot;: float(prec_iso), &quot;rec_iso_budget&quot;: float(rec_iso),
+    &quot;fa_ae_budget&quot;: int(round(n_alert_ae * (1 - prec_ae))), &quot;tp_ae_budget&quot;: int(round(n_alert_ae * prec_ae)),
+    &quot;ae_normal_above&quot;: normal_above, &quot;ae_attack_below&quot;: attack_below,
+    &quot;ae_median_normal&quot;: median_normal, &quot;ae_median_attack&quot;: median_attack,
+    &quot;test_base_rate&quot;: float(y_test.mean()),
+}
+for name, o in over.items():
+    key = {&quot;no regularization&quot;: &quot;none&quot;, &quot;weight decay 0.01&quot;: &quot;wd&quot;, &quot;dropout 0.5&quot;: &quot;drop&quot;}[name]
+    results[f&quot;over_{key}_final_train&quot;] = float(o[&quot;hist&quot;][&quot;train&quot;][-1])
+    results[f&quot;over_{key}_final_val&quot;] = float(o[&quot;hist&quot;][&quot;val&quot;][-1])
+    results[f&quot;over_{key}_best_val&quot;] = float(o[&quot;best_val&quot;])
+    results[f&quot;over_{key}_best_epoch&quot;] = int(o[&quot;best_epoch&quot;])
+    results[f&quot;over_{key}_ap_last&quot;] = float(o[&quot;ap_last&quot;])
+    results[f&quot;over_{key}_ap_best&quot;] = float(o[&quot;ap_best&quot;])
+for name, h in opt_hist.items():
+    key = {&quot;SGD, lr 0.1&quot;: &quot;sgd&quot;, &quot;SGD with momentum 0.9, lr 0.01&quot;: &quot;mom&quot;, &quot;Adam, lr 0.001&quot;: &quot;adam&quot;}[name]
+    results[f&quot;opt_{key}_train1&quot;] = float(h[&quot;train&quot;][0])
+    results[f&quot;opt_{key}_train_last&quot;] = float(h[&quot;train&quot;][-1])
+    results[f&quot;opt_{key}_val_last&quot;] = float(h[&quot;val&quot;][-1])
+    results[f&quot;opt_{key}_ap&quot;] = float(opt_ap[name])
+for f, v in fam_ae.items():
+    results[f&quot;recall_{f}_ae&quot;] = v
+    results[f&quot;recall_{f}_iso&quot;] = fam_iso[f]
+for k, v in results.items():
+    print(f&quot;{k:&lt;28} {v}&quot;)
+
+hist_bins = np.logspace(-3, np.log10(float(score_ae.max())) + 0.01, 61)
+export = {
+    &quot;mlp_hist&quot;: hist_mlp,
+    &quot;opt_hist&quot;: {k: v[&quot;train&quot;] for k, v in opt_hist.items()},
+    &quot;over_hist&quot;: {k: o[&quot;hist&quot;] for k, o in over.items()},
+    &quot;over_best_epoch&quot;: {k: o[&quot;best_epoch&quot;] for k, o in over.items()},
+    &quot;ae_hist&quot;: hist_ae,
+    &quot;hist_bins&quot;: hist_bins.tolist(),
+    &quot;hist_normal&quot;: np.histogram(np.clip(score_ae[y_test == 0], 1e-3, None), bins=hist_bins)[0].tolist(),
+    &quot;hist_attack&quot;: np.histogram(np.clip(score_ae[y_test == 1], 1e-3, None), bins=hist_bins)[0].tolist(),
+    &quot;thr_ae&quot;: float(thr_ae),
+    &quot;family_recall&quot;: {&quot;autoencoder&quot;: fam_ae, &quot;isolation forest&quot;: fam_iso},
+    &quot;ap&quot;: {&quot;logistic regression&quot;: float(ap_logreg), &quot;MLP&quot;: float(ap_mlp_best), &quot;autoencoder&quot;: float(ap_ae),
+           &quot;PCA&quot;: float(ap_pca), &quot;isolation forest&quot;: float(ap_iso)},
+}
+
+# When the course build runs this notebook, it saves the numbers for the lesson pages.
+if os.environ.get(&quot;COURSE_RESULTS&quot;):
+    import json
+    with open(os.environ[&quot;COURSE_RESULTS&quot;], &quot;w&quot;) as f:
+        json.dump({&quot;results&quot;: results, &quot;data&quot;: export}, f)</code></pre>
+<pre class="nbout">n_fit                        21056
+n_fit_attacks                515
+n_val                        5219
+n_val_attacks                93
+n_test                       10495
+n_test_attacks               432
+n_features                   22
+batch                        256
+iters_per_epoch              83
+epochs                       30
+ap_logreg                    0.5434462071675478
+ap_mlp_last                  0.5976297353956468
+ap_mlp_best                  0.5978310954781999
+mlp_best_epoch               28
+mlp_best_val                 0.026138080283999443
+mlp_final_train              0.008622653782367706
+mlp_final_val                0.028961408883333206
+mlp_recall_c2beacon_top100   0.0
+pos_weight                   39.88543689320388
+ap_unweighted                0.5976297353956468
+ap_weighted                  0.6038702496904084
+alerts_half_unweighted       211
+prec_half_unweighted         0.985781990521327
+rec_half_unweighted          0.48148148148148145
+alerts_half_weighted         288
+prec_half_weighted           0.8298611111111112
+rec_half_weighted            0.5532407407407407
+small_n                      600
+small_attacks                19
+big_epochs                   200
+big_params                   71937
+ae_code                      3
+ap_ae                        0.36551241911694066
+ap_pca                       0.32253028053418814
+ap_iso                       0.38722397513842555
+ae_val_mse                   0.10337096452713013
+pca_val_mse                  0.3455526828765869
+lin_val_mse                  0.34585705399513245
+max_angle_deg                1.0865131949123545
+budget                       100
+thr_ae                       13.207266807556152
+prec_ae_budget               0.8
+rec_ae_budget                0.18518518518518517
+prec_iso_budget              0.76
+rec_iso_budget               0.17592592592592593
+fa_ae_budget                 20
+tp_ae_budget                 80
+ae_normal_above              0.0019874788830368676
+ae_attack_below              0.8148148148148148
+ae_median_normal             0.7227367162704468
+ae_median_attack             2.4058313369750977
+test_base_rate               0.041162457317113876
+over_none_final_train        0.0007551372400484979
+over_none_final_val          0.0873948484659195
+over_none_best_val           0.053686920553445816
+over_none_best_epoch         53
+over_none_ap_last            0.5533140871529789
+over_none_ap_best            0.5256943990145175
+over_wd_final_train          0.027810946106910706
+over_wd_final_val            0.05294163525104523
+over_wd_best_val             0.05294163525104523
+over_wd_best_epoch           200
+over_wd_ap_last              0.5167517119286146
+over_wd_ap_best              0.5167517119286146
+over_drop_final_train        0.00403786962851882
+over_drop_final_val          0.07886990159749985
+over_drop_best_val           0.055442050099372864
+over_drop_best_epoch         65
+over_drop_ap_last            0.5441171956070022
+over_drop_ap_best            0.5166638406648982
+opt_adam_train1              0.06720653921365738
+opt_adam_train_last          0.008622653782367706
+opt_adam_val_last            0.028961408883333206
+opt_adam_ap                  0.5976297353956468
+opt_sgd_train1               0.08551156520843506
+opt_sgd_train_last           0.021091409027576447
+opt_sgd_val_last             0.03827210143208504
+opt_sgd_ap                   0.598371454677
+opt_mom_train1               0.09754718095064163
+opt_mom_train_last           0.021289143711328506
+opt_mom_val_last             0.037133969366550446
+opt_mom_ap                   0.5926470295073878
+recall_bruteforce_ae         0.43373493975903615
+recall_bruteforce_iso        0.0
+recall_c2beacon_ae           0.0
+recall_c2beacon_iso          0.0
+recall_dos_ae                0.78
+recall_dos_iso               0.44
+recall_exfil_ae              0.0
+recall_exfil_iso             0.0
+recall_scan_ae               0.05813953488372093
+recall_scan_iso              0.627906976744186
+</pre>
+
+<nav class="pager" aria-label="Course pages"><a href="../index.html">Contents</a>
+<a href="../unit-05/lab05-backprop.html" rel="prev">Previous: Lab 5a. Backpropagation by hand, then in PyTorch</a>
+<a href="../unit-05/exercises.html" rel="next">Next: Unit 5 exercises</a></nav>
+<footer><p>Text and figures under <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/CONTENT-LICENSE.md">CC BY 4.0</a>, code under the <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/LICENSE">MIT License</a>. To cite this course, see <a href="https://github.com/aalbata/machine-learning-for-cybersecurity#how-to-cite">How to cite</a>.</p></footer>
+</main>
+</body>
+</html>

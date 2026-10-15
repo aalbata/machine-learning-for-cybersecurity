@@ -1,0 +1,377 @@
+nelson2008:
+  type: inproceedings
+  authors: ["Nelson, Blaine", "Barreno, Marco", "Chi, Fuching Jack", "Joseph, Anthony D.", "Rubinstein, Benjamin I. P.", "Saini, Udam", "Sutton, Charles", "Tygar, J. D.", "Xia, Kai"]
+  year: 2008
+  title: "Exploiting machine learning to subvert your spam filter"
+  venue: "First USENIX Workshop on Large-Scale Exploits and Emergent Threats (LEET '08)"
+  url: "https://www.usenix.org/conference/leet-08/exploiting-machine-learning-subvert-your-spam-filter"
+
+biggio2012:
+  type: inproceedings
+  authors: ["Biggio, Battista", "Nelson, Blaine", "Laskov, Pavel"]
+  year: 2012
+  title: "Poisoning attacks against support vector machines"
+  venue: "Proceedings of the 29th International Conference on Machine Learning (ICML)"
+  url: "https://icml.cc/2012/papers/880.pdf"
+
+shafahi2018:
+  type: inproceedings
+  authors: ["Shafahi, Ali", "Huang, W. Ronny", "Najibi, Mahyar", "Suciu, Octavian", "Studer, Christoph", "Dumitras, Tudor", "Goldstein, Tom"]
+  year: 2018
+  title: "Poison frogs! Targeted clean-label poisoning attacks on neural networks"
+  venue: "Advances in Neural Information Processing Systems"
+  volume: 31
+  url: "https://proceedings.neurips.cc/paper_files/paper/2018/hash/22722a343513ed45f14905eb07621686-Abstract.html"
+
+gu2019:
+  type: article
+  authors: ["Gu, Tianyu", "Liu, Kang", "Dolan-Gavitt, Brendan", "Garg, Siddharth"]
+  year: 2019
+  title: "BadNets: Evaluating backdooring attacks on deep neural networks"
+  venue: "IEEE Access"
+  volume: 7
+  pages: "47230-47244"
+  doi: "10.1109/ACCESS.2019.2909068"
+
+chen2017targeted:
+  type: report
+  authors: ["Chen, Xinyun", "Liu, Chang", "Li, Bo", "Lu, Kimberly", "Song, Dawn"]
+  year: 2017
+  title: "Targeted backdoor attacks on deep learning systems using data poisoning"
+  publisher: "arXiv"
+  note: "arXiv preprint arXiv:1712.05526"
+  url: "https://arxiv.org/abs/1712.05526"
+
+severi2021:
+  type: inproceedings
+  authors: ["Severi, Giorgio", "Meyer, Jim", "Coull, Scott", "Oprea, Alina"]
+  year: 2021
+  title: "Explanation-guided backdoor poisoning attacks against malware classifiers"
+  venue: "Proceedings of the 30th USENIX Security Symposium"
+  pages: "1487-1504"
+  url: "https://www.usenix.org/conference/usenixsecurity21/presentation/severi"
+
+tran2018:
+  type: inproceedings
+  authors: ["Tran, Brandon", "Li, Jerry", "Madry, Aleksander"]
+  year: 2018
+  title: "Spectral signatures in backdoor attacks"
+  venue: "Advances in Neural Information Processing Systems"
+  volume: 31
+  url: "https://proceedings.neurips.cc/paper_files/paper/2018/hash/280cf18baf4311c92aa5a042336587d3-Abstract.html"
+
+chen2019activation:
+  type: inproceedings
+  authors: ["Chen, Bryant", "Carvalho, Wilka", "Baracaldo, Nathalie", "Ludwig, Heiko", "Edwards, Benjamin", "Lee, Taesung", "Molloy, Ian", "Srivastava, Biplav"]
+  year: 2019
+  title: "Detecting backdoor attacks on deep neural networks by activation clustering"
+  venue: "Proceedings of the AAAI Workshop on Artificial Intelligence Safety (SafeAI 2019), CEUR Workshop Proceedings 2301"
+  url: "https://ceur-ws.org/Vol-2301/paper_18.pdf"
+
+wang2019neural:
+  type: inproceedings
+  authors: ["Wang, Bolun", "Yao, Yuanshun", "Shan, Shawn", "Li, Huiying", "Viswanath, Bimal", "Zheng, Haitao", "Zhao, Ben Y."]
+  year: 2019
+  title: "Neural Cleanse: Identifying and mitigating backdoor attacks in neural networks"
+  venue: "2019 IEEE Symposium on Security and Privacy (SP)"
+  pages: "707-723"
+  doi: "10.1109/SP.2019.00031"
+
+gao2019strip:
+  type: inproceedings
+  authors: ["Gao, Yansong", "Xu, Chang", "Wang, Derui", "Chen, Shiping", "Ranasinghe, Damith C.", "Nepal, Surya"]
+  year: 2019
+  title: "STRIP: A defence against trojan attacks on deep neural networks"
+  venue: "Proceedings of the 35th Annual Computer Security Applications Conference (ACSAC)"
+  pages: "113-125"
+  doi: "10.1145/3359789.3359790"
+
+tan2020bypassing:
+  type: inproceedings
+  authors: ["Tan, Te Juin Lester", "Shokri, Reza"]
+  year: 2020
+  title: "Bypassing backdoor detection algorithms in deep learning"
+  venue: "2020 IEEE European Symposium on Security and Privacy (EuroS&P)"
+  pages: "175-183"
+  doi: "10.1109/EuroSP48549.2020.00019"
+
+vassilev2025:
+  type: report
+  authors: ["Vassilev, Apostol", "Oprea, Alina", "Fordyce, Alie", "Anderson, Hyrum", "Davies, Xander", "Hamin, Maia"]
+  year: 2025
+  title: "Adversarial machine learning: A taxonomy and terminology of attacks and mitigations"
+  publisher: "National Institute of Standards and Technology"
+  note: "NIST AI 100-2e2025, March 2025"
+  doi: "10.6028/NIST.AI.100-2e2025"
+
+tramer2016:
+  type: inproceedings
+  authors: ["Tramèr, Florian", "Zhang, Fan", "Juels, Ari", "Reiter, Michael K.", "Ristenpart, Thomas"]
+  year: 2016
+  title: "Stealing machine learning models via prediction APIs"
+  venue: "Proceedings of the 25th USENIX Security Symposium"
+  pages: "601-618"
+  url: "https://www.usenix.org/system/files/conference/usenixsecurity16/sec16_paper_tramer.pdf"
+
+orekondy2019:
+  type: inproceedings
+  authors: ["Orekondy, Tribhuvanesh", "Schiele, Bernt", "Fritz, Mario"]
+  year: 2019
+  title: "Knockoff Nets: Stealing functionality of black-box models"
+  venue: "2019 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)"
+  pages: "4949-4958"
+  doi: "10.1109/CVPR.2019.00509"
+
+juuti2019:
+  type: inproceedings
+  authors: ["Juuti, Mika", "Szyller, Sebastian", "Marchal, Samuel", "Asokan, N."]
+  year: 2019
+  title: "PRADA: Protecting against DNN model stealing attacks"
+  venue: "2019 IEEE European Symposium on Security and Privacy (EuroS&P)"
+  pages: "512-527"
+  doi: "10.1109/EuroSP.2019.00044"
+
+atli2020:
+  type: inproceedings
+  authors: ["Atli, Buse Gul", "Szyller, Sebastian", "Juuti, Mika", "Marchal, Samuel", "Asokan, N."]
+  year: 2020
+  title: "Extraction of complex DNN models: Real threat or boogeyman?"
+  venue: "Engineering Dependable and Secure Machine Learning Systems, Communications in Computer and Information Science 1272"
+  pages: "42-57"
+  publisher: "Springer"
+  doi: "10.1007/978-3-030-62144-5_4"
+
+shokri2017:
+  type: inproceedings
+  authors: ["Shokri, Reza", "Stronati, Marco", "Song, Congzheng", "Shmatikov, Vitaly"]
+  year: 2017
+  title: "Membership inference attacks against machine learning models"
+  venue: "2017 IEEE Symposium on Security and Privacy (SP)"
+  pages: "3-18"
+  doi: "10.1109/SP.2017.41"
+
+yeom2018:
+  type: inproceedings
+  authors: ["Yeom, Samuel", "Giacomelli, Irene", "Fredrikson, Matt", "Jha, Somesh"]
+  year: 2018
+  title: "Privacy risk in machine learning: Analyzing the connection to overfitting"
+  venue: "2018 IEEE 31st Computer Security Foundations Symposium (CSF)"
+  pages: "268-282"
+  doi: "10.1109/CSF.2018.00027"
+
+carlini2022:
+  type: inproceedings
+  authors: ["Carlini, Nicholas", "Chien, Steve", "Nasr, Milad", "Song, Shuang", "Terzis, Andreas", "Tramèr, Florian"]
+  year: 2022
+  title: "Membership inference attacks from first principles"
+  venue: "2022 IEEE Symposium on Security and Privacy (SP)"
+  pages: "1897-1914"
+  doi: "10.1109/SP46214.2022.9833649"
+
+choquettechoo2021:
+  type: inproceedings
+  authors: ["Choquette-Choo, Christopher A.", "Tramèr, Florian", "Carlini, Nicholas", "Papernot, Nicolas"]
+  year: 2021
+  title: "Label-only membership inference attacks"
+  venue: "Proceedings of the 38th International Conference on Machine Learning (ICML), PMLR"
+  volume: 139
+  pages: "1964-1974"
+  url: "https://proceedings.mlr.press/v139/choquette-choo21a.html"
+
+fredrikson2015:
+  type: inproceedings
+  authors: ["Fredrikson, Matt", "Jha, Somesh", "Ristenpart, Thomas"]
+  year: 2015
+  title: "Model inversion attacks that exploit confidence information and basic countermeasures"
+  venue: "Proceedings of the 22nd ACM SIGSAC Conference on Computer and Communications Security (CCS)"
+  pages: "1322-1333"
+  doi: "10.1145/2810103.2813677"
+
+carlini2021:
+  type: inproceedings
+  authors: ["Carlini, Nicholas", "Tramèr, Florian", "Wallace, Eric", "Jagielski, Matthew", "Herbert-Voss, Ariel", "Lee, Katherine", "Roberts, Adam", "Brown, Tom", "Song, Dawn", "Erlingsson, Úlfar", "Oprea, Alina", "Raffel, Colin"]
+  year: 2021
+  title: "Extracting training data from large language models"
+  venue: "Proceedings of the 30th USENIX Security Symposium"
+  pages: "2633-2650"
+  url: "https://www.usenix.org/conference/usenixsecurity21/presentation/carlini-extracting"
+
+madry2018:
+  type: inproceedings
+  authors: ["Madry, Aleksander", "Makelov, Aleksandar", "Schmidt, Ludwig", "Tsipras, Dimitris", "Vladu, Adrian"]
+  year: 2018
+  title: "Towards deep learning models resistant to adversarial attacks"
+  venue: "International Conference on Learning Representations (ICLR)"
+  note: "arXiv preprint arXiv:1706.06083"
+  url: "https://arxiv.org/abs/1706.06083"
+
+tsipras2019:
+  type: inproceedings
+  authors: ["Tsipras, Dimitris", "Santurkar, Shibani", "Engstrom, Logan", "Turner, Alexander", "Madry, Aleksander"]
+  year: 2019
+  title: "Robustness may be at odds with accuracy"
+  venue: "International Conference on Learning Representations (ICLR)"
+  note: "arXiv preprint arXiv:1805.12152"
+  url: "https://arxiv.org/abs/1805.12152"
+
+zhang2019:
+  type: inproceedings
+  authors: ["Zhang, Hongyang", "Yu, Yaodong", "Jiao, Jiantao", "Xing, Eric", "El Ghaoui, Laurent", "Jordan, Michael"]
+  year: 2019
+  title: "Theoretically principled trade-off between robustness and accuracy"
+  venue: "Proceedings of the 36th International Conference on Machine Learning (ICML), PMLR"
+  volume: 97
+  pages: "7472-7482"
+  url: "https://proceedings.mlr.press/v97/zhang19p.html"
+
+wong2020:
+  type: inproceedings
+  authors: ["Wong, Eric", "Rice, Leslie", "Kolter, J. Zico"]
+  year: 2020
+  title: "Fast is better than free: Revisiting adversarial training"
+  venue: "International Conference on Learning Representations (ICLR)"
+  note: "arXiv preprint arXiv:2001.03994"
+  url: "https://arxiv.org/abs/2001.03994"
+
+rice2020:
+  type: inproceedings
+  authors: ["Rice, Leslie", "Wong, Eric", "Kolter, Zico"]
+  year: 2020
+  title: "Overfitting in adversarially robust deep learning"
+  venue: "Proceedings of the 37th International Conference on Machine Learning (ICML), PMLR"
+  volume: 119
+  pages: "8093-8104"
+  url: "https://proceedings.mlr.press/v119/rice20a.html"
+
+tramer2019:
+  type: inproceedings
+  authors: ["Tramèr, Florian", "Boneh, Dan"]
+  year: 2019
+  title: "Adversarial training and robustness for multiple perturbations"
+  venue: "Advances in Neural Information Processing Systems"
+  volume: 32
+  url: "https://proceedings.neurips.cc/paper_files/paper/2019/hash/5d4ae76f053f8f2516ad12961ef7fe97-Abstract.html"
+
+cohen2019:
+  type: inproceedings
+  authors: ["Cohen, Jeremy", "Rosenfeld, Elan", "Kolter, Zico"]
+  year: 2019
+  title: "Certified adversarial robustness via randomized smoothing"
+  venue: "Proceedings of the 36th International Conference on Machine Learning (ICML), PMLR"
+  volume: 97
+  pages: "1310-1320"
+  url: "https://proceedings.mlr.press/v97/cohen19c.html"
+
+dwork2006calibrating:
+  type: inproceedings
+  authors: ["Dwork, Cynthia", "McSherry, Frank", "Nissim, Kobbi", "Smith, Adam"]
+  year: 2006
+  title: "Calibrating noise to sensitivity in private data analysis"
+  venue: "Theory of Cryptography (TCC 2006), Lecture Notes in Computer Science 3876"
+  pages: "265-284"
+  publisher: "Springer"
+  doi: "10.1007/11681878_14"
+
+dwork2014:
+  type: article
+  authors: ["Dwork, Cynthia", "Roth, Aaron"]
+  year: 2014
+  title: "The algorithmic foundations of differential privacy"
+  venue: "Foundations and Trends in Theoretical Computer Science"
+  volume: 9
+  issue: "3-4"
+  pages: "211-407"
+  doi: "10.1561/0400000042"
+
+abadi2016:
+  type: inproceedings
+  authors: ["Abadi, Martin", "Chu, Andy", "Goodfellow, Ian", "McMahan, H. Brendan", "Mironov, Ilya", "Talwar, Kunal", "Zhang, Li"]
+  year: 2016
+  title: "Deep learning with differential privacy"
+  venue: "Proceedings of the 2016 ACM SIGSAC Conference on Computer and Communications Security (CCS)"
+  pages: "308-318"
+  doi: "10.1145/2976749.2978318"
+
+mironov2017:
+  type: inproceedings
+  authors: ["Mironov, Ilya"]
+  year: 2017
+  title: "Rényi differential privacy"
+  venue: "2017 IEEE 30th Computer Security Foundations Symposium (CSF)"
+  pages: "263-275"
+  doi: "10.1109/CSF.2017.11"
+
+yousefpour2021:
+  type: report
+  authors: ["Yousefpour, Ashkan", "Shilov, Igor", "Sablayrolles, Alexandre", "Testuggine, Davide", "Prasad, Karthik", "Malek, Mani", "Nguyen, John", "Ghosh, Sayan", "Bharadwaj, Akash", "Zhao, Jessica", "Cormode, Graham", "Mironov, Ilya"]
+  year: 2021
+  title: "Opacus: User-friendly differential privacy library in PyTorch"
+  publisher: "arXiv"
+  note: "arXiv preprint arXiv:2109.12298"
+  url: "https://arxiv.org/abs/2109.12298"
+
+kairouz2015:
+  type: inproceedings
+  authors: ["Kairouz, Peter", "Oh, Sewoong", "Viswanath, Pramod"]
+  year: 2015
+  title: "The composition theorem for differential privacy"
+  venue: "Proceedings of the 32nd International Conference on Machine Learning (ICML), PMLR"
+  volume: 37
+  pages: "1376-1385"
+  url: "https://proceedings.mlr.press/v37/kairouz15.html"
+
+jagielski2020:
+  type: inproceedings
+  authors: ["Jagielski, Matthew", "Ullman, Jonathan", "Oprea, Alina"]
+  year: 2020
+  title: "Auditing differentially private machine learning: How private is private SGD?"
+  venue: "Advances in Neural Information Processing Systems"
+  volume: 33
+  pages: "22205-22216"
+  url: "https://proceedings.neurips.cc/paper_files/paper/2020/hash/fc4ddc15f9f4b4b06ef7844d6bb53abf-Abstract.html"
+
+adi2018:
+  type: inproceedings
+  authors: ["Adi, Yossi", "Baum, Carsten", "Cisse, Moustapha", "Pinkas, Benny", "Keshet, Joseph"]
+  year: 2018
+  title: "Turning your weakness into a strength: Watermarking deep neural networks by backdooring"
+  venue: "Proceedings of the 27th USENIX Security Symposium"
+  pages: "1615-1631"
+  url: "https://www.usenix.org/conference/usenixsecurity18/presentation/adi"
+
+lukas2022:
+  type: inproceedings
+  authors: ["Lukas, Nils", "Jiang, Edward", "Li, Xinda", "Kerschbaum, Florian"]
+  year: 2022
+  title: "SoK: How robust is image classification deep neural network watermarking?"
+  venue: "2022 IEEE Symposium on Security and Privacy (SP)"
+  pages: "787-804"
+  doi: "10.1109/SP46214.2022.9833693"
+
+athalye2018:
+  type: inproceedings
+  authors: ["Athalye, Anish", "Carlini, Nicholas", "Wagner, David"]
+  year: 2018
+  title: "Obfuscated gradients give a false sense of security: Circumventing defenses to adversarial examples"
+  venue: "Proceedings of the 35th International Conference on Machine Learning (ICML)"
+  pages: "274-283"
+  url: "https://proceedings.mlr.press/v80/athalye18a.html"
+
+tramer2020:
+  type: inproceedings
+  authors: ["Tramèr, Florian", "Carlini, Nicholas", "Brendel, Wieland", "Madry, Aleksander"]
+  year: 2020
+  title: "On adaptive attacks to adversarial example defenses"
+  venue: "Advances in Neural Information Processing Systems"
+  volume: 33
+  pages: "1633-1645"
+  url: "https://proceedings.neurips.cc/paper_files/paper/2020/hash/11f38f8ecd71867b42433548d1078e38-Abstract.html"
+
+carlini2019:
+  type: report
+  authors: ["Carlini, Nicholas", "Athalye, Anish", "Papernot, Nicolas", "Brendel, Wieland", "Rauber, Jonas", "Tsipras, Dimitris", "Goodfellow, Ian", "Madry, Aleksander", "Kurakin, Alexey"]
+  year: 2019
+  title: "On evaluating adversarial robustness"
+  publisher: "arXiv"
+  note: "arXiv preprint arXiv:1902.06705"
+  url: "https://arxiv.org/abs/1902.06705"

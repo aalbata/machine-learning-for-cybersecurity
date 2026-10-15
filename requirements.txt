@@ -1,0 +1,24 @@
+# Versions used to run every lab and build the site (Python 3.12.10, Windows 11, CPU only).
+# Install with: python -m pip install -r requirements.txt
+
+# Labs
+numpy==2.5.2
+pandas==3.0.5
+scipy==1.18.1
+scikit-learn==1.9.0
+matplotlib==3.11.1
+torch==2.14.0
+torchvision==0.29.0
+transformers==5.17.0
+safetensors==0.8.0
+opacus==1.6.0
+jupyterlab==4.6.4
+
+# Building the notebooks and the website
+nbformat==5.11.1
+nbclient==0.11.0
+ipykernel==7.4.0
+Markdown==3.9
+pymdown-extensions==12.2
+PyYAML==6.0.3
+pillow==12.3.0

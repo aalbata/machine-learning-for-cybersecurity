@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unit 2 exercises | Machine Learning for Cybersecurity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+MathJax = {
+  tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  svg: { fontCache: "global" }
+};
+</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<div class="topbar"><a href="../index.html">Machine Learning for Cybersecurity</a><a class="gh" href="https://github.com/aalbata/machine-learning-for-cybersecurity">Source on GitHub</a></div>
+<main id="content">
+<header>
+  <p class="kicker"><a href="index.html">Unit 2</a> &middot; Exercises</p>
+  <h1>Unit 2 exercises</h1>
+  <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
+</header>
+<p>These exercises practice the calculations of Lesson 2.3, the encodings of Lesson 2.1 and the splitting decisions of Lesson 2.2. Work each one before opening its solution.</p>
+<h2 id="exercise-1-auc-and-average-precision-by-hand">Exercise 1. AUC and average precision by hand</h2>
+<p>A detector scores ten connections. The table below lists them sorted by decreasing score, with their labels.</p>
+<table>
+<thead>
+<tr>
+<th>Rank</th>
+<th>1</th>
+<th>2</th>
+<th>3</th>
+<th>4</th>
+<th>5</th>
+<th>6</th>
+<th>7</th>
+<th>8</th>
+<th>9</th>
+<th>10</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Score</td>
+<td>0.90</td>
+<td>0.80</td>
+<td>0.70</td>
+<td>0.60</td>
+<td>0.50</td>
+<td>0.40</td>
+<td>0.30</td>
+<td>0.20</td>
+<td>0.10</td>
+<td>0.05</td>
+</tr>
+<tr>
+<td>Label</td>
+<td>A</td>
+<td>A</td>
+<td>N</td>
+<td>A</td>
+<td>N</td>
+<td>N</td>
+<td>N</td>
+<td>A</td>
+<td>N</td>
+<td>N</td>
+</tr>
+</tbody>
+</table>
+<p>A is an attack and N a normal connection.</p>
+<p>(a) Compute the AUC with the pair-counting formula of Lesson 2.3 by counting correctly ordered pairs.
+(b) Compute the average precision.
+(c) What would AP be for a detector that ranks these ten records at random, approximately?
+(d) An analyst can investigate three alerts. Which threshold meets that budget, and what are the recall and precision?</p>
+<details class="answer"><summary>Show the answer</summary><p>(a) There are 4 attacks and 6 normal records, so 24 pairs. The attack at rank 1 is above all 6 normal records, the one at rank 2 also above 6, the one at rank 4 above 5 (ranks 5, 6, 7, 9, 10), and the one at rank 8 above 2 (ranks 9 and 10). The count is <span class="arithmatex">\(6 + 6 + 5 + 2 = 19\)</span>, so <span class="arithmatex">\(\mathrm{AUC} = 19/24 \approx 0.792\)</span>.</p>
+<p>(b) The precision at the rank of each attack is <span class="arithmatex">\(1/1\)</span>, <span class="arithmatex">\(2/2\)</span>, <span class="arithmatex">\(3/4\)</span> and <span class="arithmatex">\(4/8\)</span>. AP is their mean, <span class="arithmatex">\((1 + 1 + 0.75 + 0.5)/4 = 0.8125\)</span>. (Joining the points of the precision-recall curve with straight lines and applying the trapezoidal rule gives a different number, which is why the course uses the step-wise definition.)</p>
+<p>(c) About the base rate, <span class="arithmatex">\(4/10 = 0.4\)</span>.</p>
+<p>(d) A threshold of 0.70 flags ranks 1 to 3. Two of the three alerts are attacks, so precision is <span class="arithmatex">\(2/3\)</span> and recall is <span class="arithmatex">\(2/4 = 0.5\)</span>.</p></details>
+
+<h2 id="exercise-2-undoing-balanced-class-weights">Exercise 2. Undoing balanced class weights</h2>
+<p>A logistic regression was trained with <code>class_weight="balanced"</code>, so it behaves as if half of all records were attacks. In deployment the base rate is <span class="arithmatex">\(b' = 0.002\)</span>.</p>
+<p>(a) Starting from Bayes' rule, show that for a model trained at base rate <span class="arithmatex">\(b\)</span> the odds of an attack at base rate <span class="arithmatex">\(b'\)</span> are
+[
+\frac{p'}{1-p'} = \frac{p}{1-p}\cdot\frac{b'/(1-b')}{b/(1-b)}, \label{eq:ex-odds}
+]
+assuming the class-conditional distributions of the features do not change.
+(b) Convert the outputs 0.5, 0.9, 0.99 and 0.999 of the balanced model to deployment probabilities.
+(c) Which balanced output corresponds to a deployment probability of 0.1?</p>
+<details class="answer"><summary>Show the answer</summary><p>(a) By Bayes' rule, <span class="arithmatex">\(p = P(x \mid A)\,b / P(x)\)</span> and <span class="arithmatex">\(1 - p = P(x \mid N)(1-b)/P(x)\)</span>, so the odds are <span class="arithmatex">\(p/(1-p) = \Lambda(x)\, b/(1-b)\)</span> with the likelihood ratio <span class="arithmatex">\(\Lambda(x) = P(x \mid A)/P(x \mid N)\)</span>. The same holds at <span class="arithmatex">\(b'\)</span> with the same <span class="arithmatex">\(\Lambda(x)\)</span>, because the class-conditional distributions are unchanged. Dividing one expression by the other eliminates <span class="arithmatex">\(\Lambda(x)\)</span> and gives \eqref{eq:ex-odds}. It is the odds form of Theorem 2 of Elkan (2001), the base-rate correction of predicted probabilities in Lesson 2.3.</p>
+<p>(b) With <span class="arithmatex">\(b = 0.5\)</span> the denominator <span class="arithmatex">\(b/(1-b)\)</span> is 1 and <span class="arithmatex">\(b'/(1-b') = 0.002/0.998\)</span>. An output of 0.5 has odds 1, giving <span class="arithmatex">\(p' = 0.002\)</span>. An output of 0.9 has odds 9, giving odds <span class="arithmatex">\(0.01804\)</span> and <span class="arithmatex">\(p' \approx 0.0177\)</span>. An output of 0.99 gives <span class="arithmatex">\(p' \approx 0.166\)</span>, and 0.999 gives <span class="arithmatex">\(p' \approx 0.667\)</span>.</p>
+<p>(c) Deployment odds of <span class="arithmatex">\(0.1/0.9 = 0.1111\)</span> require balanced odds of <span class="arithmatex">\(0.1111 \times 0.998/0.002 = 55.4\)</span>, so <span class="arithmatex">\(p = 55.4/56.4 \approx 0.982\)</span>.</p></details>
+
+<h2 id="exercise-3-choosing-an-operating-point-from-a-budget">Exercise 3. Choosing an operating point from a budget</h2>
+<p>A network carries about 1,000,000 normal connections and 20 attack connections a day. Analysts can investigate 50 alerts a day. Three thresholds of a detector have the rates in the table below, measured on validation days.</p>
+<table>
+<thead>
+<tr>
+<th>Threshold</th>
+<th>False positive rate</th>
+<th>True positive rate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="arithmatex">\(t_1\)</span></td>
+<td><span class="arithmatex">\(10^{-4}\)</span></td>
+<td>0.90</td>
+</tr>
+<tr>
+<td><span class="arithmatex">\(t_2\)</span></td>
+<td><span class="arithmatex">\(3 \times 10^{-5}\)</span></td>
+<td>0.75</td>
+</tr>
+<tr>
+<td><span class="arithmatex">\(t_3\)</span></td>
+<td><span class="arithmatex">\(10^{-5}\)</span></td>
+<td>0.50</td>
+</tr>
+</tbody>
+</table>
+<p>(a) For each threshold, compute the expected alerts per day, the true alerts among them and the precision.
+(b) Which threshold would you deploy, and why?
+(c) Name one reason the daily alert count in deployment may differ from your answer to (a).</p>
+<details class="answer"><summary>Show the answer</summary><p>(a) At <span class="arithmatex">\(t_1\)</span> there are 100 false and 18 true alerts, 118 in all, and precision is <span class="arithmatex">\(18/118 \approx 0.153\)</span>. At <span class="arithmatex">\(t_2\)</span> there are 30 false and 15 true alerts, 45 in all, and precision is <span class="arithmatex">\(15/45 \approx 0.333\)</span>. At <span class="arithmatex">\(t_3\)</span> there are 10 false and 10 true alerts, 20 in all, and precision is 0.5.</p>
+<p>(b) <span class="arithmatex">\(t_2\)</span>. It is the threshold with the highest recall whose expected volume fits within the budget of 50. <span class="arithmatex">\(t_1\)</span> would more than double the analysts' workload, so in practice many of its alerts would not be investigated at all. <span class="arithmatex">\(t_3\)</span> leaves budget unused and misses a quarter of the attacks that <span class="arithmatex">\(t_2\)</span> would catch.</p>
+<p>(c) Rates measured on validation days carry sampling error (at a false positive rate of <span class="arithmatex">\(3 \times 10^{-5}\)</span>, the estimate rests on a few dozen false alerts), and traffic changes. A software update, a new scanner or a new attack family can shift the score distribution, and a burst of attacks adds true alerts, as the denial-of-service traffic on day 11 does for the fixed threshold of Lab 2. The alert count has to be monitored.</p></details>
+
+<h2 id="exercise-4-target-encoding-with-cross-fitting">Exercise 4. Target encoding with cross-fitting</h2>
+<p>Ten training connections have the user agent and label given in the table below, with the cross-fitting fold of each row.</p>
+<table>
+<thead>
+<tr>
+<th>Row</th>
+<th>1</th>
+<th>2</th>
+<th>3</th>
+<th>4</th>
+<th>5</th>
+<th>6</th>
+<th>7</th>
+<th>8</th>
+<th>9</th>
+<th>10</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>User agent</td>
+<td>curl</td>
+<td>curl</td>
+<td>curl</td>
+<td>curl</td>
+<td>firefox</td>
+<td>firefox</td>
+<td>firefox</td>
+<td>firefox</td>
+<td>python</td>
+<td>python</td>
+</tr>
+<tr>
+<td>Label</td>
+<td>1</td>
+<td>1</td>
+<td>0</td>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+<td>1</td>
+<td>0</td>
+<td>1</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Fold</td>
+<td>1</td>
+<td>2</td>
+<td>1</td>
+<td>2</td>
+<td>1</td>
+<td>2</td>
+<td>1</td>
+<td>2</td>
+<td>1</td>
+<td>2</td>
+</tr>
+</tbody>
+</table>
+<p>Use the smoothed target encoding of Lesson 2.1 with <span class="arithmatex">\(m = 1\)</span>, where <span class="arithmatex">\(\bar y\)</span> is the attack share of the rows used to compute the encoding.</p>
+<p>(a) Compute the encoding of each user agent from all ten rows. This is what <code>transform</code> would apply to new data.
+(b) Compute the cross-fitted encoding of the rows in fold 1 (statistics from fold 2) and of the rows in fold 2 (statistics from fold 1).
+(c) Compare the encoding of row 7 under (a) and (b). Why is (b) the right value to train on?</p>
+<details class="answer"><summary>Show the answer</summary><p>(a) <span class="arithmatex">\(\bar y = 5/10 = 0.5\)</span>. For curl, <span class="arithmatex">\(s = 3\)</span> and <span class="arithmatex">\(n = 4\)</span>, so <span class="arithmatex">\((3 + 0.5)/5 = 0.7\)</span>. For firefox, <span class="arithmatex">\((1 + 0.5)/5 = 0.3\)</span>. For python, <span class="arithmatex">\((1 + 0.5)/3 = 0.5\)</span>.</p>
+<p>(b) Rows in fold 1 use fold 2 (rows 2, 4, 6, 8, 10), where <span class="arithmatex">\(\bar y = 2/5 = 0.4\)</span>. Curl has <span class="arithmatex">\(s = 2, n = 2\)</span>, giving <span class="arithmatex">\((2 + 0.4)/3 = 0.8\)</span>. Firefox has <span class="arithmatex">\(s = 0, n = 2\)</span>, giving <span class="arithmatex">\(0.4/3 = 0.133\)</span>. Python has <span class="arithmatex">\(s = 0, n = 1\)</span>, giving <span class="arithmatex">\(0.4/2 = 0.2\)</span>. Rows in fold 2 use fold 1 (rows 1, 3, 5, 7, 9), where <span class="arithmatex">\(\bar y = 3/5 = 0.6\)</span>. Curl has <span class="arithmatex">\(s = 1, n = 2\)</span>, giving <span class="arithmatex">\(1.6/3 = 0.533\)</span>. Firefox has <span class="arithmatex">\(s = 1, n = 2\)</span>, giving <span class="arithmatex">\(0.533\)</span>. Python has <span class="arithmatex">\(s = 1, n = 1\)</span>, giving <span class="arithmatex">\(1.6/2 = 0.8\)</span>.</p>
+<p>(Here the prior <span class="arithmatex">\(\bar y\)</span> is computed from the rows used for the encoding. Using the overall attack share of 0.5 instead changes the numbers slightly but not the conclusion.)</p>
+<p>(c) Row 7 is a firefox attack in fold 1. Under (a) its encoding, 0.3, includes its own label; under (b) it is 0.133, computed only from rows 6 and 8, both normal, and the prior of fold 2. In training, the encoding must look the way it will look on new data, where the record's own label is unknown. Encoding from statistics that include the row's own label makes the attacks of each category look slightly more like attacks than they will at prediction time, and with small categories that difference is large enough for a model to exploit.</p></details>
+
+<h2 id="exercise-5-grouped-and-forward-chaining-cross-validation-on-the-course-data">Exercise 5. Grouped and forward-chaining cross-validation on the course data</h2>
+<p>Add a cell at the end of Lab 2 that estimates the AP of the gradient boosting detector (a) with five-fold cross-validation grouped by <code>src_host</code> and stratified by label, and (b) with forward-chaining folds that train on all days before day <span class="arithmatex">\(d\)</span> and test on day <span class="arithmatex">\(d\)</span>, for <span class="arithmatex">\(d = 8, \dots, 13\)</span>. Report the score of each fold and explain what you see.</p>
+<details class="answer"><summary>Show the answer</summary><p>One solution, which uses <code>dedup</code> and <code>make_model</code> from the lab,</p>
+<div class="code"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.model_selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">StratifiedGroupKFold</span><span class="p">,</span> <span class="n">cross_val_score</span>
+
+<span class="n">cv</span> <span class="o">=</span> <span class="n">StratifiedGroupKFold</span><span class="p">(</span><span class="n">n_splits</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">shuffle</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<span class="n">scores</span> <span class="o">=</span> <span class="n">cross_val_score</span><span class="p">(</span><span class="n">make_model</span><span class="p">(</span><span class="s2">"hgb"</span><span class="p">),</span> <span class="n">dedup</span><span class="p">,</span> <span class="n">dedup</span><span class="p">[</span><span class="s2">"label"</span><span class="p">],</span> <span class="n">groups</span><span class="o">=</span><span class="n">dedup</span><span class="p">[</span><span class="s2">"src_host"</span><span class="p">],</span>
+                         <span class="n">cv</span><span class="o">=</span><span class="n">cv</span><span class="p">,</span> <span class="n">scoring</span><span class="o">=</span><span class="s2">"average_precision"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"grouped 5-fold AP per fold:"</span><span class="p">,</span> <span class="n">scores</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span> <span class="s2">"mean"</span><span class="p">,</span> <span class="n">scores</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">))</span>
+
+<span class="n">by_day</span> <span class="o">=</span> <span class="n">dedup</span><span class="o">.</span><span class="n">sort_values</span><span class="p">(</span><span class="s2">"timestamp"</span><span class="p">)</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(</span><span class="n">drop</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">folds</span> <span class="o">=</span> <span class="p">[(</span><span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">by_day</span><span class="p">[</span><span class="s2">"day"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">d</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">by_day</span><span class="p">[</span><span class="s2">"day"</span><span class="p">]</span> <span class="o">==</span> <span class="n">d</span><span class="p">))</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">14</span><span class="p">)]</span>
+<span class="n">scores_t</span> <span class="o">=</span> <span class="n">cross_val_score</span><span class="p">(</span><span class="n">make_model</span><span class="p">(</span><span class="s2">"hgb"</span><span class="p">),</span> <span class="n">by_day</span><span class="p">,</span> <span class="n">by_day</span><span class="p">[</span><span class="s2">"label"</span><span class="p">],</span> <span class="n">cv</span><span class="o">=</span><span class="n">folds</span><span class="p">,</span> <span class="n">scoring</span><span class="o">=</span><span class="s2">"average_precision"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"forward-chaining AP per test day 8 to 13:"</span><span class="p">,</span> <span class="n">scores_t</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">))</span>
+</code></pre></div>
+
+<p><code>cross_val_score</code> accepts an explicit list of (training indices, test indices) pairs as <code>cv</code>, which makes custom temporal folds easy. In the grouped cross-validation, one fold scores far below the others. That is the fold whose test hosts include A010, the IT scanner, for the reason explained in Lesson 2.2; the mean over folds hides the problem, and the per-fold scores reveal it. In the forward-chaining folds, the score drops on day 10, when the beacon family first appears, and recovers on days 11 to 13, because from then on day 10 is part of the training data. The temporal split of the lab, which trains only on days 0 to 9, corresponds to a detector that is never retrained; the forward-chaining scores correspond to one retrained daily with labels from the previous day. That assumption needs analysts to label yesterday's traffic, which is itself an operational cost.</p></details>
+
+<h2 id="exercise-6-designing-the-evaluation-of-a-phishing-detector">Exercise 6. Designing the evaluation of a phishing detector</h2>
+<p>You are asked to evaluate a model that classifies incoming e-mails as phishing. The dataset contains 400,000 e-mails received by one organization between January 2024 and June 2025, labeled by the security team. Available fields include the sender address and domain, the subject and body, attachments, the receiving user, the time of receipt, the gateway's spam score at delivery, the number of users who reported the message, and whether the security team quarantined it.</p>
+<p>(a) Which fields would you exclude as leakage, and why?
+(b) How would you split the data?
+(c) Which metric and which operating point would you report?</p>
+<details class="answer"><summary>Show the answer</summary><p>(a) The number of user reports and the quarantine flag both accumulate after delivery and partly reflect the label, so they are target leakage. The gateway spam score at delivery is legitimate if it is the score recorded at the time of receipt; it would not be if it was recomputed later with updated rules. Any feature computed over a window (for example, how many messages a sender sent that week) must use only messages received before the one being classified.</p>
+<p>(b) Split by time, for example training on January 2024 to December 2024, using January to March 2025 for validation and threshold selection, and testing on April to June 2025. In addition, group by campaign or by sender domain so that near-identical messages of one campaign do not appear on both sides; a temporal split alone does not prevent this when a campaign spans the boundary. Remove exact duplicates first, since the same message is often delivered to many users.</p>
+<p>(c) Report the precision-recall curve and average precision on the test months, together with the base rate of phishing in those months, and the ROC curve for comparison with other datasets. Choose the threshold on the validation months from the team's alert budget (or from the costs of a missed phish and of a quarantined legitimate message), and report the recall, precision and daily alert volume at that fixed threshold on the test months.</p></details>
+
+<nav class="pager" aria-label="Course pages"><a href="../index.html">Contents</a>
+<a href="../unit-02/lab02-leakage.html" rel="prev">Previous: Lab 2. How leakage inflates a detector</a>
+<a href="../unit-02/quiz.html" rel="next">Next: Unit 2 self-check quiz</a></nav>
+<footer><p>Text and figures under <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/CONTENT-LICENSE.md">CC BY 4.0</a>, code under the <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/LICENSE">MIT License</a>. To cite this course, see <a href="https://github.com/aalbata/machine-learning-for-cybersecurity#how-to-cite">How to cite</a>.</p></footer>
+</main>
+</body>
+</html>

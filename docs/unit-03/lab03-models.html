@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 3a. Comparing classifiers on a time-ordered split | Machine Learning for Cybersecurity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+MathJax = {
+  tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  svg: { fontCache: "global" }
+};
+</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<div class="topbar"><a href="../index.html">Machine Learning for Cybersecurity</a><a class="gh" href="https://github.com/aalbata/machine-learning-for-cybersecurity">Source on GitHub</a></div>
+<main id="content">
+<header>
+  <p class="kicker"><a href="index.html">Unit 3</a> &middot; Lab 3a</p>
+  <h1>Comparing classifiers on a time-ordered split</h1>
+  <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
+</header>
+<div class="labcard"><p class="labcard-kind">Lab 3a</p><p class="labcard-title"><a href="../unit-03/lab03-models.html">Comparing classifiers on a time-ordered split</a></p><p class="labcard-links"><a href="https://colab.research.google.com/github/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-03/lab03-models.ipynb">Open in Colab</a><a href="../unit-03/lab03-models.html">Read with outputs</a><a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-03/lab03-models.ipynb">Notebook on GitHub</a><span>About 3 minutes to run on a laptop CPU</span></p></div><pre class="nbcode"><code># On Google Colab, install the scikit-learn version the course was built with.
+# On your own computer, install requirements.txt instead; this cell then does nothing.
+import subprocess, sys
+if &quot;google.colab&quot; in sys.modules:
+    subprocess.run([sys.executable, &quot;-m&quot;, &quot;pip&quot;, &quot;install&quot;, &quot;-q&quot;, &quot;scikit-learn==1.9.0&quot;], check=True)</code></pre>
+<h1 id="lab-3a-comparing-classifiers-on-a-time-ordered-split">Lab 3a. Comparing classifiers on a time-ordered split</h1>
+<p>This lab trains the supervised models of Unit 3 on the same data and the same time-ordered split, and compares them the way a security team would, by average precision (AP), by the share of attacks caught within an alert budget, and by attack family. It then looks inside the highest-scoring model with permutation importance and shows over- and underfitting by varying the depth of a decision tree. It runs in a few minutes on a laptop CPU.</p>
+<p>You will:</p>
+<ol>
+<li>prepare the features once, fitting every preprocessing step on the training days only;</li>
+<li>train seven classifiers and compare them over five seeds;</li>
+<li>measure recall per attack family within an alert budget;</li>
+<li>compute permutation importance for the model with the highest AP, and compare it with impurity importance;</li>
+<li>sweep the depth of a decision tree and the regularization strength of a logistic regression;</li>
+<li>draw the decision boundaries of four models on two features.</li>
+</ol>
+<p>The data is synthetic (Lesson 1.3). Training uses days 0 to 9 and testing days 10 to 13, after removing duplicated records (Lesson 2.2).</p>
+<pre class="nbcode"><code>import os
+import time
+import warnings
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
+from sklearn.inspection import permutation_importance
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import average_precision_score
+from sklearn.naive_bayes import GaussianNB
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
+from sklearn.svm import SVC
+from sklearn.tree import DecisionTreeClassifier
+
+warnings.filterwarnings(&quot;ignore&quot;)
+
+LOCAL = &quot;../../data/flows.csv&quot;
+URL = &quot;https://raw.githubusercontent.com/aalbata/machine-learning-for-cybersecurity/main/data/flows.csv&quot;
+flows = pd.read_csv(LOCAL if os.path.exists(LOCAL) else URL).drop_duplicates().reset_index(drop=True)
+train = flows[flows[&quot;day&quot;] &lt;= 9]
+test = flows[flows[&quot;day&quot;] &gt;= 10]
+ytr = train[&quot;label&quot;].to_numpy()
+yte = test[&quot;label&quot;].to_numpy()
+family = test[&quot;attack_type&quot;].to_numpy()
+SEEDS = [0, 1, 2, 3, 4]
+print(f&quot;training records {len(train):,} ({ytr.sum()} attacks), test records {len(test):,} ({yte.sum()} attacks)&quot;)
+print(test[&quot;attack_type&quot;].value_counts().to_dict())</code></pre>
+<pre class="nbout">training records 26,275 (608 attacks), test records 10,495 (432 attacks)
+{&#x27;normal&#x27;: 10063, &#x27;c2beacon&#x27;: 180, &#x27;scan&#x27;: 86, &#x27;bruteforce&#x27;: 83, &#x27;dos&#x27;: 50, &#x27;exfil&#x27;: 33}
+</pre>
+<h2 id="1-features">1. Features</h2>
+<p>Skewed byte and count columns are log-transformed, every numeric column is standardized, and the categorical columns are one-hot encoded. The scaling matters for logistic regression, k-nearest neighbors and the support vector machine; it is harmless for the tree models, whose splits depend only on the order of the values.</p>
+<pre class="nbcode"><code>skewed = [&quot;duration&quot;, &quot;src_bytes&quot;, &quot;dst_bytes&quot;, &quot;packets&quot;, &quot;count&quot;, &quot;srv_count&quot;]
+plain = [&quot;failed_logins&quot;, &quot;serror_rate&quot;, &quot;rerror_rate&quot;, &quot;same_srv_rate&quot;, &quot;dst_host_count&quot;, &quot;hour&quot;]
+categorical = [&quot;protocol&quot;, &quot;service&quot;, &quot;site&quot;]
+prep = ColumnTransformer([
+    (&quot;log&quot;, make_pipeline(FunctionTransformer(np.log1p, feature_names_out=&quot;one-to-one&quot;), StandardScaler()), skewed),
+    (&quot;num&quot;, StandardScaler(), plain),
+    (&quot;cat&quot;, OneHotEncoder(handle_unknown=&quot;ignore&quot;, sparse_output=False), categorical),
+]).fit(train)
+Xtr = prep.transform(train)
+Xte = prep.transform(test)
+feature_names = [n.split(&quot;__&quot;, 1)[1] for n in prep.get_feature_names_out()]
+print(Xtr.shape, Xte.shape)</code></pre>
+<pre class="nbout">(26275, 24) (10495, 24)
+</pre>
+<h2 id="2-seven-classifiers">2. Seven classifiers</h2>
+<p>Each model outputs a score for every test record; for the support vector machine the score is the signed distance from the decision boundary, and for the others it is a predicted probability. AP and recall within a budget depend only on the ranking, so the two kinds of score can be compared. Models with a random component (the decision tree's tie-breaking, the forest's bootstrap samples and feature subsets, gradient boosting's early-stopping split) are trained with five seeds. The others are deterministic, so their standard deviation is zero.</p>
+<p>The alert budget is expressed per day. At 20 alerts per day (80 over the four test days), almost every model fills the budget with real attacks, so recall is capped at 80 divided by the number of test attacks and says little about the differences between models. We therefore also report recall at 100 alerts per day.</p>
+<p>Several models give many records exactly the same score (a k-NN score is a multiple of 1/25, a tree gives every record in a leaf the same probability, and naive Bayes gives many records a probability that is exactly 1 in floating point). When the records tied at the cutoff do not all fit in the budget, which of them are alerted is arbitrary. The function <code>recall_at</code> therefore reports the expected recall when ties are broken at random, counting each tied record as a fraction of an alert.</p>
+<pre class="nbcode"><code>def make(name, seed):
+    return {
+        &quot;logistic regression&quot;: LogisticRegression(max_iter=10000, tol=1e-8),
+        &quot;k-nearest neighbors&quot;: KNeighborsClassifier(n_neighbors=25),
+        &quot;SVM (RBF kernel)&quot;: SVC(kernel=&quot;rbf&quot;, C=1.0, gamma=&quot;scale&quot;),
+        &quot;Gaussian naive Bayes&quot;: GaussianNB(),
+        &quot;decision tree&quot;: DecisionTreeClassifier(max_depth=8, random_state=seed),
+        &quot;random forest&quot;: RandomForestClassifier(n_estimators=300, n_jobs=-1, random_state=seed),
+        &quot;gradient boosting&quot;: HistGradientBoostingClassifier(random_state=seed),
+    }[name]
+
+
+RANDOM = {&quot;decision tree&quot;, &quot;random forest&quot;, &quot;gradient boosting&quot;}
+NAMES = [&quot;logistic regression&quot;, &quot;k-nearest neighbors&quot;, &quot;SVM (RBF kernel)&quot;, &quot;Gaussian naive Bayes&quot;,
+         &quot;decision tree&quot;, &quot;random forest&quot;, &quot;gradient boosting&quot;]
+n_days = test[&quot;day&quot;].nunique()
+
+
+def score_of(model, X):
+    return model.predict_proba(X)[:, 1] if hasattr(model, &quot;predict_proba&quot;) else model.decision_function(X)
+
+
+def recall_at(score, k):
+    &quot;&quot;&quot;Expected recall when the k highest-scoring records are alerted and ties at the cutoff are broken at random.&quot;&quot;&quot;
+    cutoff = np.sort(score)[::-1][k - 1]
+    above = score &gt; cutoff
+    tied = score == cutoff
+    alert = above.astype(float)
+    alert[tied] = (k - above.sum()) / tied.sum()
+    return alert[yte == 1].mean(), alert
+
+
+rows, scores0, seconds = [], {}, {}
+for name in NAMES:
+    t0 = time.time()
+    for s in (SEEDS if name in RANDOM else [0]):
+        model = make(name, s).fit(Xtr, ytr)
+        sc = score_of(model, Xte)
+        r20, _ = recall_at(sc, 20 * n_days)
+        r100, alert = recall_at(sc, 100 * n_days)
+        rows.append(dict(model=name, seed=s, ap=average_precision_score(yte, sc), recall20=r20, recall100=r100,
+                         **{f&quot;fam_{f}&quot;: alert[family == f].mean() for f in [&quot;scan&quot;, &quot;bruteforce&quot;, &quot;dos&quot;, &quot;exfil&quot;, &quot;c2beacon&quot;]}))
+        if s == 0:
+            scores0[name] = sc
+            if name == &quot;random forest&quot;:
+                rf0 = model
+    seconds[name] = time.time() - t0
+runs = pd.DataFrame(rows)
+table = runs.groupby(&quot;model&quot;, sort=False).agg(ap=(&quot;ap&quot;, &quot;mean&quot;), ap_sd=(&quot;ap&quot;, &quot;std&quot;),
+                                              recall20=(&quot;recall20&quot;, &quot;mean&quot;),
+                                              recall100=(&quot;recall100&quot;, &quot;mean&quot;), recall100_sd=(&quot;recall100&quot;, &quot;std&quot;)).fillna(0.0)
+table[&quot;seconds&quot;] = pd.Series(seconds)
+print(table.round(3).to_string())
+print(f&quot;ceiling on recall at 20 alerts per day: {20 * n_days / yte.sum():.3f}&quot;)</code></pre>
+<pre class="nbout">                         ap  ap_sd  recall20  recall100  recall100_sd  seconds
+model                                                                         
+logistic regression   0.518  0.000     0.185      0.486         0.000    0.343
+k-nearest neighbors   0.571  0.000     0.185      0.563         0.000    0.540
+SVM (RBF kernel)      0.613  0.000     0.185      0.583         0.000    1.226
+Gaussian naive Bayes  0.310  0.000     0.093      0.461         0.000    0.016
+decision tree         0.500  0.003     0.177      0.506         0.004    0.576
+random forest         0.701  0.010     0.185      0.606         0.003    8.526
+gradient boosting     0.654  0.017     0.185      0.569         0.002    3.277
+ceiling on recall at 20 alerts per day: 0.185
+</pre>
+<p>The standard deviation over seeds measures only the randomness inside training. It says nothing about how much the scores would change on other test days. A rough view of that second source of uncertainty is a bootstrap over test records, which resamples the test set with replacement many times and recomputes AP. Records from the same host and day are not independent, so the interval below is too narrow, but it shows which differences are large compared with the sampling noise.</p>
+<pre class="nbcode"><code>rng = np.random.default_rng(0)
+boot_idx = [rng.integers(0, len(yte), len(yte)) for _ in range(200)]
+boot = {}
+for name, sc in scores0.items():
+    vals = [average_precision_score(yte[i], sc[i]) for i in boot_idx]
+    boot[name] = (float(np.percentile(vals, 2.5)), float(np.percentile(vals, 97.5)))
+    print(f&quot;{name:&lt;22} AP {average_precision_score(yte, sc):.3f}  bootstrap 95% interval {boot[name][0]:.3f} to {boot[name][1]:.3f}&quot;)</code></pre>
+<pre class="nbout">logistic regression    AP 0.518  bootstrap 95% interval 0.468 to 0.561
+</pre>
+<pre class="nbout">k-nearest neighbors    AP 0.571  bootstrap 95% interval 0.524 to 0.614
+</pre>
+<pre class="nbout">SVM (RBF kernel)       AP 0.613  bootstrap 95% interval 0.569 to 0.656
+</pre>
+<pre class="nbout">Gaussian naive Bayes   AP 0.310  bootstrap 95% interval 0.268 to 0.351
+</pre>
+<pre class="nbout">decision tree          AP 0.495  bootstrap 95% interval 0.451 to 0.545
+</pre>
+<pre class="nbout">random forest          AP 0.694  bootstrap 95% interval 0.653 to 0.732
+</pre>
+<pre class="nbout">gradient boosting      AP 0.653  bootstrap 95% interval 0.612 to 0.691
+</pre>
+<h2 id="3-recall-by-attack-family">3. Recall by attack family</h2>
+<p>The table gives the share of each family's test records that fall inside the budget of 100 alerts per day, averaged over seeds. The <code>c2beacon</code> family never occurs in the training days.</p>
+<pre class="nbcode"><code>fam_table = runs.groupby(&quot;model&quot;, sort=False)[[c for c in runs.columns if c.startswith(&quot;fam_&quot;)]].mean()
+fam_table.columns = [c[4:] for c in fam_table.columns]
+print(fam_table.round(2).to_string())</code></pre>
+<pre class="nbout">                      scan  bruteforce   dos  exfil  c2beacon
+model                                                        
+logistic regression   0.92        0.78  0.96   0.52      0.01
+k-nearest neighbors   1.00        0.93  1.00   0.91      0.00
+SVM (RBF kernel)      0.99        0.95  0.98   0.94      0.04
+Gaussian naive Bayes  0.91        0.73  1.00   0.30      0.00
+decision tree         0.87        0.87  0.95   0.76      0.00
+random forest         1.00        0.96  0.98   0.96      0.08
+gradient boosting     0.99        0.96  1.00   0.95      0.00
+</pre>
+<p>Every model catches most scans, brute-force attempts and denial-of-service records within the budget, and almost no command-and-control beacons. No choice of classifier repairs a gap in the training data. The beacons resemble ordinary web traffic in each single record, and detecting them needs features that describe a host's behavior over time, such as the regularity of its connections.</p>
+<h2 id="4-what-does-the-highest-scoring-model-rely-on">4. What does the highest-scoring model rely on?</h2>
+<p>The model with the highest mean AP is examined next. Its bootstrap interval in the printout above overlaps that of the second model, so the order of the two is not secure. Permutation importance shuffles one column of the test data at a time and measures how much AP drops. The shuffle breaks the link between that column and the label while keeping its distribution. One-hot columns of the same categorical feature are shuffled together, by permuting the original column before preprocessing.</p>
+<pre class="nbcode"><code>best = table[&quot;ap&quot;].idxmax()
+print(&quot;highest mean AP:&quot;, best)
+raw_cols = skewed + plain + categorical
+best_pipe = make_pipeline(prep, make(best, 0)).fit(train, ytr)
+pi = permutation_importance(best_pipe, test[raw_cols], yte, scoring=&quot;average_precision&quot;, n_repeats=5,
+                            random_state=0)
+perm = pd.DataFrame({&quot;mean&quot;: pi.importances_mean, &quot;sd&quot;: pi.importances_std}, index=raw_cols).sort_values(&quot;mean&quot;, ascending=False)
+print(perm.round(4).to_string())</code></pre>
+<pre class="nbout">highest mean AP: random forest
+</pre>
+<pre class="nbout">                  mean      sd
+service         0.1758  0.0030
+dst_host_count  0.0948  0.0006
+src_bytes       0.0913  0.0026
+duration        0.0876  0.0032
+count           0.0809  0.0037
+protocol        0.0788  0.0023
+hour            0.0764  0.0050
+dst_bytes       0.0731  0.0018
+packets         0.0712  0.0019
+serror_rate     0.0685  0.0029
+srv_count       0.0660  0.0042
+failed_logins   0.0567  0.0009
+same_srv_rate   0.0534  0.0014
+rerror_rate     0.0421  0.0020
+site            0.0015  0.0009
+</pre>
+<p>A random forest also reports impurity importance, the total decrease in Gini impurity produced by splits on each feature, averaged over trees. It is computed on the training data and is known to favor features with many distinct values. To see this, we add a column of pure noise to the training and test data, train the forest again, and compare both importances for the noise column.</p>
+<pre class="nbcode"><code>noise_rng = np.random.default_rng(1)
+Xtr_n = np.hstack([Xtr, noise_rng.normal(size=(len(Xtr), 1))])
+Xte_n = np.hstack([Xte, noise_rng.normal(size=(len(Xte), 1))])
+names_n = feature_names + [&quot;noise&quot;]
+rf_noise = RandomForestClassifier(n_estimators=300, n_jobs=-1, random_state=0).fit(Xtr_n, ytr)
+imp_impurity = pd.Series(rf_noise.feature_importances_, index=names_n)
+pi_n = permutation_importance(rf_noise, Xte_n, yte, scoring=&quot;average_precision&quot;, n_repeats=5, random_state=0)
+imp_perm = pd.Series(pi_n.importances_mean, index=names_n)
+compare = pd.DataFrame({&quot;impurity&quot;: imp_impurity, &quot;permutation&quot;: imp_perm}).sort_values(&quot;impurity&quot;, ascending=False)
+print(compare.head(12).round(4).to_string())
+noise_rank = int((imp_impurity &gt; imp_impurity[&quot;noise&quot;]).sum()) + 1
+print(f&quot;noise column: impurity importance {imp_impurity[&#x27;noise&#x27;]:.4f} (rank {noise_rank} of {len(names_n)}), &quot;
+      f&quot;permutation importance {imp_perm[&#x27;noise&#x27;]:.4f}&quot;)
+print(f&quot;AP of the forest with the noise column: {average_precision_score(yte, rf_noise.predict_proba(Xte_n)[:, 1]):.3f}&quot;)</code></pre>
+<pre class="nbout">               impurity  permutation
+count            0.1604       0.0555
+serror_rate      0.1333       0.0485
+srv_count        0.1007       0.0517
+rerror_rate      0.0880       0.0303
+failed_logins    0.0802       0.0618
+same_srv_rate    0.0619       0.0426
+dst_bytes        0.0571       0.0528
+duration         0.0565       0.0631
+src_bytes        0.0561       0.0712
+hour             0.0364       0.0545
+packets          0.0342       0.0542
+service_ftp      0.0259       0.0519
+noise column: impurity importance 0.0160 (rank 14 of 25), permutation importance 0.0003
+AP of the forest with the noise column: 0.663
+</pre>
+<p>The noise column receives a clearly positive impurity importance, because a forest of deep trees finds many splits on a continuous column that reduce impurity in the training data by chance. Its permutation importance on the test data is close to zero. Neither number explains an individual alert; Lesson 3.3 discusses methods that do.</p>
+<h2 id="5-underfitting-and-overfitting">5. Underfitting and overfitting</h2>
+<p>A decision tree's depth controls its complexity. The next cell trains trees of increasing depth and reports AP on the training days and on the test days.</p>
+<pre class="nbcode"><code>depths = list(range(1, 21)) + [None]
+depth_train, depth_test = [], []
+for d in depths:
+    tree = DecisionTreeClassifier(max_depth=d, random_state=0).fit(Xtr, ytr)
+    depth_train.append(average_precision_score(ytr, tree.predict_proba(Xtr)[:, 1]))
+    depth_test.append(average_precision_score(yte, tree.predict_proba(Xte)[:, 1]))
+for d, a, b in zip(depths, depth_train, depth_test):
+    print(f&quot;depth {str(d):&gt;4}: train AP {a:.3f}  test AP {b:.3f}&quot;)
+best_depth = depths[int(np.argmax(depth_test))]</code></pre>
+<pre class="nbout">depth    1: train AP 0.309  test AP 0.247
+depth    2: train AP 0.535  test AP 0.338
+depth    3: train AP 0.669  test AP 0.408
+depth    4: train AP 0.767  test AP 0.475
+depth    5: train AP 0.848  test AP 0.504
+depth    6: train AP 0.892  test AP 0.520
+depth    7: train AP 0.927  test AP 0.510
+depth    8: train AP 0.951  test AP 0.495
+depth    9: train AP 0.965  test AP 0.497
+depth   10: train AP 0.974  test AP 0.490
+depth   11: train AP 0.982  test AP 0.487
+depth   12: train AP 0.988  test AP 0.485
+depth   13: train AP 0.993  test AP 0.474
+depth   14: train AP 0.996  test AP 0.469
+depth   15: train AP 0.999  test AP 0.468
+depth   16: train AP 1.000  test AP 0.480
+depth   17: train AP 1.000  test AP 0.458
+depth   18: train AP 1.000  test AP 0.458
+depth   19: train AP 1.000  test AP 0.458
+depth   20: train AP 1.000  test AP 0.458
+depth None: train AP 1.000  test AP 0.458
+</pre>
+<p>Training AP rises toward 1 as the tree grows, because a deep enough tree can isolate every training record. Test AP first rises (shallow trees underfit) and then falls (deep trees fit noise in the training days). Choosing the depth by the test curve, as the printout invites, would be data snooping; in practice you would choose it on validation days or by cross-validation within the training days (Lesson 2.2).</p>
+<p>The same tradeoff appears in logistic regression through the regularization strength. Scikit-learn's parameter <code>C</code> is the inverse of the penalty weight, so a small <code>C</code> means strong regularization. The next cell fits L2- and L1-penalized models over a range of <code>C</code> and records the coefficients of the numeric features. The L2 fits use a tight solver tolerance (<code>tol=1e-8</code>) so that the coefficients are close to the exact optimum (with the default tolerance the optimizer stops early and the paths wiggle); the same setting is used for the logistic regression of the comparison above.</p>
+<pre class="nbcode"><code>Cs = np.logspace(-4, 2, 13)
+numeric_idx = list(range(len(skewed) + len(plain)))
+path = {&quot;l2&quot;: [], &quot;l1&quot;: []}
+path_ap = {&quot;l2&quot;: [], &quot;l1&quot;: []}
+path_ap_train = {&quot;l2&quot;: [], &quot;l1&quot;: []}
+for penalty in [&quot;l2&quot;, &quot;l1&quot;]:
+    for C in Cs:
+        solver = &quot;lbfgs&quot; if penalty == &quot;l2&quot; else &quot;liblinear&quot;
+        lr = LogisticRegression(C=C, l1_ratio=0 if penalty == &quot;l2&quot; else 1, solver=solver, max_iter=20000,
+                                tol=1e-8 if penalty == &quot;l2&quot; else 1e-4, random_state=0).fit(Xtr, ytr)
+        path[penalty].append(lr.coef_[0][numeric_idx].tolist())
+        path_ap[penalty].append(average_precision_score(yte, lr.predict_proba(Xte)[:, 1]))
+        path_ap_train[penalty].append(average_precision_score(ytr, lr.predict_proba(Xtr)[:, 1]))
+    nz = [int(np.sum(np.abs(np.array(c)) &gt; 1e-8)) for c in path[penalty]]
+    print(penalty, &quot;test AP:&quot;, np.round(path_ap[penalty], 3))
+    if penalty == &quot;l1&quot;:
+        print(&quot;l1 nonzero numeric coefficients:&quot;, nz)
+
+lr_default = LogisticRegression(max_iter=10000, tol=1e-8).fit(Xtr, ytr)
+coef = pd.Series(lr_default.coef_[0], index=feature_names)
+print(coef[[feature_names[i] for i in numeric_idx]].sort_values().round(2).to_string())</code></pre>
+<pre class="nbout">l2 test AP: [0.439 0.458 0.474 0.481 0.492 0.503 0.509 0.515 0.518 0.52  0.521 0.522
+ 0.522]
+</pre>
+<pre class="nbout">l1 test AP: [0.041 0.041 0.452 0.445 0.49  0.497 0.503 0.513 0.519 0.521 0.521 0.522
+ 0.522]
+l1 nonzero numeric coefficients: [0, 0, 2, 2, 8, 8, 10, 12, 12, 12, 12, 12, 12]
+</pre>
+<pre class="nbout">dst_host_count   -1.00
+same_srv_rate    -0.53
+srv_count        -0.43
+packets          -0.39
+rerror_rate      -0.10
+dst_bytes        -0.09
+hour              0.10
+duration          0.13
+serror_rate       0.42
+failed_logins     0.44
+src_bytes         1.52
+count             1.85
+</pre>
+<p>With standardized features, a coefficient is the change in the log-odds of an attack for a one-standard-deviation increase in that feature, holding the others fixed. Correlated features share their effect, so a single coefficient can be small or even have an unexpected sign while the group matters.</p>
+<h2 id="6-decision-boundaries-on-two-features">6. Decision boundaries on two features</h2>
+<p>To see how the models carve up the feature space, we keep two features, the logarithm of <code>count</code> and <code>serror_rate</code> (the share of connections with SYN errors), and train four models on them. The plot shows the predicted probability of an attack over a grid, with a sample of training records.</p>
+<pre class="nbcode"><code>two = [&quot;count&quot;, &quot;serror_rate&quot;]
+
+
+def two_features(df):
+    return np.column_stack([np.log1p(df[&quot;count&quot;].to_numpy()), df[&quot;serror_rate&quot;].to_numpy()])
+
+
+Z_tr = two_features(train)
+scaler2 = StandardScaler().fit(Z_tr)
+g0 = np.linspace(0, np.log1p(train[&quot;count&quot;].max()) * 1.02, 80)
+g1 = np.linspace(0, 1, 80)
+G0, G1 = np.meshgrid(g0, g1)
+grid = scaler2.transform(np.column_stack([G0.ravel(), G1.ravel()]))
+boundary_models = {
+    &quot;k-nearest neighbors (k=25)&quot;: KNeighborsClassifier(n_neighbors=25),
+    &quot;SVM (RBF kernel)&quot;: SVC(kernel=&quot;rbf&quot;, C=1.0, gamma=&quot;scale&quot;, probability=True, random_state=0),
+    &quot;Gaussian naive Bayes&quot;: GaussianNB(),
+    &quot;decision tree (depth 4)&quot;: DecisionTreeClassifier(max_depth=4, random_state=0),
+}
+sub = np.random.default_rng(0).choice(len(Z_tr), 6000, replace=False)
+fig, axes = plt.subplots(1, 4, figsize=(16, 3.8), sharey=True)
+grid_prob = {}
+for ax, (name, m) in zip(axes, boundary_models.items()):
+    m.fit(scaler2.transform(Z_tr[sub]), ytr[sub])
+    P = m.predict_proba(grid)[:, 1].reshape(G0.shape)
+    grid_prob[name] = P
+    ax.contourf(G0, G1, P, levels=np.linspace(0, 1, 11), cmap=&quot;RdBu_r&quot;, alpha=0.7)
+    pts = sub[:1500]
+    ax.scatter(Z_tr[pts, 0], Z_tr[pts, 1], c=np.where(ytr[pts] == 1, &quot;k&quot;, &quot;w&quot;), s=6, edgecolors=&quot;k&quot;, linewidths=0.2)
+    ax.set_title(name)
+    ax.set_xlabel(&quot;log(1 + count)&quot;)
+axes[0].set_ylabel(&quot;serror_rate&quot;)
+plt.tight_layout()
+plt.show()</code></pre>
+<img class="nbimg" src="img/lab03-models-1.png" alt="Plot produced by the cell above" loading="lazy">
+<p>k-nearest neighbors and the tree follow the data locally, the tree with axis-parallel steps. The RBF support vector machine draws a smooth curved boundary. Gaussian naive Bayes models each feature with one normal distribution per class, so its boundary is a smooth quadratic curve that can misplace clusters that are not bell-shaped.</p>
+<h2 id="try-this">Try this</h2>
+<ul>
+<li>Change <code>n_neighbors</code> to 1 and to 200. Predict which way AP moves in each case before running.</li>
+<li>Give the logistic regression <code>class_weight="balanced"</code>. Does its AP change much? Does its mean predicted probability (Lesson 2.3)?</li>
+<li>Remove <code>serror_rate</code> from the features and retrain the forest. Is the drop in AP close to the permutation importance printed above?</li>
+</ul>
+<h2 id="results-summary">Results summary</h2>
+<p>These are the numbers quoted in the lesson text and the data used for the figures.</p>
+<pre class="nbcode"><code>short = {&quot;logistic regression&quot;: &quot;lr&quot;, &quot;k-nearest neighbors&quot;: &quot;knn&quot;, &quot;SVM (RBF kernel)&quot;: &quot;svm&quot;,
+         &quot;Gaussian naive Bayes&quot;: &quot;gnb&quot;, &quot;decision tree&quot;: &quot;tree&quot;, &quot;random forest&quot;: &quot;rf&quot;, &quot;gradient boosting&quot;: &quot;hgb&quot;}
+results = {
+    &quot;n_train&quot;: int(len(train)), &quot;n_test&quot;: int(len(test)),
+    &quot;n_train_attacks&quot;: int(ytr.sum()), &quot;n_test_attacks&quot;: int(yte.sum()),
+    &quot;n_test_c2beacon&quot;: int((family == &quot;c2beacon&quot;).sum()),
+    &quot;recall20_ceiling&quot;: float(20 * n_days / yte.sum()),
+    &quot;best_model&quot;: best,
+    &quot;best_depth&quot;: str(best_depth),
+    &quot;noise_impurity&quot;: float(imp_impurity[&quot;noise&quot;]),
+    &quot;noise_impurity_rank&quot;: noise_rank,
+    &quot;noise_permutation&quot;: float(imp_perm[&quot;noise&quot;]),
+    &quot;n_features_noise&quot;: len(names_n),
+    &quot;top_perm_feature&quot;: perm.index[0],
+    &quot;top_perm_value&quot;: float(perm[&quot;mean&quot;].iloc[0]),
+    &quot;second_perm_feature&quot;: perm.index[1],
+    &quot;second_perm_value&quot;: float(perm[&quot;mean&quot;].iloc[1]),
+    &quot;depth1_test&quot;: float(depth_test[0]), &quot;depth1_train&quot;: float(depth_train[0]),
+    &quot;depth_best_test&quot;: float(max(depth_test)),
+    &quot;depth_none_test&quot;: float(depth_test[-1]), &quot;depth_none_train&quot;: float(depth_train[-1]),
+    &quot;l1_nonzero_smallest_C&quot;: int(np.sum(np.abs(np.array(path[&quot;l1&quot;][0])) &gt; 1e-8)),
+    &quot;path_C_min&quot;: float(Cs[0]), &quot;path_C_max&quot;: float(Cs[-1]),
+    &quot;path_ap_l2_min_C&quot;: float(path_ap[&quot;l2&quot;][0]), &quot;path_ap_l2_max_C&quot;: float(path_ap[&quot;l2&quot;][-1]),
+    &quot;path_ap_l2_C1&quot;: float(path_ap[&quot;l2&quot;][list(Cs).index(1.0)]),
+    &quot;path_ap_train_l2_max_C&quot;: float(path_ap_train[&quot;l2&quot;][-1]),
+}
+first_nz = next(i for i, c in enumerate(path[&quot;l1&quot;]) if np.any(np.abs(np.array(c)) &gt; 1e-8))
+results[&quot;l1_first_C&quot;] = float(Cs[first_nz])
+results[&quot;l1_first_features&quot;] = &quot; and &quot;.join(f&quot;`{feature_names[numeric_idx[j]]}`&quot; for j in np.flatnonzero(np.abs(np.array(path[&quot;l1&quot;][first_nz])) &gt; 1e-8))
+results[&quot;l1_first_count&quot;] = int(np.sum(np.abs(np.array(path[&quot;l1&quot;][first_nz])) &gt; 1e-8))
+for name, s in short.items():
+    results[f&quot;ap_{s}&quot;] = float(table.loc[name, &quot;ap&quot;])
+    results[f&quot;ap_{s}_sd&quot;] = float(table.loc[name, &quot;ap_sd&quot;])
+    results[f&quot;recall20_{s}&quot;] = float(table.loc[name, &quot;recall20&quot;])
+    results[f&quot;recall100_{s}&quot;] = float(table.loc[name, &quot;recall100&quot;])
+    results[f&quot;recall100_{s}_sd&quot;] = float(table.loc[name, &quot;recall100_sd&quot;])
+    results[f&quot;boot_lo_{s}&quot;] = boot[name][0]
+    results[f&quot;boot_hi_{s}&quot;] = boot[name][1]
+    results[f&quot;seconds_{s}&quot;] = float(seconds[name])
+    for f in fam_table.columns:
+        results[f&quot;fam_{f}_{s}&quot;] = float(fam_table.loc[name, f])
+for f in [&quot;duration&quot;, &quot;src_bytes&quot;, &quot;dst_bytes&quot;, &quot;packets&quot;, &quot;count&quot;, &quot;srv_count&quot;, &quot;serror_rate&quot;, &quot;failed_logins&quot;, &quot;rerror_rate&quot;, &quot;same_srv_rate&quot;, &quot;dst_host_count&quot;]:
+    results[f&quot;coef_{f}&quot;] = float(coef[f])
+for k_, v in results.items():
+    print(f&quot;{k_:&lt;26} {v}&quot;)
+
+export = {
+    &quot;models&quot;: [{&quot;name&quot;: n, &quot;ap&quot;: float(table.loc[n, &quot;ap&quot;]), &quot;ap_sd&quot;: float(table.loc[n, &quot;ap_sd&quot;]),
+                &quot;recall100&quot;: float(table.loc[n, &quot;recall100&quot;]), &quot;recall100_sd&quot;: float(table.loc[n, &quot;recall100_sd&quot;]),
+                &quot;boot&quot;: list(boot[n])} for n in NAMES],
+    &quot;family&quot;: {n: {f: float(fam_table.loc[n, f]) for f in fam_table.columns} for n in NAMES},
+    &quot;perm&quot;: {&quot;features&quot;: list(perm.index), &quot;mean&quot;: [float(v) for v in perm[&quot;mean&quot;]], &quot;sd&quot;: [float(v) for v in perm[&quot;sd&quot;]]},
+    &quot;noise_compare&quot;: {&quot;features&quot;: list(compare.index), &quot;impurity&quot;: [float(v) for v in compare[&quot;impurity&quot;]],
+                      &quot;permutation&quot;: [float(v) for v in compare[&quot;permutation&quot;]]},
+    &quot;depth&quot;: {&quot;depths&quot;: [str(d) for d in depths], &quot;train&quot;: [float(v) for v in depth_train], &quot;test&quot;: [float(v) for v in depth_test]},
+    &quot;path&quot;: {&quot;C&quot;: [float(c) for c in Cs], &quot;features&quot;: [feature_names[i] for i in numeric_idx],
+             &quot;l2&quot;: path[&quot;l2&quot;], &quot;l1&quot;: path[&quot;l1&quot;], &quot;ap_l2&quot;: [float(v) for v in path_ap[&quot;l2&quot;]],
+             &quot;ap_l1&quot;: [float(v) for v in path_ap[&quot;l1&quot;]], &quot;ap_train_l2&quot;: [float(v) for v in path_ap_train[&quot;l2&quot;]],
+             &quot;ap_train_l1&quot;: [float(v) for v in path_ap_train[&quot;l1&quot;]]},
+    &quot;boundary&quot;: {&quot;g0&quot;: [float(v) for v in g0], &quot;g1&quot;: [float(v) for v in g1],
+                 &quot;prob&quot;: {n: np.round(P, 4).tolist() for n, P in grid_prob.items()},
+                 &quot;points&quot;: {&quot;x&quot;: [float(v) for v in Z_tr[sub[:1500], 0]], &quot;y&quot;: [float(v) for v in Z_tr[sub[:1500], 1]],
+                            &quot;label&quot;: [int(v) for v in ytr[sub[:1500]]]}},
+}
+
+# When the course build runs this notebook, it saves the numbers for the lesson pages.
+if os.environ.get(&quot;COURSE_RESULTS&quot;):
+    import json
+    with open(os.environ[&quot;COURSE_RESULTS&quot;], &quot;w&quot;) as f:
+        json.dump({&quot;results&quot;: results, &quot;data&quot;: export}, f)</code></pre>
+<pre class="nbout">n_train                    26275
+n_test                     10495
+n_train_attacks            608
+n_test_attacks             432
+n_test_c2beacon            180
+recall20_ceiling           0.18518518518518517
+best_model                 random forest
+best_depth                 6
+noise_impurity             0.016019178727842212
+noise_impurity_rank        14
+noise_permutation          0.00027928900190448135
+n_features_noise           25
+top_perm_feature           service
+top_perm_value             0.17582110182379068
+second_perm_feature        dst_host_count
+second_perm_value          0.09484528105436003
+depth1_test                0.24732516257384443
+depth1_train               0.30901941481993334
+depth_best_test            0.520197244625252
+depth_none_test            0.45809277074865734
+depth_none_train           1.0
+l1_nonzero_smallest_C      0
+path_C_min                 0.0001
+path_C_max                 100.0
+path_ap_l2_min_C           0.4392455826250403
+path_ap_l2_max_C           0.5216386941849573
+path_ap_l2_C1              0.5183902438073352
+path_ap_train_l2_max_C     0.7459444793304357
+l1_first_C                 0.001
+l1_first_features          `failed_logins` and `serror_rate`
+l1_first_count             2
+ap_lr                      0.5183902438073352
+ap_lr_sd                   0.0
+recall20_lr                0.18518518518518517
+recall100_lr               0.4861111111111111
+recall100_lr_sd            0.0
+boot_lo_lr                 0.4675828612455199
+boot_hi_lr                 0.560716707879737
+seconds_lr                 0.34286928176879883
+fam_scan_lr                0.9186046511627907
+fam_bruteforce_lr          0.7831325301204819
+fam_dos_lr                 0.96
+fam_exfil_lr               0.5151515151515151
+fam_c2beacon_lr            0.005555555555555556
+ap_knn                     0.5710022761688985
+ap_knn_sd                  0.0
+recall20_knn               0.18518518518518517
+recall100_knn              0.5629225455614345
+recall100_knn_sd           0.0
+boot_lo_knn                0.5244933951390767
+boot_hi_knn                0.6142662755906106
+seconds_knn                0.5403499603271484
+fam_scan_knn               1.0
+fam_bruteforce_knn         0.9314400458978772
+fam_dos_knn                1.0
+fam_exfil_knn              0.9052429052429053
+fam_c2beacon_knn           0.0
+ap_svm                     0.6129616548521396
+ap_svm_sd                  0.0
+recall20_svm               0.18518518518518517
+recall100_svm              0.5833333333333334
+recall100_svm_sd           0.0
+boot_lo_svm                0.5689195909330427
+boot_hi_svm                0.6555518243496906
+seconds_svm                1.2255139350891113
+fam_scan_svm               0.9883720930232558
+fam_bruteforce_svm         0.9518072289156626
+fam_dos_svm                0.98
+fam_exfil_svm              0.9393939393939394
+fam_c2beacon_svm           0.044444444444444446
+ap_gnb                     0.3100912187571384
+ap_gnb_sd                  0.0
+recall20_gnb               0.09259259259259259
+recall100_gnb              0.46064814814814814
+recall100_gnb_sd           0.0
+boot_lo_gnb                0.2681582052002688
+boot_hi_gnb                0.35103786859552316
+seconds_gnb                0.01600027084350586
+fam_scan_gnb               0.9069767441860465
+fam_bruteforce_gnb         0.7349397590361446
+fam_dos_gnb                1.0
+fam_exfil_gnb              0.30303030303030304
+fam_c2beacon_gnb           0.0
+ap_tree                    0.49967013299530383
+ap_tree_sd                 0.0034589565574013954
+recall20_tree              0.17659571409362224
+recall100_tree             0.5064814814814815
+recall100_tree_sd          0.003803628871563652
+boot_lo_tree               0.4510421688331389
+boot_hi_tree               0.5448178599704351
+seconds_tree               0.576122522354126
+fam_scan_tree              0.8651162790697674
+fam_bruteforce_tree        0.8674698795180722
+fam_dos_tree               0.9480000000000001
+fam_exfil_tree             0.7575757575757576
+fam_c2beacon_tree          0.0
+ap_rf                      0.7006590909097886
+ap_rf_sd                   0.010288452143163136
+recall20_rf                0.18518518518518517
+recall100_rf               0.6055555555555555
+recall100_rf_sd            0.002639294965507279
+boot_lo_rf                 0.6528882139337111
+boot_hi_rf                 0.7316284741642691
+seconds_rf                 8.525859117507935
+fam_scan_rf                0.9976744186046511
+fam_bruteforce_rf          0.9638554216867469
+fam_dos_rf                 0.984
+fam_exfil_rf               0.9636363636363636
+fam_c2beacon_rf            0.08222222222222222
+ap_hgb                     0.6537603400125047
+ap_hgb_sd                  0.017281850042676537
+recall20_hgb               0.18518518518518517
+recall100_hgb              0.5685185185185185
+recall100_hgb_sd           0.0020704333124997856
+boot_lo_hgb                0.6120589371715293
+boot_hi_hgb                0.6913794699649259
+seconds_hgb                3.2770304679870605
+fam_scan_hgb               0.9883720930232558
+fam_bruteforce_hgb         0.9566265060240964
+fam_dos_hgb                1.0
+fam_exfil_hgb              0.9454545454545455
+fam_c2beacon_hgb           0.0
+coef_duration              0.13050564995841346
+coef_src_bytes             1.5237718514226244
+coef_dst_bytes             -0.0921750977783238
+coef_packets               -0.39492550793025283
+coef_count                 1.8545507266732724
+coef_srv_count             -0.43373562671272864
+coef_serror_rate           0.41796821494138525
+coef_failed_logins         0.4409506343383501
+coef_rerror_rate           -0.1003636652044222
+coef_same_srv_rate         -0.5344594087278742
+coef_dst_host_count        -1.0015422727605365
+</pre>
+
+<nav class="pager" aria-label="Course pages"><a href="../index.html">Contents</a>
+<a href="../unit-03/03-trees-and-ensembles.html" rel="prev">Previous: Decision trees, random forests and boosting</a>
+<a href="../unit-03/lab03-phishing-urls.html" rel="next">Next: Lab 3b. Detecting phishing URLs from their text</a></nav>
+<footer><p>Text and figures under <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/CONTENT-LICENSE.md">CC BY 4.0</a>, code under the <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/LICENSE">MIT License</a>. To cite this course, see <a href="https://github.com/aalbata/machine-learning-for-cybersecurity#how-to-cite">How to cite</a>.</p></footer>
+</main>
+</body>
+</html>

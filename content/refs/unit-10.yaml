@@ -1,0 +1,280 @@
+vaswani2017:
+  type: inproceedings
+  authors: ["Vaswani, Ashish", "Shazeer, Noam", "Parmar, Niki", "Uszkoreit, Jakob", "Jones, Llion", "Gomez, Aidan N.", "Kaiser, Łukasz", "Polosukhin, Illia"]
+  year: 2017
+  title: "Attention is all you need"
+  venue: "Advances in Neural Information Processing Systems"
+  volume: 30
+  url: "https://proceedings.neurips.cc/paper_files/paper/2017/hash/3f5ee243547dee91fbd053c1c4a845aa-Abstract.html"
+
+sennrich2016:
+  type: inproceedings
+  authors: ["Sennrich, Rico", "Haddow, Barry", "Birch, Alexandra"]
+  year: 2016
+  title: "Neural machine translation of rare words with subword units"
+  venue: "Proceedings of the 54th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)"
+  pages: "1715-1725"
+  doi: "10.18653/v1/P16-1162"
+
+ouyang2022:
+  type: inproceedings
+  authors: ["Ouyang, Long", "Wu, Jeffrey", "Jiang, Xu", "Almeida, Diogo", "Wainwright, Carroll", "Mishkin, Pamela", "Zhang, Chong", "Agarwal, Sandhini", "Slama, Katarina", "Ray, Alex", "Schulman, John", "Hilton, Jacob", "Kelton, Fraser", "Miller, Luke", "Simens, Maddie", "Askell, Amanda", "Welinder, Peter", "Christiano, Paul F.", "Leike, Jan", "Lowe, Ryan"]
+  year: 2022
+  title: "Training language models to follow instructions with human feedback"
+  venue: "Advances in Neural Information Processing Systems"
+  volume: 35
+  pages: "27730-27744"
+  url: "https://proceedings.neurips.cc/paper_files/paper/2022/hash/b1efde53be364a73914f58805a001731-Abstract-Conference.html"
+
+rafailov2023:
+  type: inproceedings
+  authors: ["Rafailov, Rafael", "Sharma, Archit", "Mitchell, Eric", "Manning, Christopher D.", "Ermon, Stefano", "Finn, Chelsea"]
+  year: 2023
+  title: "Direct preference optimization: Your language model is secretly a reward model"
+  venue: "Advances in Neural Information Processing Systems"
+  volume: 36
+  pages: "53728-53741"
+  url: "https://proceedings.neurips.cc/paper_files/paper/2023/hash/a85b405ed65c6477a4fe8302b5e06ce7-Abstract-Conference.html"
+
+holtzman2020:
+  type: inproceedings
+  authors: ["Holtzman, Ari", "Buys, Jan", "Du, Li", "Forbes, Maxwell", "Choi, Yejin"]
+  year: 2020
+  title: "The curious case of neural text degeneration"
+  venue: "International Conference on Learning Representations (ICLR)"
+  url: "https://openreview.net/forum?id=rygGQyrFvH"
+
+ji2023:
+  type: article
+  authors: ["Ji, Ziwei", "Lee, Nayeon", "Frieske, Rita", "Yu, Tiezheng", "Su, Dan", "Xu, Yan", "Ishii, Etsuko", "Bang, Ye Jin", "Madotto, Andrea", "Fung, Pascale"]
+  year: 2023
+  title: "Survey of hallucination in natural language generation"
+  venue: "ACM Computing Surveys"
+  volume: 55
+  issue: 12
+  pages: "1-38"
+  doi: "10.1145/3571730"
+
+kalai2024:
+  type: inproceedings
+  authors: ["Kalai, Adam Tauman", "Vempala, Santosh S."]
+  year: 2024
+  title: "Calibrated language models must hallucinate"
+  venue: "Proceedings of the 56th Annual ACM Symposium on Theory of Computing (STOC)"
+  pages: "160-171"
+  doi: "10.1145/3618260.3649777"
+
+nist2024:
+  type: report
+  authors: ["{National Institute of Standards and Technology}"]
+  year: 2024
+  title: "Artificial intelligence risk management framework: Generative artificial intelligence profile"
+  publisher: "National Institute of Standards and Technology"
+  note: "NIST AI 600-1, July 2024"
+  doi: "10.6028/NIST.AI.600-1"
+
+heiding2024:
+  type: article
+  authors: ["Heiding, Fred", "Schneier, Bruce", "Vishwanath, Arun", "Bernstein, Jeremy", "Park, Peter S."]
+  year: 2024
+  title: "Devising and detecting phishing emails using large language models"
+  venue: "IEEE Access"
+  volume: 12
+  pages: "42131-42146"
+  doi: "10.1109/ACCESS.2024.3375882"
+
+ding2025:
+  type: inproceedings
+  authors: ["Ding, Yangruibo", "Fu, Yanjun", "Ibrahim, Omniyyah", "Sitawarin, Chawin", "Chen, Xinyun", "Alomair, Basel", "Wagner, David", "Ray, Baishakhi", "Chen, Yizheng"]
+  year: 2025
+  title: "Vulnerability detection with code language models: How far are we?"
+  venue: "2025 IEEE/ACM 47th International Conference on Software Engineering (ICSE)"
+  pages: "1729-1741"
+  doi: "10.1109/ICSE55347.2025.00038"
+
+huggingface2024:
+  type: web
+  authors: ["{Hugging Face}"]
+  year: 2024
+  title: "SmolLM2-360M-Instruct model card"
+  note: "Model repository HuggingFaceTB/SmolLM2-360M-Instruct, created 31 October 2024, revision a10cc15; accessed 15 October 2026"
+  url: "https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct"
+
+brown2001:
+  type: article
+  authors: ["Brown, Lawrence D.", "Cai, T. Tony", "DasGupta, Anirban"]
+  year: 2001
+  title: "Interval estimation for a binomial proportion"
+  venue: "Statistical Science"
+  volume: 16
+  issue: 2
+  pages: "101-133"
+  doi: "10.1214/ss/1009213286"
+
+perez2022:
+  type: inproceedings
+  authors: ["Perez, Fábio", "Ribeiro, Ian"]
+  year: 2022
+  title: "Ignore previous prompt: Attack techniques for language models"
+  venue: "ML Safety Workshop, 36th Conference on Neural Information Processing Systems (NeurIPS 2022)"
+  note: "arXiv preprint arXiv:2211.09527"
+  url: "https://arxiv.org/abs/2211.09527"
+
+greshake2023:
+  type: inproceedings
+  authors: ["Greshake, Kai", "Abdelnabi, Sahar", "Mishra, Shailesh", "Endres, Christoph", "Holz, Thorsten", "Fritz, Mario"]
+  year: 2023
+  title: "Not what you've signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection"
+  venue: "Proceedings of the 16th ACM Workshop on Artificial Intelligence and Security (AISec)"
+  pages: "79-90"
+  doi: "10.1145/3605764.3623985"
+
+liu2024:
+  type: inproceedings
+  authors: ["Liu, Yupei", "Jia, Yuqi", "Geng, Runpeng", "Jia, Jinyuan", "Gong, Neil Zhenqiang"]
+  year: 2024
+  title: "Formalizing and benchmarking prompt injection attacks and defenses"
+  venue: "Proceedings of the 33rd USENIX Security Symposium"
+  pages: "1831-1847"
+  url: "https://www.usenix.org/conference/usenixsecurity24/presentation/liu-yupei"
+
+zou2023:
+  type: article
+  authors: ["Zou, Andy", "Wang, Zifan", "Carlini, Nicholas", "Nasr, Milad", "Kolter, J. Zico", "Fredrikson, Matt"]
+  year: 2023
+  title: "Universal and transferable adversarial attacks on aligned language models"
+  venue: "arXiv preprint arXiv:2307.15043"
+  url: "https://arxiv.org/abs/2307.15043"
+
+wei2023:
+  type: inproceedings
+  authors: ["Wei, Alexander", "Haghtalab, Nika", "Steinhardt, Jacob"]
+  year: 2023
+  title: "Jailbroken: How does LLM safety training fail?"
+  venue: "Advances in Neural Information Processing Systems"
+  volume: 36
+  pages: "80079-80110"
+  url: "https://proceedings.neurips.cc/paper_files/paper/2023/hash/fd6613131889a4b656206c50a8bd7790-Abstract-Conference.html"
+
+hines2024:
+  type: inproceedings
+  authors: ["Hines, Keegan", "Lopez, Gary", "Hall, Matthew", "Zarfati, Federico", "Zunger, Yonatan", "Kiciman, Emre"]
+  year: 2024
+  title: "Defending against indirect prompt injection attacks with spotlighting"
+  venue: "Proceedings of the Conference on Applied Machine Learning in Information Security (CAMLIS 2024), CEUR Workshop Proceedings 3920"
+  pages: "48-62"
+  url: "https://ceur-ws.org/Vol-3920/paper03.pdf"
+
+wallace2024:
+  type: article
+  authors: ["Wallace, Eric", "Xiao, Kai", "Leike, Reimar", "Weng, Lilian", "Heidecke, Johannes", "Beutel, Alex"]
+  year: 2024
+  title: "The instruction hierarchy: Training LLMs to prioritize privileged instructions"
+  venue: "arXiv preprint arXiv:2404.13208"
+  url: "https://arxiv.org/abs/2404.13208"
+
+beurerkellner2025:
+  type: article
+  authors: ["Beurer-Kellner, Luca", "Buesser, Beat", "Creţu, Ana-Maria", "Debenedetti, Edoardo", "Dobos, Daniel", "Fabian, Daniel", "Fischer, Marc", "Froelicher, David", "Grosse, Kathrin", "Naeff, Daniel", "Ozoani, Ezinwanne", "Paverd, Andrew", "Tramèr, Florian", "Volhejn, Václav"]
+  year: 2025
+  title: "Design patterns for securing LLM agents against prompt injections"
+  venue: "arXiv preprint arXiv:2506.08837"
+  url: "https://arxiv.org/abs/2506.08837"
+
+debenedetti2026:
+  type: inproceedings
+  authors: ["Debenedetti, Edoardo", "Shumailov, Ilia", "Fan, Tianqi", "Hayes, Jamie", "Carlini, Nicholas", "Fabian, Daniel", "Kern, Christoph", "Shi, Chongyang", "Terzis, Andreas", "Tramèr, Florian"]
+  year: 2026
+  title: "Defeating prompt injections by design"
+  venue: "2026 IEEE Conference on Secure and Trustworthy Machine Learning (SaTML)"
+  pages: "587-618"
+  doi: "10.1109/SaTML68715.2026.00040"
+
+debenedetti2024:
+  type: inproceedings
+  authors: ["Debenedetti, Edoardo", "Zhang, Jie", "Balunović, Mislav", "Beurer-Kellner, Luca", "Fischer, Marc", "Tramèr, Florian"]
+  year: 2024
+  title: "AgentDojo: A dynamic environment to evaluate prompt injection attacks and defenses for LLM agents"
+  venue: "Advances in Neural Information Processing Systems (Datasets and Benchmarks Track)"
+  volume: 37
+  pages: "82895-82920"
+  url: "https://proceedings.neurips.cc/paper_files/paper/2024/hash/97091a5177d8dc64b1da8bf3e1f6fb54-Abstract-Datasets_and_Benchmarks_Track.html"
+
+owasp2024:
+  type: report
+  authors: ["{OWASP Foundation}"]
+  year: 2024
+  title: "OWASP Top 10 for LLM Applications 2025"
+  publisher: "OWASP Gen AI Security Project"
+  note: "Version 2025, released 18 November 2024"
+  url: "https://genai.owasp.org/resource/owasp-top-10-for-llm-applications-2025/"
+
+owasp2026:
+  type: report
+  authors: ["{OWASP Foundation}"]
+  year: 2026
+  title: "OWASP Top 10 for LLM Applications 2026"
+  publisher: "OWASP Gen AI Security Project"
+  note: "Version 2026, listed on the project site on 3 August 2026"
+  url: "https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/"
+
+lewis2020:
+  type: inproceedings
+  authors: ["Lewis, Patrick", "Perez, Ethan", "Piktus, Aleksandra", "Petroni, Fabio", "Karpukhin, Vladimir", "Goyal, Naman", "Küttler, Heinrich", "Lewis, Mike", "Yih, Wen-tau", "Rocktäschel, Tim", "Riedel, Sebastian", "Kiela, Douwe"]
+  year: 2020
+  title: "Retrieval-augmented generation for knowledge-intensive NLP tasks"
+  venue: "Advances in Neural Information Processing Systems"
+  volume: 33
+  pages: "9459-9474"
+  url: "https://proceedings.neurips.cc/paper_files/paper/2020/hash/6b493230205f780e1bc26945df7481e5-Abstract.html"
+
+zou2025:
+  type: inproceedings
+  authors: ["Zou, Wei", "Geng, Runpeng", "Wang, Binghui", "Jia, Jinyuan"]
+  year: 2025
+  title: "PoisonedRAG: Knowledge corruption attacks to retrieval-augmented generation of large language models"
+  venue: "Proceedings of the 34th USENIX Security Symposium"
+  pages: "3827-3844"
+  url: "https://www.usenix.org/conference/usenixsecurity25/presentation/zou-poisonedrag"
+
+morris2023:
+  type: inproceedings
+  authors: ["Morris, John", "Kuleshov, Volodymyr", "Shmatikov, Vitaly", "Rush, Alexander"]
+  year: 2023
+  title: "Text embeddings reveal (almost) as much as text"
+  venue: "Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing"
+  pages: "12448-12460"
+  doi: "10.18653/v1/2023.emnlp-main.765"
+
+kurita2020:
+  type: inproceedings
+  authors: ["Kurita, Keita", "Michel, Paul", "Neubig, Graham"]
+  year: 2020
+  title: "Weight poisoning attacks on pretrained models"
+  venue: "Proceedings of the 58th Annual Meeting of the Association for Computational Linguistics"
+  pages: "2793-2806"
+  doi: "10.18653/v1/2020.acl-main.249"
+
+python2026:
+  type: web
+  authors: ["{Python Software Foundation}"]
+  year: 2026
+  title: "pickle: Python object serialization"
+  note: "Python 3 standard library documentation; accessed 15 October 2026"
+  url: "https://docs.python.org/3/library/pickle.html"
+
+pytorch2026:
+  type: web
+  authors: ["{PyTorch Contributors}"]
+  year: 2026
+  title: "Serialization semantics, and torch.load"
+  note: "PyTorch 2.14 documentation; accessed 15 October 2026"
+  url: "https://docs.pytorch.org/docs/2.14/notes/serialization.html"
+
+huggingface2026:
+  type: web
+  authors: ["{Hugging Face}"]
+  year: 2026
+  title: "safetensors: Simple, safe way to store and distribute tensors"
+  note: "Repository README and documentation; accessed 15 October 2026"
+  url: "https://github.com/huggingface/safetensors"

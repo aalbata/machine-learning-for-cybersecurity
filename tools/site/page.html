@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{depth}}assets/style.css">
+<script>
+MathJax = {
+  tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  svg: { fontCache: "global" }
+};
+</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<div class="topbar"><a href="{{depth}}index.html">{{site_title}}</a><a class="gh" href="{{github}}">Source on GitHub</a></div>
+<main id="content">
+<header>
+  <p class="kicker">{{kicker}}</p>
+  <h1>{{heading}}</h1>
+  <p class="byline">{{byline}}</p>
+</header>
+{{body}}
+{{refs}}
+<nav class="pager" aria-label="Course pages">{{pager}}</nav>
+<footer><p>Text and figures under <a href="{{github}}/blob/main/CONTENT-LICENSE.md">CC BY 4.0</a>, code under the <a href="{{github}}/blob/main/LICENSE">MIT License</a>. To cite this course, see <a href="{{github}}#how-to-cite">How to cite</a>.</p></footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unit 3. Supervised learning | Machine Learning for Cybersecurity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+MathJax = {
+  tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  svg: { fontCache: "global" }
+};
+</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<div class="topbar"><a href="../index.html">Machine Learning for Cybersecurity</a><a class="gh" href="https://github.com/aalbata/machine-learning-for-cybersecurity">Source on GitHub</a></div>
+<main id="content">
+<header>
+  <p class="kicker"><a href="../index.html">Contents</a></p>
+  <h1>Unit 3. Supervised learning</h1>
+  <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
+</header>
+<p>This unit covers the supervised classifiers that do most of the work in applied security machine learning, each from its loss function or decision rule to its behavior on intrusion and phishing data. Lesson 3.1 develops linear and logistic regression, the normal equation, gradient descent and its stochastic variant, L1 and L2 regularization and the tradeoff between bias and variance. Lesson 3.2 covers k-nearest neighbors, support vector machines with the kernel trick, and naive Bayes for text. Lesson 3.3 covers decision trees, random forests and gradient boosting, and the difference between global feature importance and the explanation of a single alert.</p>
+<p>After the unit you will be able to compute a gradient step, a margin, a naive Bayes posterior, an impurity decrease and a boosting stage by hand, choose a classifier for a detection task with its costs in mind, and compare classifiers fairly on a time-ordered split with an alert budget. Lab 3a compares seven classifiers on the course's flow data, and Lab 3b builds a phishing URL detector from text features. The unit assumes Unit 2, in particular time-ordered splits and average precision. Plan on about eight to ten hours, including both labs and the exercises.</p><h2>Lessons</h2><ol class="lessons"><li><a href="01-linear-models.html">3.1 Linear and logistic regression</a></li><li><a href="02-neighbors-svm-bayes.html">3.2 Nearest neighbors, support vector machines and naive Bayes</a></li><li><a href="03-trees-and-ensembles.html">3.3 Decision trees, random forests and boosting</a></li></ol><h2>Labs</h2><div class="labcard"><p class="labcard-kind">Lab 3a</p><p class="labcard-title"><a href="../unit-03/lab03-models.html">Comparing classifiers on a time-ordered split</a></p><p class="labcard-links"><a href="https://colab.research.google.com/github/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-03/lab03-models.ipynb">Open in Colab</a><a href="../unit-03/lab03-models.html">Read with outputs</a><a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-03/lab03-models.ipynb">Notebook on GitHub</a><span>About 3 minutes to run on a laptop CPU</span></p></div><div class="labcard"><p class="labcard-kind">Lab 3b</p><p class="labcard-title"><a href="../unit-03/lab03-phishing-urls.html">Detecting phishing URLs from their text</a></p><p class="labcard-links"><a href="https://colab.research.google.com/github/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-03/lab03-phishing-urls.ipynb">Open in Colab</a><a href="../unit-03/lab03-phishing-urls.html">Read with outputs</a><a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-03/lab03-phishing-urls.ipynb">Notebook on GitHub</a><span>About 1 minute to run on a laptop CPU</span></p></div><h2>Practice</h2><ul class="practice"><li><a href="exercises.html">Exercises with worked solutions</a></li><li><a href="quiz.html">Self-check quiz</a></li></ul>
+
+<nav class="pager" aria-label="Course pages"><a href="../index.html">Contents</a>
+<a href="../unit-02/quiz.html" rel="prev">Previous: Unit 2 self-check quiz</a>
+<a href="../unit-03/01-linear-models.html" rel="next">Next: Linear and logistic regression</a></nav>
+<footer><p>Text and figures under <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/CONTENT-LICENSE.md">CC BY 4.0</a>, code under the <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/LICENSE">MIT License</a>. To cite this course, see <a href="https://github.com/aalbata/machine-learning-for-cybersecurity#how-to-cite">How to cite</a>.</p></footer>
+</main>
+</body>
+</html>

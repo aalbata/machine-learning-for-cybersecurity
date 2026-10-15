@@ -1,0 +1,238 @@
+lecun1998:
+  type: article
+  authors: ["LeCun, Yann", "Bottou, Leon", "Bengio, Yoshua", "Haffner, Patrick"]
+  year: 1998
+  title: "Gradient-based learning applied to document recognition"
+  venue: "Proceedings of the IEEE"
+  volume: 86
+  issue: 11
+  pages: "2278-2324"
+  doi: "10.1109/5.726791"
+
+azulay2019:
+  type: article
+  authors: ["Azulay, Aharon", "Weiss, Yair"]
+  year: 2019
+  title: "Why do deep convolutional networks generalize so poorly to small image transformations?"
+  venue: "Journal of Machine Learning Research"
+  volume: 20
+  issue: 184
+  pages: "1-25"
+  url: "https://jmlr.org/papers/v20/19-519.html"
+
+zeiler2014:
+  type: inproceedings
+  authors: ["Zeiler, Matthew D.", "Fergus, Rob"]
+  year: 2014
+  title: "Visualizing and understanding convolutional networks"
+  venue: "Computer Vision, ECCV 2014, Lecture Notes in Computer Science 8689"
+  pages: "818-833"
+  doi: "10.1007/978-3-319-10590-1_53"
+
+yosinski2014:
+  type: inproceedings
+  authors: ["Yosinski, Jason", "Clune, Jeff", "Bengio, Yoshua", "Lipson, Hod"]
+  year: 2014
+  title: "How transferable are features in deep neural networks?"
+  venue: "Advances in Neural Information Processing Systems"
+  volume: 27
+  url: "https://proceedings.neurips.cc/paper_files/paper/2014/hash/532a2f85b6977104bc93f8580abbb330-Abstract.html"
+
+he2016:
+  type: inproceedings
+  authors: ["He, Kaiming", "Zhang, Xiangyu", "Ren, Shaoqing", "Sun, Jian"]
+  year: 2016
+  title: "Deep residual learning for image recognition"
+  venue: "2016 IEEE Conference on Computer Vision and Pattern Recognition (CVPR)"
+  pages: "770-778"
+  doi: "10.1109/CVPR.2016.90"
+
+krizhevsky2009:
+  type: report
+  authors: ["Krizhevsky, Alex"]
+  year: 2009
+  title: "Learning multiple layers of features from tiny images"
+  publisher: "University of Toronto"
+  note: "Technical report"
+  url: "https://www.cs.toronto.edu/~kriz/learning-features-2009-TR.pdf"
+
+nataraj2011:
+  type: inproceedings
+  authors: ["Nataraj, L.", "Karthikeyan, S.", "Jacob, G.", "Manjunath, B. S."]
+  year: 2011
+  title: "Malware images: Visualization and automatic classification"
+  venue: "Proceedings of the 8th International Symposium on Visualization for Cyber Security (VizSec)"
+  pages: "1-7"
+  doi: "10.1145/2016904.2016908"
+
+wang2020:
+  type: inproceedings
+  authors: ["Wang, Sheng-Yu", "Wang, Oliver", "Zhang, Richard", "Owens, Andrew", "Efros, Alexei A."]
+  year: 2020
+  title: "CNN-generated images are surprisingly easy to spot ... for now"
+  venue: "2020 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)"
+  pages: "8692-8701"
+  doi: "10.1109/CVPR42600.2020.00872"
+
+ojha2023:
+  type: inproceedings
+  authors: ["Ojha, Utkarsh", "Li, Yuheng", "Lee, Yong Jae"]
+  year: 2023
+  title: "Towards universal fake image detectors that generalize across generative models"
+  venue: "2023 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)"
+  pages: "24480-24489"
+  doi: "10.1109/CVPR52729.2023.02345"
+
+bengio1994:
+  type: article
+  authors: ["Bengio, Yoshua", "Simard, Patrice", "Frasconi, Paolo"]
+  year: 1994
+  title: "Learning long-term dependencies with gradient descent is difficult"
+  venue: "IEEE Transactions on Neural Networks"
+  volume: 5
+  issue: 2
+  pages: "157-166"
+  doi: "10.1109/72.279181"
+
+hochreiter1997:
+  type: article
+  authors: ["Hochreiter, Sepp", "Schmidhuber, Jürgen"]
+  year: 1997
+  title: "Long short-term memory"
+  venue: "Neural Computation"
+  volume: 9
+  issue: 8
+  pages: "1735-1780"
+  doi: "10.1162/neco.1997.9.8.1735"
+
+gers2000:
+  type: article
+  authors: ["Gers, Felix A.", "Schmidhuber, Jürgen", "Cummins, Fred"]
+  year: 2000
+  title: "Learning to forget: Continual prediction with LSTM"
+  venue: "Neural Computation"
+  volume: 12
+  issue: 10
+  pages: "2451-2471"
+  doi: "10.1162/089976600300015015"
+
+cho2014:
+  type: inproceedings
+  authors: ["Cho, Kyunghyun", "van Merrienboer, Bart", "Gulcehre, Caglar", "Bahdanau, Dzmitry", "Bougares, Fethi", "Schwenk, Holger", "Bengio, Yoshua"]
+  year: 2014
+  title: "Learning phrase representations using RNN encoder-decoder for statistical machine translation"
+  venue: "Proceedings of the 2014 Conference on Empirical Methods in Natural Language Processing (EMNLP)"
+  pages: "1724-1734"
+  doi: "10.3115/v1/D14-1179"
+
+vaswani2017:
+  type: inproceedings
+  authors: ["Vaswani, Ashish", "Shazeer, Noam", "Parmar, Niki", "Uszkoreit, Jakob", "Jones, Llion", "Gomez, Aidan N.", "Kaiser, Łukasz", "Polosukhin, Illia"]
+  year: 2017
+  title: "Attention is all you need"
+  venue: "Advances in Neural Information Processing Systems"
+  volume: 30
+  url: "https://proceedings.neurips.cc/paper_files/paper/2017/hash/3f5ee243547dee91fbd053c1c4a845aa-Abstract.html"
+
+du2017:
+  type: inproceedings
+  authors: ["Du, Min", "Li, Feifei", "Zheng, Guineng", "Srikumar, Vivek"]
+  year: 2017
+  title: "DeepLog: Anomaly detection and diagnosis from system logs through deep learning"
+  venue: "Proceedings of the 2017 ACM SIGSAC Conference on Computer and Communications Security (CCS)"
+  pages: "1285-1298"
+  doi: "10.1145/3133956.3134015"
+
+he2017drain:
+  type: inproceedings
+  authors: ["He, Pinjia", "Zhu, Jieming", "Zheng, Zibin", "Lyu, Michael R."]
+  year: 2017
+  title: "Drain: An online log parsing approach with fixed depth tree"
+  venue: "2017 IEEE International Conference on Web Services (ICWS)"
+  pages: "33-40"
+  doi: "10.1109/ICWS.2017.13"
+
+le2022:
+  type: inproceedings
+  authors: ["Le, Van-Hoang", "Zhang, Hongyu"]
+  year: 2022
+  title: "Log-based anomaly detection with deep learning: How far are we?"
+  venue: "Proceedings of the 44th International Conference on Software Engineering (ICSE)"
+  pages: "1356-1367"
+  doi: "10.1145/3510003.3510155"
+
+sutton2018:
+  type: book
+  authors: ["Sutton, Richard S.", "Barto, Andrew G."]
+  year: 2018
+  title: "Reinforcement Learning: An Introduction"
+  publisher: "MIT Press, second edition"
+  url: "http://incompleteideas.net/book/the-book-2nd.html"
+
+watkins1992:
+  type: article
+  authors: ["Watkins, Christopher J. C. H.", "Dayan, Peter"]
+  year: 1992
+  title: "Q-learning"
+  venue: "Machine Learning"
+  volume: 8
+  issue: "3-4"
+  pages: "279-292"
+  doi: "10.1007/BF00992698"
+
+mnih2015:
+  type: article
+  authors: ["Mnih, Volodymyr", "Kavukcuoglu, Koray", "Silver, David", "Rusu, Andrei A.", "Veness, Joel", "Bellemare, Marc G.", "Graves, Alex", "Riedmiller, Martin", "Fidjeland, Andreas K.", "Ostrovski, Georg", "Petersen, Stig", "Beattie, Charles", "Sadik, Amir", "Antonoglou, Ioannis", "King, Helen", "Kumaran, Dharshan", "Wierstra, Daan", "Legg, Shane", "Hassabis, Demis"]
+  year: 2015
+  title: "Human-level control through deep reinforcement learning"
+  venue: "Nature"
+  volume: 518
+  issue: 7540
+  pages: "529-533"
+  doi: "10.1038/nature14236"
+
+standen2021:
+  type: inproceedings
+  authors: ["Standen, Maxwell", "Lucas, Martin", "Bowman, David", "Richer, Toby J.", "Kim, Junae", "Marriott, Damian"]
+  year: 2021
+  title: "CybORG: A gym for the development of autonomous cyber agents"
+  venue: "IJCAI-21 1st International Workshop on Adaptive Cyber Defense"
+  note: "arXiv preprint arXiv:2108.09118"
+  url: "https://arxiv.org/abs/2108.09118"
+
+schwartz2019:
+  type: report
+  authors: ["Schwartz, Jonathon", "Kurniawati, Hanna"]
+  year: 2019
+  title: "Autonomous penetration testing using reinforcement learning"
+  publisher: "University of Queensland"
+  note: "Bachelor of Science (Honours) thesis; arXiv preprint arXiv:1905.05965"
+  url: "https://arxiv.org/abs/1905.05965"
+
+amodei2016:
+  type: report
+  authors: ["Amodei, Dario", "Olah, Chris", "Steinhardt, Jacob", "Christiano, Paul", "Schulman, John", "Mané, Dan"]
+  year: 2016
+  title: "Concrete problems in AI safety"
+  publisher: "arXiv"
+  note: "arXiv preprint arXiv:1606.06565"
+  url: "https://arxiv.org/abs/1606.06565"
+
+christiano2017:
+  type: inproceedings
+  authors: ["Christiano, Paul F.", "Leike, Jan", "Brown, Tom B.", "Martic, Miljan", "Legg, Shane", "Amodei, Dario"]
+  year: 2017
+  title: "Deep reinforcement learning from human preferences"
+  venue: "Advances in Neural Information Processing Systems"
+  volume: 30
+  url: "https://proceedings.neurips.cc/paper_files/paper/2017/hash/d5e2c0adad503c91f91df240d0cd4e49-Abstract.html"
+
+ouyang2022:
+  type: inproceedings
+  authors: ["Ouyang, Long", "Wu, Jeffrey", "Jiang, Xu", "Almeida, Diogo", "Wainwright, Carroll", "Mishkin, Pamela", "Zhang, Chong", "Agarwal, Sandhini", "Slama, Katarina", "Ray, Alex", "Schulman, John", "Hilton, Jacob", "Kelton, Fraser", "Miller, Luke", "Simens, Maddie", "Askell, Amanda", "Welinder, Peter", "Christiano, Paul F.", "Leike, Jan", "Lowe, Ryan"]
+  year: 2022
+  title: "Training language models to follow instructions with human feedback"
+  venue: "Advances in Neural Information Processing Systems"
+  volume: 35
+  pages: "27730-27744"
+  url: "https://proceedings.neurips.cc/paper_files/paper/2022/hash/b1efde53be364a73914f58805a001731-Abstract-Conference.html"

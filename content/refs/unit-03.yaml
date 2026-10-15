@@ -1,0 +1,194 @@
+arp2022:
+  type: inproceedings
+  authors: ["Arp, Daniel", "Quiring, Erwin", "Pendlebury, Feargus", "Warnecke, Alexander", "Pierazzi, Fabio", "Wressnegger, Christian", "Cavallaro, Lorenzo", "Rieck, Konrad"]
+  year: 2022
+  title: "Dos and don'ts of machine learning in computer security"
+  venue: "Proceedings of the 31st USENIX Security Symposium"
+  pages: "3971-3988"
+  url: "https://www.usenix.org/conference/usenixsecurity22/presentation/arp"
+
+tavallaee2009:
+  type: inproceedings
+  authors: ["Tavallaee, Mahbod", "Bagheri, Ebrahim", "Lu, Wei", "Ghorbani, Ali A."]
+  year: 2009
+  title: "A detailed analysis of the KDD CUP 99 data set"
+  venue: "2009 IEEE Symposium on Computational Intelligence for Security and Defense Applications"
+  pages: "1-6"
+  doi: "10.1109/CISDA.2009.5356528"
+
+ma2009:
+  type: inproceedings
+  authors: ["Ma, Justin", "Saul, Lawrence K.", "Savage, Stefan", "Voelker, Geoffrey M."]
+  year: 2009
+  title: "Beyond blacklists: Learning to detect malicious web sites from suspicious URLs"
+  venue: "Proceedings of the 15th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining"
+  pages: "1245-1254"
+  doi: "10.1145/1557019.1557153"
+
+sahami1998:
+  type: inproceedings
+  authors: ["Sahami, Mehran", "Dumais, Susan", "Heckerman, David", "Horvitz, Eric"]
+  year: 1998
+  title: "A Bayesian approach to filtering junk e-mail"
+  venue: "Learning for Text Categorization: Papers from the 1998 Workshop, AAAI Technical Report WS-98-05"
+  pages: "55-62"
+  url: "https://cdn.aaai.org/Workshops/1998/WS-98-05/WS98-05-009.pdf"
+
+niculescu2005:
+  type: inproceedings
+  authors: ["Niculescu-Mizil, Alexandru", "Caruana, Rich"]
+  year: 2005
+  title: "Predicting good probabilities with supervised learning"
+  venue: "Proceedings of the 22nd International Conference on Machine Learning"
+  pages: "625-632"
+  doi: "10.1145/1102351.1102430"
+
+bottou2010:
+  type: inproceedings
+  authors: ["Bottou, Léon"]
+  year: 2010
+  title: "Large-scale machine learning with stochastic gradient descent"
+  venue: "Proceedings of COMPSTAT'2010"
+  pages: "177-186"
+  doi: "10.1007/978-3-7908-2604-3_16"
+
+tibshirani1996:
+  type: article
+  authors: ["Tibshirani, Robert"]
+  year: 1996
+  title: "Regression shrinkage and selection via the lasso"
+  venue: "Journal of the Royal Statistical Society, Series B (Methodological)"
+  volume: 58
+  issue: 1
+  pages: "267-288"
+  doi: "10.1111/j.2517-6161.1996.tb02080.x"
+
+cover1967:
+  type: article
+  authors: ["Cover, Thomas M.", "Hart, Peter E."]
+  year: 1967
+  title: "Nearest neighbor pattern classification"
+  venue: "IEEE Transactions on Information Theory"
+  volume: 13
+  issue: 1
+  pages: "21-27"
+  doi: "10.1109/TIT.1967.1053964"
+
+cortes1995:
+  type: article
+  authors: ["Cortes, Corinna", "Vapnik, Vladimir"]
+  year: 1995
+  title: "Support-vector networks"
+  venue: "Machine Learning"
+  volume: 20
+  issue: 3
+  pages: "273-297"
+  doi: "10.1007/BF00994018"
+
+mccallum1998:
+  type: inproceedings
+  authors: ["McCallum, Andrew", "Nigam, Kamal"]
+  year: 1998
+  title: "A comparison of event models for naive Bayes text classification"
+  venue: "Learning for Text Categorization: Papers from the 1998 Workshop, AAAI Technical Report WS-98-05"
+  pages: "41-48"
+  url: "https://cdn.aaai.org/Workshops/1998/WS-98-05/WS98-05-007.pdf"
+
+domingos1997:
+  type: article
+  authors: ["Domingos, Pedro", "Pazzani, Michael"]
+  year: 1997
+  title: "On the optimality of the simple Bayesian classifier under zero-one loss"
+  venue: "Machine Learning"
+  volume: 29
+  issue: "2-3"
+  pages: "103-130"
+  doi: "10.1023/A:1007413511361"
+
+quinlan1986:
+  type: article
+  authors: ["Quinlan, J. Ross"]
+  year: 1986
+  title: "Induction of decision trees"
+  venue: "Machine Learning"
+  volume: 1
+  issue: 1
+  pages: "81-106"
+  doi: "10.1007/BF00116251"
+
+breiman1996:
+  type: article
+  authors: ["Breiman, Leo"]
+  year: 1996
+  title: "Bagging predictors"
+  venue: "Machine Learning"
+  volume: 24
+  issue: 2
+  pages: "123-140"
+  doi: "10.1007/BF00058655"
+
+breiman2001:
+  type: article
+  authors: ["Breiman, Leo"]
+  year: 2001
+  title: "Random forests"
+  venue: "Machine Learning"
+  volume: 45
+  issue: 1
+  pages: "5-32"
+  doi: "10.1023/A:1010933404324"
+
+friedman2001:
+  type: article
+  authors: ["Friedman, Jerome H."]
+  year: 2001
+  title: "Greedy function approximation: A gradient boosting machine"
+  venue: "The Annals of Statistics"
+  volume: 29
+  issue: 5
+  pages: "1189-1232"
+  doi: "10.1214/aos/1013203451"
+
+chen2016:
+  type: inproceedings
+  authors: ["Chen, Tianqi", "Guestrin, Carlos"]
+  year: 2016
+  title: "XGBoost: A scalable tree boosting system"
+  venue: "Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining"
+  pages: "785-794"
+  doi: "10.1145/2939672.2939785"
+
+ke2017:
+  type: inproceedings
+  authors: ["Ke, Guolin", "Meng, Qi", "Finley, Thomas", "Wang, Taifeng", "Chen, Wei", "Ma, Weidong", "Ye, Qiwei", "Liu, Tie-Yan"]
+  year: 2017
+  title: "LightGBM: A highly efficient gradient boosting decision tree"
+  venue: "Advances in Neural Information Processing Systems 30"
+  url: "https://proceedings.neurips.cc/paper_files/paper/2017/hash/6449f44a102fde848669bdd9eb6b76fa-Abstract.html"
+
+grinsztajn2022:
+  type: inproceedings
+  authors: ["Grinsztajn, Léo", "Oyallon, Edouard", "Varoquaux, Gaël"]
+  year: 2022
+  title: "Why do tree-based models still outperform deep learning on typical tabular data?"
+  venue: "Advances in Neural Information Processing Systems 35, Datasets and Benchmarks Track"
+  pages: "507-520"
+  doi: "10.52202/068431-0037"
+
+strobl2007:
+  type: article
+  authors: ["Strobl, Carolin", "Boulesteix, Anne-Laure", "Zeileis, Achim", "Hothorn, Torsten"]
+  year: 2007
+  title: "Bias in random forest variable importance measures: Illustrations, sources and a solution"
+  venue: "BMC Bioinformatics"
+  volume: 8
+  pages: "25"
+  doi: "10.1186/1471-2105-8-25"
+
+lundberg2017:
+  type: inproceedings
+  authors: ["Lundberg, Scott M.", "Lee, Su-In"]
+  year: 2017
+  title: "A unified approach to interpreting model predictions"
+  venue: "Advances in Neural Information Processing Systems 30"
+  url: "https://proceedings.neurips.cc/paper_files/paper/2017/hash/8a20a8621978632d76c43dfd28b67767-Abstract.html"

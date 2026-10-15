@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 11. Auditing a detector across two sites | Machine Learning for Cybersecurity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+MathJax = {
+  tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  svg: { fontCache: "global" }
+};
+</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<div class="topbar"><a href="../index.html">Machine Learning for Cybersecurity</a><a class="gh" href="https://github.com/aalbata/machine-learning-for-cybersecurity">Source on GitHub</a></div>
+<main id="content">
+<header>
+  <p class="kicker"><a href="index.html">Unit 11</a> &middot; Lab 11</p>
+  <h1>Auditing a detector across two sites</h1>
+  <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
+</header>
+<div class="labcard"><p class="labcard-kind">Lab 11</p><p class="labcard-title"><a href="../unit-11/lab11-fairness-audit.html">Auditing a detector across two sites</a></p><p class="labcard-links"><a href="https://colab.research.google.com/github/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-11/lab11-fairness-audit.ipynb">Open in Colab</a><a href="../unit-11/lab11-fairness-audit.html">Read with outputs</a><a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-11/lab11-fairness-audit.ipynb">Notebook on GitHub</a><span>About 1 minute to run on a laptop CPU</span></p></div><pre class="nbcode"><code># On Google Colab, install the scikit-learn version the course was built with.
+# On your own computer, install requirements.txt instead; this cell then does nothing.
+import subprocess, sys
+if &quot;google.colab&quot; in sys.modules:
+    subprocess.run([sys.executable, &quot;-m&quot;, &quot;pip&quot;, &quot;install&quot;, &quot;-q&quot;, &quot;scikit-learn==1.9.0&quot;], check=True)</code></pre>
+<h1 id="lab-11-auditing-a-detector-across-two-sites">Lab 11. Auditing a detector across two sites</h1>
+<p>The course dataset comes from two office sites, site A (the main office) and site B (the branch office). Site B has a higher share of attacks than site A and runs more remote administration. A detector that treats every connection in the same way can still distribute its errors unevenly between the sites, and the people behind those connections (whose accounts are locked or whose machines are reimaged after an alert) bear the cost. This lab audits a detector in the way Lesson 11.3 describes and produces a short model card from the results. It runs in under a minute.</p>
+<p>You will:</p>
+<ol>
+<li>train a detector on days 0 to 9 and test it on days 10 to 13, choosing its threshold from out-of-fold scores on the training days;</li>
+<li>measure, for each site, the base rate, true positive rate, false positive rate, precision, alert rate and calibration, with bootstrap 95% intervals;</li>
+<li>see how one global threshold distributes errors between the sites;</li>
+<li>compute per-site thresholds that equalize the false positive rate, then the true positive rate, and measure what each choice costs;</li>
+<li>check whether thresholds equalized on past data stay equalized on new data;</li>
+<li>write a model card in Markdown from the numbers computed here.</li>
+</ol>
+<p>The site is used only to group the results. It is not a feature of the detector, and neither is the source host. The data is synthetic (Lesson 1.3); the sites stand in for any two groups of people or systems that a security decision affects.</p>
+<pre class="nbcode"><code>import os
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from IPython.display import Markdown, display
+
+from sklearn.compose import ColumnTransformer
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import roc_curve
+from sklearn.model_selection import GroupKFold, cross_val_predict
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
+
+LOCAL = &quot;../../data/flows.csv&quot;
+URL = &quot;https://raw.githubusercontent.com/aalbata/machine-learning-for-cybersecurity/main/data/flows.csv&quot;
+flows = pd.read_csv(LOCAL if os.path.exists(LOCAL) else URL)
+
+skewed = [&quot;duration&quot;, &quot;src_bytes&quot;, &quot;dst_bytes&quot;, &quot;packets&quot;, &quot;count&quot;, &quot;srv_count&quot;]
+plain = [&quot;failed_logins&quot;, &quot;serror_rate&quot;, &quot;rerror_rate&quot;, &quot;same_srv_rate&quot;, &quot;dst_host_count&quot;, &quot;hour&quot;]
+categorical = [&quot;protocol&quot;, &quot;service&quot;]
+# Never used as features: label, attack_type, ticket_opened (filled in after investigation),
+# site and src_host (the grouping variable and an identifier), timestamp and day.
+
+train = flows[flows[&quot;day&quot;] &lt;= 9]
+test = flows[flows[&quot;day&quot;] &gt;= 10]
+print(f&quot;train days 0-9: {len(train):,} records, {train[&#x27;label&#x27;].sum()} attacks&quot;)
+print(f&quot;test days 10-13: {len(test):,} records, {test[&#x27;label&#x27;].sum()} attacks&quot;)</code></pre>
+<pre class="nbout">train days 0-9: 27,039 records, 624 attacks
+test days 10-13: 10,834 records, 442 attacks
+</pre>
+<h2 id="1-base-rates-differ-between-the-sites">1. Base rates differ between the sites</h2>
+<p>Before looking at any model, the audit records how common attacks are at each site in each period. Every later comparison has to be read against these numbers.</p>
+<pre class="nbcode"><code>base_table = flows.assign(period=np.where(flows[&quot;day&quot;] &lt;= 9, &quot;train&quot;, &quot;test&quot;)).groupby([&quot;period&quot;, &quot;site&quot;])[&quot;label&quot;].agg(
+    records=&quot;size&quot;, attacks=&quot;sum&quot;, base_rate=&quot;mean&quot;)
+print(base_table.round(4))
+base_rate_test = {s: float(test.loc[test[&quot;site&quot;] == s, &quot;label&quot;].mean()) for s in &quot;AB&quot;}
+n_test = {s: int((test[&quot;site&quot;] == s).sum()) for s in &quot;AB&quot;}
+n_test_attacks = {s: int(test.loc[test[&quot;site&quot;] == s, &quot;label&quot;].sum()) for s in &quot;AB&quot;}</code></pre>
+<pre class="nbout">             records  attacks  base_rate
+period site                             
+test   A        7212      209     0.0290
+       B        3622      233     0.0643
+train  A       18300      295     0.0161
+       B        8739      329     0.0376
+</pre>
+<h2 id="2-train-the-detector-and-choose-a-threshold-without-touching-the-test-days">2. Train the detector and choose a threshold without touching the test days</h2>
+<p>The detector is the logistic regression of Lab 1, with the same features and preprocessing. To choose a threshold we need scores on data the model was not fitted to. Out-of-fold scores provide them. The ten training days are split into five folds of whole days, each fold is scored by a model trained on the other four (Lesson 2.2), and the threshold is read from these scores. The final model is then refitted on all ten days and applied to the test days.</p>
+<pre class="nbcode"><code>def make_model():
+    prep = ColumnTransformer([
+        (&quot;log&quot;, make_pipeline(FunctionTransformer(np.log1p), StandardScaler()), skewed),
+        (&quot;num&quot;, StandardScaler(), plain),
+        (&quot;cat&quot;, OneHotEncoder(handle_unknown=&quot;ignore&quot;), categorical),
+    ])
+    return make_pipeline(prep, LogisticRegression(max_iter=2000))
+
+s_cal = cross_val_predict(make_model(), train, train[&quot;label&quot;], groups=train[&quot;day&quot;], cv=GroupKFold(5),
+                          method=&quot;predict_proba&quot;)[:, 1]
+model = make_model().fit(train, train[&quot;label&quot;])
+s_test = model.predict_proba(test)[:, 1]
+y_cal, y_test = train[&quot;label&quot;].to_numpy(), test[&quot;label&quot;].to_numpy()
+g_cal, g_test = train[&quot;site&quot;].to_numpy(), test[&quot;site&quot;].to_numpy()</code></pre>
+<h2 id="3-one-global-threshold">3. One global threshold</h2>
+<p>The team can investigate about one false alert per 100 normal connections, so the global threshold is set to give an overall false positive rate of 1% on the out-of-fold scores. It is then frozen and applied to the test days.</p>
+<pre class="nbcode"><code>TARGET_FPR = 0.01
+
+def threshold_for_fpr(scores, y, fpr):
+    &quot;&quot;&quot;Smallest threshold whose false positive rate on (scores, y) does not exceed fpr.&quot;&quot;&quot;
+    neg = np.sort(scores[y == 0])[::-1]
+    k = int(np.floor(fpr * len(neg)))
+    return float(neg[k]) + 1e-12
+
+def threshold_for_tpr(scores, y, tpr):
+    &quot;&quot;&quot;Largest threshold whose true positive rate on (scores, y) is at least tpr.&quot;&quot;&quot;
+    pos = np.sort(scores[y == 1])[::-1]
+    k = int(np.ceil(tpr * len(pos))) - 1
+    return float(pos[max(k, 0)])
+
+t_global = threshold_for_fpr(s_cal, y_cal, TARGET_FPR)
+print(f&quot;global threshold: {t_global:.4f}&quot;)
+
+def rates(y, alert):
+    tp = int(((alert == 1) &amp; (y == 1)).sum()); fp = int(((alert == 1) &amp; (y == 0)).sum())
+    fn = int(((alert == 0) &amp; (y == 1)).sum()); tn = int(((alert == 0) &amp; (y == 0)).sum())
+    return {&quot;tpr&quot;: tp / (tp + fn) if tp + fn else np.nan,
+            &quot;fpr&quot;: fp / (fp + tn) if fp + tn else np.nan,
+            &quot;precision&quot;: tp / (tp + fp) if tp + fp else np.nan,
+            &quot;alert_rate&quot;: (tp + fp) / len(y), &quot;tp&quot;: tp, &quot;fp&quot;: fp, &quot;fn&quot;: fn, &quot;tn&quot;: tn}
+
+def bootstrap(y, alert, reps=1000, seed=0):
+    &quot;&quot;&quot;Percentile 95% intervals from resampling connections within one site.&quot;&quot;&quot;
+    r = np.random.default_rng(seed)
+    n = len(y)
+    out = {k: [] for k in (&quot;tpr&quot;, &quot;fpr&quot;, &quot;precision&quot;, &quot;alert_rate&quot;)}
+    for _ in range(reps):
+        i = r.integers(0, n, n)
+        m = rates(y[i], alert[i])
+        for k in out:
+            out[k].append(m[k])
+    return {k: (float(np.nanpercentile(v, 2.5)), float(np.nanpercentile(v, 97.5))) for k, v in out.items()}
+
+def audit(thresholds, label):
+    rows = []
+    for s in &quot;AB&quot;:
+        m = g_test == s
+        alert = (s_test[m] &gt;= thresholds[s]).astype(int)
+        r = rates(y_test[m], alert)
+        ci = bootstrap(y_test[m], alert, seed=ord(s))
+        rows.append({&quot;policy&quot;: label, &quot;site&quot;: s, &quot;threshold&quot;: thresholds[s], **r,
+                     **{f&quot;{k}_lo&quot;: ci[k][0] for k in ci}, **{f&quot;{k}_hi&quot;: ci[k][1] for k in ci}})
+    return pd.DataFrame(rows)
+
+cols = [&quot;site&quot;, &quot;threshold&quot;, &quot;tp&quot;, &quot;fp&quot;, &quot;tpr&quot;, &quot;tpr_lo&quot;, &quot;tpr_hi&quot;, &quot;fpr&quot;, &quot;fpr_lo&quot;, &quot;fpr_hi&quot;, &quot;precision&quot;, &quot;alert_rate&quot;]
+global_audit = audit({&quot;A&quot;: t_global, &quot;B&quot;: t_global}, &quot;global&quot;)
+print(global_audit[cols].round(4).to_string(index=False))</code></pre>
+<pre class="nbout">global threshold: 0.2427
+site  threshold  tp  fp    tpr  tpr_lo  tpr_hi    fpr  fpr_lo  fpr_hi  precision  alert_rate
+   A     0.2427  72  33 0.3445  0.2772  0.4112 0.0047  0.0031  0.0065     0.6857      0.0146
+   B     0.2427  94  23 0.4034  0.3360  0.4667 0.0068  0.0041  0.0098     0.8034      0.0323
+</pre>
+<p>Both sites face the same threshold. The cell above prints, for each site, the counts of true and false alerts, the two error rates with their bootstrap intervals, precision and the share of connections that raise an alert. Read the false positive rates first, since they say how often a person at each site is disturbed for nothing. The rate at site B is higher than at site A, and so is its true positive rate, but each difference rests on a few dozen alerts and the intervals overlap. An audit reports the rates, the counts behind them and the intervals together. The alert rates also differ, partly because site B has more attacks; equal alert rates (demographic parity) would require the detector to alert on site B's connections no more often than on site A's despite that difference.</p>
+<p>The overall false positive rate on the test days is also only about half of the 1% chosen on the training days. Section 6 explains why.</p>
+<p>Which attack families drive the true positive rate? The next cell breaks recall down by family and site.</p>
+<pre class="nbcode"><code>alert_global = (s_test &gt;= t_global).astype(int)
+fam = test.assign(alert=alert_global)
+fam = fam[fam[&quot;label&quot;] == 1].groupby([&quot;attack_type&quot;, &quot;site&quot;])[&quot;alert&quot;].agg([&quot;size&quot;, &quot;mean&quot;]).unstack(&quot;site&quot;)
+print(fam.round(3))</code></pre>
+<pre class="nbout">            size       mean       
+site           A   B      A      B
+attack_type                       
+bruteforce    31  53  0.548  0.585
+c2beacon      91  94  0.000  0.000
+dos           27  24  0.852  0.875
+exfil         19  14  0.000  0.000
+scan          41  48  0.780  0.875
+</pre>
+<p>Command-and-control beaconing (<code>c2beacon</code>) first appears on day 10, and the detector catches none of it at either site. Exfiltration (<code>exfil</code>) also occurs on the training days, yet the detector misses all of it on the test days as well. A per-family table like this belongs in every audit, because an aggregate recall hides which threats the detector cannot see at all.</p>
+<h2 id="4-calibration-within-each-site">4. Calibration within each site</h2>
+<p>A score is calibrated within a group when, among that group's connections that receive a score near <span class="arithmatex">\(p\)</span>, about a fraction <span class="arithmatex">\(p\)</span> are attacks. The next cell bins the test scores into ten equal-width bins and compares the mean score with the observed share of attacks in each bin, per site. The expected calibration error (ECE) averages the absolute gap over bins, weighted by the number of connections in each bin.</p>
+<pre class="nbcode"><code>def reliability(scores, y, bins=10):
+    edges = np.linspace(0, 1, bins + 1)
+    idx = np.clip(np.digitize(scores, edges) - 1, 0, bins - 1)
+    mean_s, frac, count = [], [], []
+    for b in range(bins):
+        m = idx == b
+        if m.sum() == 0:
+            continue
+        mean_s.append(float(scores[m].mean())); frac.append(float(y[m].mean())); count.append(int(m.sum()))
+    mean_s, frac, count = map(np.array, (mean_s, frac, count))
+    ece = float(np.sum(count * np.abs(mean_s - frac)) / count.sum())
+    return mean_s, frac, count, ece
+
+calib = {}
+fig, ax = plt.subplots(figsize=(4.5, 4))
+for s, c in ((&quot;A&quot;, &quot;#3B6E9E&quot;), (&quot;B&quot;, &quot;#C0492C&quot;)):
+    m = g_test == s
+    ms, fr, ct, ece = reliability(s_test[m], y_test[m])
+    calib[s] = {&quot;mean_score&quot;: ms.tolist(), &quot;fraction&quot;: fr.tolist(), &quot;count&quot;: ct.tolist(), &quot;ece&quot;: ece,
+                &quot;brier&quot;: float(np.mean((s_test[m] - y_test[m]) ** 2))}
+    ax.plot(ms, fr, &quot;o-&quot;, color=c, label=f&quot;site {s} (ECE {ece:.3f})&quot;)
+    print(f&quot;site {s}: ECE {ece:.4f}, Brier score {calib[s][&#x27;brier&#x27;]:.4f}&quot;)
+ax.plot([0, 1], [0, 1], &quot;:&quot;, color=&quot;gray&quot;)
+ax.set_xlabel(&quot;Mean score in bin&quot;); ax.set_ylabel(&quot;Share of attacks in bin&quot;); ax.legend()
+plt.tight_layout(); plt.show()</code></pre>
+<pre class="nbout">site A: ECE 0.0135, Brier score 0.0197
+</pre>
+<pre class="nbout">site B: ECE 0.0340, Brier score 0.0397
+</pre>
+<img class="nbimg" src="img/lab11-fairness-audit-1.png" alt="Plot produced by the cell above" loading="lazy">
+<p>Points below the diagonal mean the scores overstate the risk; points above mean they understate it. In the test days the detector misses two families entirely, so many attacks receive low scores and the share of attacks in the lowest bin exceeds the mean score there. Attacks make up a larger share of site B's connections, so the missed ones are a larger share of its low-score bins, and its curve lies further above the diagonal.</p>
+<h2 id="5-per-site-thresholds-and-what-equalization-would-have-cost">5. Per-site thresholds and what equalization would have cost</h2>
+<p>A per-site threshold is the post-processing remedy of Hardt, Price and Srebro (Lesson 11.2), which leaves the model alone and chooses a separate threshold for each group so that a chosen error rate is equal. To see the mechanism and its cost exactly, this section chooses the thresholds on the test days themselves, the way an auditor looks back on a period that is over. Section 6 asks what happens when the thresholds have to be chosen in advance.</p>
+<p>First, equal false positive rates. Each site receives the threshold at which its own false positive rate equals the overall false positive rate of the global threshold, so the total number of false alerts stays about the same.</p>
+<pre class="nbcode"><code>overall = rates(y_test, alert_global)
+t_eqfpr = {s: threshold_for_fpr(s_test[g_test == s], y_test[g_test == s], overall[&quot;fpr&quot;]) for s in &quot;AB&quot;}
+eqfpr_audit = audit(t_eqfpr, &quot;equal FPR&quot;)
+print(f&quot;overall test FPR at the global threshold: {overall[&#x27;fpr&#x27;]:.4f}&quot;)
+print(eqfpr_audit[cols].round(4).to_string(index=False))</code></pre>
+<pre class="nbout">overall test FPR at the global threshold: 0.0054
+site  threshold  tp  fp    tpr  tpr_lo  tpr_hi    fpr  fpr_lo  fpr_hi  precision  alert_rate
+   A     0.2180  75  37 0.3589  0.2921  0.4255 0.0053  0.0036   0.007     0.6696      0.0155
+   B     0.2813  93  18 0.3991  0.3320  0.4635 0.0053  0.0030   0.008     0.8378      0.0306
+</pre>
+<p>Second, equal true positive rates (equal opportunity). Each site receives the threshold at which its recall equals the overall recall of the global threshold.</p>
+<pre class="nbcode"><code>t_eqtpr = {s: threshold_for_tpr(s_test[g_test == s], y_test[g_test == s], overall[&quot;tpr&quot;]) for s in &quot;AB&quot;}
+eqtpr_audit = audit(t_eqtpr, &quot;equal TPR&quot;)
+print(f&quot;overall test TPR at the global threshold: {overall[&#x27;tpr&#x27;]:.4f}&quot;)
+print(eqtpr_audit[cols].round(4).to_string(index=False))</code></pre>
+<pre class="nbout">overall test TPR at the global threshold: 0.3756
+site  threshold  tp  fp    tpr  tpr_lo  tpr_hi    fpr  fpr_lo  fpr_hi  precision  alert_rate
+   A     0.1749  79  52 0.3780   0.312  0.4466 0.0074  0.0056  0.0094     0.6031      0.0182
+   B     0.3294  88  15 0.3777   0.312  0.4384 0.0044  0.0024  0.0069     0.8544      0.0284
+</pre>
+<p>The table below compares the three policies over the whole test period: alerts raised, attacks detected, false alerts, overall precision, and the gap between the sites (B minus A) in each error rate.</p>
+<pre class="nbcode"><code>summary = []
+for df in (global_audit, eqfpr_audit, eqtpr_audit):
+    tp, fp = df[&quot;tp&quot;].sum(), df[&quot;fp&quot;].sum()
+    summary.append({&quot;policy&quot;: df[&quot;policy&quot;].iloc[0], &quot;alerts&quot;: int(tp + fp), &quot;detected&quot;: int(tp), &quot;false_alerts&quot;: int(fp),
+                    &quot;precision&quot;: tp / (tp + fp), &quot;tpr_gap&quot;: float(df[&quot;tpr&quot;].iloc[1] - df[&quot;tpr&quot;].iloc[0]),
+                    &quot;fpr_gap&quot;: float(df[&quot;fpr&quot;].iloc[1] - df[&quot;fpr&quot;].iloc[0])})
+summary = pd.DataFrame(summary)
+print(summary.round(4).to_string(index=False))</code></pre>
+<pre class="nbout">   policy  alerts  detected  false_alerts  precision  tpr_gap  fpr_gap
+   global     222       166            56     0.7477   0.0589   0.0021
+equal FPR     223       168            55     0.7534   0.0403   0.0000
+equal TPR     234       167            67     0.7137  -0.0003  -0.0030
+</pre>
+<p>Each policy equalizes the rate it targets and leaves a gap in the other, and the two policies need different thresholds. With equal false positive rates, site B keeps the higher point estimate of the true positive rate, although the two intervals overlap widely. With equal true positive rates, the gap in false positive rates reverses, so that site A now has the higher false positive rate, and the total number of false alerts rises. With two groups whose score distributions differ, a single pair of deterministic thresholds rarely equalizes both rates at once; Hardt, Price and Srebro show that equalized odds may require randomizing between two thresholds for one group.</p>
+<h2 id="6-do-thresholds-equalized-on-the-past-stay-equal">6. Do thresholds equalized on the past stay equal?</h2>
+<p>In deployment the thresholds must be chosen before the data arrives. The next cell equalizes the false positive rate on the out-of-fold scores of the training days, at the same 1% target, and then applies those thresholds to the test days.</p>
+<pre class="nbcode"><code>t_prosp = {s: threshold_for_fpr(s_cal[g_cal == s], y_cal[g_cal == s], TARGET_FPR) for s in &quot;AB&quot;}
+prosp_audit = audit(t_prosp, &quot;equal FPR, chosen in advance&quot;)
+cal_fpr = {s: float((s_cal[(g_cal == s) &amp; (y_cal == 0)] &gt;= t_prosp[s]).mean()) for s in &quot;AB&quot;}
+print(&quot;FPR on the training days (out of fold):&quot;, {s: round(v, 4) for s, v in cal_fpr.items()})
+print(prosp_audit[cols].round(4).to_string(index=False))
+scan_host = (train[&quot;src_host&quot;] == &quot;A010&quot;).to_numpy()
+fa_A = (g_cal == &quot;A&quot;) &amp; (y_cal == 0) &amp; (s_cal &gt;= t_prosp[&quot;A&quot;])
+fa_all = (y_cal == 0) &amp; (s_cal &gt;= t_global)
+train_fa = {&quot;A_prosp&quot;: int(fa_A.sum()), &quot;A_prosp_scanner&quot;: int((fa_A &amp; scan_host).sum()),
+            &quot;global&quot;: int(fa_all.sum()), &quot;global_scanner&quot;: int((fa_all &amp; scan_host).sum())}
+print(f&quot;site A false alerts on the training days at its own threshold: {train_fa[&#x27;A_prosp&#x27;]}, &quot;
+      f&quot;from the scanner host A010: {train_fa[&#x27;A_prosp_scanner&#x27;]}&quot;)
+print(f&quot;false alerts on the training days at the global threshold: {train_fa[&#x27;global&#x27;]}, &quot;
+      f&quot;from the scanner host A010: {train_fa[&#x27;global_scanner&#x27;]}&quot;)
+print(&quot;days of the scanner host&#x27;s false alerts:&quot;, sorted(set(train.loc[fa_all &amp; scan_host, &quot;day&quot;].tolist())))</code></pre>
+<pre class="nbout">FPR on the training days (out of fold): {&#x27;A&#x27;: 0.01, &#x27;B&#x27;: 0.01}
+site  threshold  tp  fp    tpr  tpr_lo  tpr_hi    fpr  fpr_lo  fpr_hi  precision  alert_rate
+   A     0.3116  69  14 0.3301  0.2620  0.3934 0.0020  0.0010  0.0031     0.8313      0.0115
+   B     0.1619 101  33 0.4335  0.3682  0.4938 0.0097  0.0068  0.0132     0.7537      0.0370
+site A false alerts on the training days at its own threshold: 180, from the scanner host A010: 131
+false alerts on the training days at the global threshold: 264, from the scanner host A010: 146
+days of the scanner host&#x27;s false alerts: [3, 9]
+</pre>
+<p>The thresholds equalize the false positive rate on the days they were fitted to and not on the test days, where the gap is wider than under the global threshold. The last lines of the output show why. The IT team's authorized vulnerability scanner, host A010, runs at site A on days 3 and 9 and not during the test period. On the training days it produced most of site A's false alerts at site A's own threshold, and more than half of all false alerts at the global threshold. Site A therefore looked noisier in the past than it is now, its threshold was set high, and on the test days its false positive rate fell far below the 1% target. The same traffic explains why the global threshold gives only about half of its target rate on the test days. Equalization is a property of a threshold and a data distribution together. It has to be re-measured on every new period, which is why the audit plan in Lesson 11.3 includes monitoring per-group rates after deployment.</p>
+<h2 id="7-a-model-card-generated-from-the-results">7. A model card generated from the results</h2>
+<p>The card below follows the sections proposed by Mitchell et al. (2019). Every number in it is read from the variables computed above, so rerunning the lab rewrites the card.</p>
+<pre class="nbcode"><code>def pct(x, d=1):
+    return f&quot;{100 * x:.{d}f}%&quot;
+
+g = global_audit.set_index(&quot;site&quot;)
+
+def ci(site, k, d=1):
+    return f&quot;{pct(g.loc[site, k], d)} ({pct(g.loc[site, k + &#x27;_lo&#x27;], d)} to {pct(g.loc[site, k + &#x27;_hi&#x27;], d)})&quot;
+
+site_rows = &quot;\n&quot;.join(f&quot;| {s} | {ci(s, &#x27;tpr&#x27;)} | {ci(s, &#x27;fpr&#x27;, 2)} | {ci(s, &#x27;precision&#x27;)} | {ci(s, &#x27;alert_rate&#x27;)} | &quot;
+                      f&quot;{calib[s][&#x27;ece&#x27;]:.3f} |&quot; for s in &quot;AB&quot;)
+family_names = {&quot;bruteforce&quot;: &quot;brute force&quot;, &quot;c2beacon&quot;: &quot;command-and-control beaconing&quot;, &quot;dos&quot;: &quot;denial of service&quot;,
+                &quot;exfil&quot;: &quot;exfiltration&quot;, &quot;scan&quot;: &quot;scanning&quot;}
+family_rows = &quot;\n&quot;.join(f&quot;| {family_names[k]} | {int(fam.loc[k, (&#x27;size&#x27;, &#x27;A&#x27;)])} | {pct(float(fam.loc[k, (&#x27;mean&#x27;, &#x27;A&#x27;)]))} | &quot;
+                        f&quot;{int(fam.loc[k, (&#x27;size&#x27;, &#x27;B&#x27;)])} | {pct(float(fam.loc[k, (&#x27;mean&#x27;, &#x27;B&#x27;)]))} |&quot; for k in fam.index)
+missed = [family_names[k] for k in fam.index if fam.loc[k, (&quot;mean&quot;, &quot;A&quot;)] == 0 and fam.loc[k, (&quot;mean&quot;, &quot;B&quot;)] == 0]
+missed_text = &quot; or &quot;.join(missed) if missed else &quot;no&quot;
+card = f&quot;&quot;&quot;### Model card for the connection detector (course example)
+
+#### Model details
+
+Logistic regression (scikit-learn `LogisticRegression`) on twelve numeric features, six of them log-transformed, and two one-hot encoded categorical features. Trained on days 0 to 9 of the synthetic course dataset `flows.csv`. Threshold {t_global:.3f}, chosen from out-of-fold scores on the training days for an overall false positive rate of {pct(TARGET_FPR)}.
+
+#### Intended use
+
+Ranking connection records for analyst review within an alert budget of about one false alert per 100 normal connections. Not intended for automated blocking, or for any action against a person, without review by an analyst.
+
+#### Factors
+
+Results are reported per site (A, main office; B, branch office) and per attack family. Site and host identifiers are not model inputs.
+
+#### Metrics
+
+True positive rate, false positive rate, precision and alert rate at the deployed threshold, with bootstrap 95% intervals (1,000 resamples of connections within each site); expected calibration error (ECE) with ten bins.
+
+#### Evaluation data
+
+Days 10 to 13: {n_test[&#x27;A&#x27;]:,} connections at site A ({pct(base_rate_test[&#x27;A&#x27;])} attacks) and {n_test[&#x27;B&#x27;]:,} at site B ({pct(base_rate_test[&#x27;B&#x27;])} attacks). The test days include an attack family, command-and-control beaconing, that is absent from the training days.
+
+#### Quantitative analyses
+
+| Site | True positive rate | False positive rate | Precision | Alert rate | ECE |
+|---|---|---|---|---|---|
+{site_rows}
+
+Recall per attack family on the test days:
+
+| Family | Attacks at site A | Recall at site A | Attacks at site B | Recall at site B |
+|---|---|---|---|---|
+{family_rows}
+
+#### Ethical considerations
+
+False alerts cost analyst time and, if acted on, can lead to locked accounts and reimaged machines for the people at each site. Under the global threshold, {int(g.loc[&#x27;A&#x27;,&#x27;fp&#x27;])} false alerts fell on site A and {int(g.loc[&#x27;B&#x27;,&#x27;fp&#x27;])} on site B during the four test days.
+
+#### Caveats and recommendations
+
+Synthetic data; one split in time; intervals reflect resampling of connections, not variation between days. The detector caught none of the {missed_text} records at either site. The overall false positive rate on the test days was {pct(overall[&#x27;fpr&#x27;], 2)}, below the {pct(TARGET_FPR)} target, because traffic from an authorized vulnerability scanner raised the threshold on the training days. Per-site thresholds that equalize the false positive rate on past data did not keep it equal on the test days. Monitor per-site rates weekly, re-check thresholds after any change in traffic, and do not use the detector for families it has not been tested on.
+&quot;&quot;&quot;
+display(Markdown(card))</code></pre>
+<pre class="nbout">&lt;IPython.core.display.Markdown object&gt;</pre>
+<h2 id="try-this">Try this</h2>
+<ul>
+<li>Lower the alert budget to <code>TARGET_FPR = 0.005</code> and rerun. Predict whether the ratio of the false positive rates of the two sites grows or shrinks, then check.</li>
+<li>Add <code>site</code> to the features. Does the gap in the false positive rate at a global threshold change? Would you deploy that model, and what would you have to document?</li>
+<li>Replace connection-level resampling in <code>bootstrap</code> with resampling of whole days (four test days). How wide do the intervals become, and what does that say about evidence from four days?</li>
+</ul>
+<h2 id="results-summary">Results summary</h2>
+<pre class="nbcode"><code>results = {
+    &quot;n_test_A&quot;: n_test[&quot;A&quot;], &quot;n_test_B&quot;: n_test[&quot;B&quot;],
+    &quot;n_test_attacks_A&quot;: n_test_attacks[&quot;A&quot;], &quot;n_test_attacks_B&quot;: n_test_attacks[&quot;B&quot;],
+    &quot;base_rate_test_A&quot;: base_rate_test[&quot;A&quot;], &quot;base_rate_test_B&quot;: base_rate_test[&quot;B&quot;],
+    &quot;target_fpr&quot;: TARGET_FPR, &quot;t_global&quot;: t_global,
+    &quot;overall_tpr&quot;: overall[&quot;tpr&quot;], &quot;overall_fpr&quot;: overall[&quot;fpr&quot;],
+    &quot;t_eqfpr_A&quot;: t_eqfpr[&quot;A&quot;], &quot;t_eqfpr_B&quot;: t_eqfpr[&quot;B&quot;], &quot;t_eqtpr_A&quot;: t_eqtpr[&quot;A&quot;], &quot;t_eqtpr_B&quot;: t_eqtpr[&quot;B&quot;],
+    &quot;t_prosp_A&quot;: t_prosp[&quot;A&quot;], &quot;t_prosp_B&quot;: t_prosp[&quot;B&quot;],
+    &quot;cal_fpr_A&quot;: cal_fpr[&quot;A&quot;], &quot;cal_fpr_B&quot;: cal_fpr[&quot;B&quot;],
+    &quot;ece_A&quot;: calib[&quot;A&quot;][&quot;ece&quot;], &quot;ece_B&quot;: calib[&quot;B&quot;][&quot;ece&quot;],
+    &quot;brier_A&quot;: calib[&quot;A&quot;][&quot;brier&quot;], &quot;brier_B&quot;: calib[&quot;B&quot;][&quot;brier&quot;],
+    &quot;recall_c2beacon_A&quot;: float(fam.loc[&quot;c2beacon&quot;, (&quot;mean&quot;, &quot;A&quot;)]),
+    &quot;recall_c2beacon_B&quot;: float(fam.loc[&quot;c2beacon&quot;, (&quot;mean&quot;, &quot;B&quot;)]),
+    &quot;recall_exfil_A&quot;: float(fam.loc[&quot;exfil&quot;, (&quot;mean&quot;, &quot;A&quot;)]),
+    &quot;recall_exfil_B&quot;: float(fam.loc[&quot;exfil&quot;, (&quot;mean&quot;, &quot;B&quot;)]),
+    &quot;train_fa_A_prosp&quot;: train_fa[&quot;A_prosp&quot;], &quot;train_fa_A_prosp_scanner&quot;: train_fa[&quot;A_prosp_scanner&quot;],
+    &quot;train_fa_global&quot;: train_fa[&quot;global&quot;], &quot;train_fa_global_scanner&quot;: train_fa[&quot;global_scanner&quot;],
+}
+for df, tag in ((global_audit, &quot;global&quot;), (eqfpr_audit, &quot;eqfpr&quot;), (eqtpr_audit, &quot;eqtpr&quot;), (prosp_audit, &quot;prosp&quot;)):
+    for _, row in df.iterrows():
+        for k in (&quot;tpr&quot;, &quot;fpr&quot;, &quot;precision&quot;, &quot;alert_rate&quot;, &quot;tpr_lo&quot;, &quot;tpr_hi&quot;, &quot;fpr_lo&quot;, &quot;fpr_hi&quot;,
+                  &quot;precision_lo&quot;, &quot;precision_hi&quot;, &quot;alert_rate_lo&quot;, &quot;alert_rate_hi&quot;):
+            results[f&quot;{tag}_{k}_{row[&#x27;site&#x27;]}&quot;] = float(row[k])
+        results[f&quot;{tag}_tp_{row[&#x27;site&#x27;]}&quot;] = int(row[&quot;tp&quot;])
+        results[f&quot;{tag}_fp_{row[&#x27;site&#x27;]}&quot;] = int(row[&quot;fp&quot;])
+for _, row in summary.iterrows():
+    tag = {&quot;global&quot;: &quot;global&quot;, &quot;equal FPR&quot;: &quot;eqfpr&quot;, &quot;equal TPR&quot;: &quot;eqtpr&quot;}[row[&quot;policy&quot;]]
+    results[f&quot;{tag}_total_alerts&quot;] = int(row[&quot;alerts&quot;])
+    results[f&quot;{tag}_total_detected&quot;] = int(row[&quot;detected&quot;])
+    results[f&quot;{tag}_total_false_alerts&quot;] = int(row[&quot;false_alerts&quot;])
+    results[f&quot;{tag}_total_precision&quot;] = float(row[&quot;precision&quot;])
+    results[f&quot;{tag}_tpr_gap&quot;] = float(row[&quot;tpr_gap&quot;])
+    results[f&quot;{tag}_fpr_gap&quot;] = float(row[&quot;fpr_gap&quot;])
+results[&quot;fpr_ratio_global&quot;] = float(global_audit[&quot;fpr&quot;].iloc[1] / global_audit[&quot;fpr&quot;].iloc[0])
+results[&quot;alert_rate_ratio_global&quot;] = float(global_audit[&quot;alert_rate&quot;].iloc[1] / global_audit[&quot;alert_rate&quot;].iloc[0])
+
+export = {&quot;calibration&quot;: calib, &quot;roc&quot;: {}, &quot;policies&quot;: {}}
+for s in &quot;AB&quot;:
+    m = g_test == s
+    f_, t_, _ = roc_curve(y_test[m], s_test[m])
+    keep = np.unique(np.linspace(0, len(f_) - 1, 400).astype(int))
+    export[&quot;roc&quot;][s] = {&quot;fpr&quot;: f_[keep].tolist(), &quot;tpr&quot;: t_[keep].tolist()}
+for df in (global_audit, eqfpr_audit, eqtpr_audit, prosp_audit):
+    export[&quot;policies&quot;][df[&quot;policy&quot;].iloc[0]] = df[[&quot;site&quot;, &quot;threshold&quot;, &quot;tpr&quot;, &quot;fpr&quot;, &quot;precision&quot;, &quot;alert_rate&quot;,
+                                                   &quot;tpr_lo&quot;, &quot;tpr_hi&quot;, &quot;fpr_lo&quot;, &quot;fpr_hi&quot;]].to_dict(&quot;records&quot;)
+for k, v in results.items():
+    print(f&quot;{k:&lt;32} {v}&quot;)
+
+# When the course build runs this notebook, it saves the numbers for the lesson pages.
+if os.environ.get(&quot;COURSE_RESULTS&quot;):
+    import json
+    with open(os.environ[&quot;COURSE_RESULTS&quot;], &quot;w&quot;) as f:
+        json.dump({&quot;results&quot;: results, &quot;data&quot;: export}, f)</code></pre>
+<pre class="nbout">n_test_A                         7212
+n_test_B                         3622
+n_test_attacks_A                 209
+n_test_attacks_B                 233
+base_rate_test_A                 0.028979478646699943
+base_rate_test_B                 0.06432909994478189
+target_fpr                       0.01
+t_global                         0.24268084124060385
+overall_tpr                      0.3755656108597285
+overall_fpr                      0.005388760585065435
+t_eqfpr_A                        0.2180438387598801
+t_eqfpr_B                        0.2813277205338907
+t_eqtpr_A                        0.17492421241870446
+t_eqtpr_B                        0.3293590846976326
+t_prosp_A                        0.31162196004162046
+t_prosp_B                        0.1618804737868058
+cal_fpr_A                        0.009997222993612885
+cal_fpr_B                        0.009988109393579072
+ece_A                            0.013518265200089353
+ece_B                            0.03395475362146276
+brier_A                          0.01970695903893347
+brier_B                          0.03972906704145978
+recall_c2beacon_A                0.0
+recall_c2beacon_B                0.0
+recall_exfil_A                   0.0
+recall_exfil_B                   0.0
+train_fa_A_prosp                 180
+train_fa_A_prosp_scanner         131
+train_fa_global                  264
+train_fa_global_scanner          146
+global_tpr_A                     0.3444976076555024
+global_fpr_A                     0.004712266171640726
+global_precision_A               0.6857142857142857
+global_alert_rate_A              0.014559068219633943
+global_tpr_lo_A                  0.2772094720992837
+global_tpr_hi_A                  0.4112210377725857
+global_fpr_lo_A                  0.003139258209112745
+global_fpr_hi_A                  0.006452057532444893
+global_precision_lo_A            0.5940309296416367
+global_precision_hi_A            0.7727368220015278
+global_alert_rate_lo_A           0.011785912368275097
+global_alert_rate_hi_A           0.01747088186356073
+global_tp_A                      72
+global_fp_A                      33
+global_tpr_B                     0.4034334763948498
+global_fpr_B                     0.0067866627323694305
+global_precision_B               0.8034188034188035
+global_alert_rate_B              0.032302595251242405
+global_tpr_lo_B                  0.33597155963302755
+global_tpr_hi_B                  0.4666898148148148
+global_fpr_lo_B                  0.00411522633744856
+global_fpr_hi_B                  0.009807053839211606
+global_precision_lo_B            0.7289719626168224
+global_precision_hi_B            0.875
+global_alert_rate_lo_B           0.027056874654886803
+global_alert_rate_hi_B           0.038107399226946434
+global_tp_B                      94
+global_fp_B                      23
+eqfpr_tpr_A                      0.3588516746411483
+eqfpr_fpr_A                      0.005283449950021419
+eqfpr_precision_A                0.6696428571428571
+eqfpr_alert_rate_A               0.01552967276760954
+eqfpr_tpr_lo_A                   0.29207811267852446
+eqfpr_tpr_hi_A                   0.42553464266230223
+eqfpr_fpr_lo_A                   0.003586505648915979
+eqfpr_fpr_hi_A                   0.007002025589458725
+eqfpr_precision_lo_A             0.5794392523364486
+eqfpr_precision_hi_A             0.7565339292970337
+eqfpr_alert_rate_lo_A            0.012756516916250694
+eqfpr_alert_rate_hi_A            0.01844148641153633
+eqfpr_tp_A                       75
+eqfpr_fp_A                       37
+eqfpr_tpr_B                      0.39914163090128757
+eqfpr_fpr_B                      0.005311301268810859
+eqfpr_precision_B                0.8378378378378378
+eqfpr_alert_rate_B               0.030646051905024847
+eqfpr_tpr_lo_B                   0.3319983193277311
+eqfpr_tpr_hi_B                   0.4635427048796859
+eqfpr_fpr_lo_B                   0.002963841138114997
+eqfpr_fpr_hi_B                   0.008023774145616641
+eqfpr_precision_lo_B             0.7666176470588236
+eqfpr_precision_hi_B             0.9042782465150404
+eqfpr_alert_rate_lo_B            0.02567642186637217
+eqfpr_alert_rate_hi_B            0.03645085588072887
+eqfpr_tp_B                       93
+eqfpr_fp_B                       18
+eqtpr_tpr_A                      0.37799043062200954
+eqtpr_fpr_A                      0.007425389118949022
+eqtpr_precision_A                0.6030534351145038
+eqtpr_alert_rate_A               0.018164170826400445
+eqtpr_tpr_lo_A                   0.31196369636963694
+eqtpr_tpr_hi_A                   0.44661200841125676
+eqtpr_fpr_lo_A                   0.005564254660148589
+eqtpr_fpr_hi_A                   0.009423220390249655
+eqtpr_precision_lo_A             0.5196850393700787
+eqtpr_precision_hi_A             0.6846259842519685
+eqtpr_alert_rate_lo_A            0.015252357182473655
+eqtpr_alert_rate_hi_A            0.021353300055463115
+eqtpr_tp_A                       79
+eqtpr_fp_A                       52
+eqtpr_tpr_B                      0.3776824034334764
+eqtpr_fpr_B                      0.004426084390675715
+eqtpr_precision_B                0.8543689320388349
+eqtpr_alert_rate_B               0.028437327443401435
+eqtpr_tpr_lo_B                   0.31196483180428136
+eqtpr_tpr_hi_B                   0.4383621725546743
+eqtpr_fpr_lo_B                   0.0023612228633541734
+eqtpr_fpr_hi_B                   0.006856645947966022
+eqtpr_precision_lo_B             0.7818181818181819
+eqtpr_precision_hi_B             0.9174335571739336
+eqtpr_alert_rate_lo_B            0.023467697404748758
+eqtpr_alert_rate_hi_B            0.033966040861402536
+eqtpr_tp_B                       88
+eqtpr_fp_B                       15
+prosp_tpr_A                      0.33014354066985646
+prosp_fpr_A                      0.001999143224332429
+prosp_precision_A                0.8313253012048193
+prosp_alert_rate_A               0.011508596783139213
+prosp_tpr_lo_A                   0.26199697682230433
+prosp_tpr_hi_A                   0.3933649289099526
+prosp_fpr_lo_A                   0.0009989938724422958
+prosp_fpr_hi_A                   0.003134863297490911
+prosp_precision_lo_A             0.7472495894909688
+prosp_precision_hi_A             0.9114017125837677
+prosp_alert_rate_lo_A            0.009151414309484194
+prosp_alert_rate_hi_A            0.014143094841930116
+prosp_tp_A                       69
+prosp_fp_A                       14
+prosp_tpr_B                      0.4334763948497854
+prosp_fpr_B                      0.009737385659486574
+prosp_precision_B                0.753731343283582
+prosp_alert_rate_B               0.03699613473219216
+prosp_tpr_lo_B                   0.3681958158995816
+prosp_tpr_hi_B                   0.4937729945173856
+prosp_fpr_lo_B                   0.006790570022693647
+prosp_fpr_hi_B                   0.013244061372305257
+prosp_precision_lo_B             0.6772021033596649
+prosp_precision_hi_B             0.8227028808134061
+prosp_alert_rate_lo_B            0.03147432357813363
+prosp_alert_rate_hi_B            0.04334621755935947
+prosp_tp_B                       101
+prosp_fp_B                       33
+global_total_alerts              222
+global_total_detected            166
+global_total_false_alerts        56
+global_total_precision           0.7477477477477478
+global_tpr_gap                   0.058935868739347363
+global_fpr_gap                   0.002074396560728705
+eqfpr_total_alerts               223
+eqfpr_total_detected             168
+eqfpr_total_false_alerts         55
+eqfpr_total_precision            0.7533632286995515
+eqfpr_tpr_gap                    0.04028995626013926
+eqfpr_fpr_gap                    2.7851318789439902e-05
+eqtpr_total_alerts               234
+eqtpr_total_detected             167
+eqtpr_total_false_alerts         67
+eqtpr_total_precision            0.7136752136752137
+eqtpr_tpr_gap                    -0.00030802718853312205
+eqtpr_fpr_gap                    -0.0029993047282733066
+fpr_ratio_global                 1.4402120943873673
+alert_rate_ratio_global          2.218726828113907
+</pre>
+
+<nav class="pager" aria-label="Course pages"><a href="../index.html">Contents</a>
+<a href="../unit-11/03-documentation-and-audit.html" rel="prev">Previous: Model cards, datasheets and audits</a>
+<a href="../unit-11/exercises.html" rel="next">Next: Unit 11 exercises</a></nav>
+<footer><p>Text and figures under <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/CONTENT-LICENSE.md">CC BY 4.0</a>, code under the <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/LICENSE">MIT License</a>. To cite this course, see <a href="https://github.com/aalbata/machine-learning-for-cybersecurity#how-to-cite">How to cite</a>.</p></footer>
+</main>
+</body>
+</html>

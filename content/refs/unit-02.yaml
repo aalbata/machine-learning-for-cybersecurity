@@ -1,0 +1,134 @@
+arp2022:
+  type: inproceedings
+  authors: ["Arp, Daniel", "Quiring, Erwin", "Pendlebury, Feargus", "Warnecke, Alexander", "Pierazzi, Fabio", "Wressnegger, Christian", "Cavallaro, Lorenzo", "Rieck, Konrad"]
+  year: 2022
+  title: "Dos and don'ts of machine learning in computer security"
+  venue: "Proceedings of the 31st USENIX Security Symposium"
+  pages: "3971-3988"
+  url: "https://www.usenix.org/conference/usenixsecurity22/presentation/arp"
+
+elkan2001:
+  type: inproceedings
+  authors: ["Elkan, Charles"]
+  year: 2001
+  title: "The foundations of cost-sensitive learning"
+  venue: "Proceedings of the Seventeenth International Joint Conference on Artificial Intelligence (IJCAI)"
+  pages: "973-978"
+  url: "https://www.ijcai.org/Proceedings/01/IJCAI-2001-k.pdf"
+
+tavallaee2009:
+  type: inproceedings
+  authors: ["Tavallaee, Mahbod", "Bagheri, Ebrahim", "Lu, Wei", "Ghorbani, Ali A."]
+  year: 2009
+  title: "A detailed analysis of the KDD CUP 99 data set"
+  venue: "2009 IEEE Symposium on Computational Intelligence for Security and Defense Applications"
+  pages: "1-6"
+  doi: "10.1109/CISDA.2009.5356528"
+
+kapoor2023:
+  type: article
+  authors: ["Kapoor, Sayash", "Narayanan, Arvind"]
+  year: 2023
+  title: "Leakage and the reproducibility crisis in machine-learning-based science"
+  venue: "Patterns"
+  volume: 4
+  issue: 9
+  pages: "100804"
+  doi: "10.1016/j.patter.2023.100804"
+
+sparckjones1972:
+  type: article
+  authors: ["Sparck Jones, Karen"]
+  year: 1972
+  title: "A statistical interpretation of term specificity and its application in retrieval"
+  venue: "Journal of Documentation"
+  volume: 28
+  issue: 1
+  pages: "11-21"
+  doi: "10.1108/eb026526"
+
+ma2009:
+  type: inproceedings
+  authors: ["Ma, Justin", "Saul, Lawrence K.", "Savage, Stefan", "Voelker, Geoffrey M."]
+  year: 2009
+  title: "Beyond blacklists: Learning to detect malicious web sites from suspicious URLs"
+  venue: "Proceedings of the 15th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining"
+  pages: "1245-1254"
+  doi: "10.1145/1557019.1557153"
+
+kohavi1995:
+  type: inproceedings
+  authors: ["Kohavi, Ron"]
+  year: 1995
+  title: "A study of cross-validation and bootstrap for accuracy estimation and model selection"
+  venue: "Proceedings of the Fourteenth International Joint Conference on Artificial Intelligence (IJCAI)"
+  pages: "1137-1143"
+  url: "https://www.ijcai.org/Proceedings/95-2/Papers/016.pdf"
+
+pendlebury2019:
+  type: inproceedings
+  authors: ["Pendlebury, Feargus", "Pierazzi, Fabio", "Jordaney, Roberto", "Kinder, Johannes", "Cavallaro, Lorenzo"]
+  year: 2019
+  title: "TESSERACT: Eliminating experimental bias in malware classification across space and time"
+  venue: "Proceedings of the 28th USENIX Security Symposium"
+  pages: "729-746"
+  url: "https://www.usenix.org/conference/usenixsecurity19/presentation/pendlebury"
+
+kaufman2011:
+  type: inproceedings
+  authors: ["Kaufman, Shachar", "Rosset, Saharon", "Perlich, Claudia"]
+  year: 2011
+  title: "Leakage in data mining: Formulation, detection, and avoidance"
+  venue: "Proceedings of the 17th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining"
+  pages: "556-563"
+  doi: "10.1145/2020408.2020496"
+
+cawley2010:
+  type: article
+  authors: ["Cawley, Gavin C.", "Talbot, Nicola L. C."]
+  year: 2010
+  title: "On over-fitting in model selection and subsequent selection bias in performance evaluation"
+  venue: "Journal of Machine Learning Research"
+  volume: 11
+  pages: "2079-2107"
+  url: "https://www.jmlr.org/papers/v11/cawley10a.html"
+
+fawcett2006:
+  type: article
+  authors: ["Fawcett, Tom"]
+  year: 2006
+  title: "An introduction to ROC analysis"
+  venue: "Pattern Recognition Letters"
+  volume: 27
+  issue: 8
+  pages: "861-874"
+  doi: "10.1016/j.patrec.2005.10.010"
+
+davis2006:
+  type: inproceedings
+  authors: ["Davis, Jesse", "Goadrich, Mark"]
+  year: 2006
+  title: "The relationship between precision-recall and ROC curves"
+  venue: "Proceedings of the 23rd International Conference on Machine Learning"
+  pages: "233-240"
+  doi: "10.1145/1143844.1143874"
+
+saito2015:
+  type: article
+  authors: ["Saito, Takaya", "Rehmsmeier, Marc"]
+  year: 2015
+  title: "The precision-recall plot is more informative than the ROC plot when evaluating binary classifiers on imbalanced datasets"
+  venue: "PLOS ONE"
+  volume: 10
+  issue: 3
+  pages: "e0118432"
+  doi: "10.1371/journal.pone.0118432"
+
+niculescu2005:
+  type: inproceedings
+  authors: ["Niculescu-Mizil, Alexandru", "Caruana, Rich"]
+  year: 2005
+  title: "Predicting good probabilities with supervised learning"
+  venue: "Proceedings of the 22nd International Conference on Machine Learning"
+  pages: "625-632"
+  doi: "10.1145/1102351.1102430"

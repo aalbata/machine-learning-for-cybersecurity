@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model cards, datasheets and audits | Machine Learning for Cybersecurity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+MathJax = {
+  tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  svg: { fontCache: "global" }
+};
+</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<div class="topbar"><a href="../index.html">Machine Learning for Cybersecurity</a><a class="gh" href="https://github.com/aalbata/machine-learning-for-cybersecurity">Source on GitHub</a></div>
+<main id="content">
+<header>
+  <p class="kicker"><a href="index.html">Unit 11</a> &middot; Lesson 11.3</p>
+  <h1>Model cards, datasheets and audits</h1>
+  <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
+</header>
+<p>Governing a detector requires that people other than its builders understand it. The people who decide whether to deploy it, the analysts who act on its alerts, the people whose accounts it locks and the auditors who check it later all need to know what it was built for, what data shaped it, how it was evaluated and where it fails. This lesson presents two documentation formats that have become standard, model cards for trained models and datasheets for datasets, and an internal audit process that uses them. It then lists what an audit of a security model should check, and shows how to monitor a deployed detector so that the documentation stays true.</p>
+<h2 id="model-cards">Model cards</h2>
+<p><a class="cite" href="#ref-mitchell2019">Mitchell et al. (2019)</a> proposed that every released model be accompanied by a short document, a <em>model card</em>, that reports its performance across the conditions and groups relevant to its use. Their template has nine sections. <em>Model details</em> give the developer, date, version, model type and training algorithm. <em>Intended use</em> states the primary uses and users and the uses that are out of scope. <em>Factors</em> name the groups, instruments and environments across which performance may vary. <em>Metrics</em> say which measures are reported and why, at which decision threshold, and how uncertainty is estimated. <em>Evaluation data</em> and <em>training data</em> describe the datasets and their preprocessing. <em>Quantitative analyses</em> report the metrics separately for each factor and for combinations of factors. <em>Ethical considerations</em> and <em>caveats and recommendations</em> close the card.</p>
+<p>The central idea is <em>disaggregated evaluation</em>. A single aggregate metric hides the conditions under which a model fails, so the card reports results per factor. For a security detector, the factors that matter are rarely demographic categories alone. They include the site or business unit (Lab 11), the attack family (Lab 1 found that one family went entirely undetected), the time period (Unit 2), the operating system or device type, and the language of the text for detectors that read messages. The metrics are the ones this course has used throughout, reported at the deployed operating point: true positive rate, false positive rate, precision at the deployment base rate, and alerts per day against the alert budget, each with an interval.</p>
+<p>A model card is also where intended use is fixed in writing. A detector evaluated for ranking alerts for analyst review has not been evaluated for blocking traffic automatically, and its card should say so. Writing it down makes it visible when the detector is later used for something that was never tested.</p>
+<aside class="note"><p class="note-title">Check your understanding</p><p>A vendor's card for an email-phishing classifier reports "accuracy 99.2% on 50,000 emails". List four additions that would make the card useful to a security team considering the product.</p></aside>
+
+<details class="answer"><summary>Show the answer</summary><p>Useful additions include the following. The base rate of phishing in the evaluation set, with precision and false positive rate at the deployed threshold instead of accuracy, since accuracy is dominated by the benign class (Lesson 1.2). Whether the evaluation emails come from a period after the training emails and were deduplicated against them (Unit 2). Results per factor, such as language, sender type, attachment versus link lures, and new campaigns versus known ones. Intervals on every rate. A statement of intended use (quarantine with review, or deletion) and of known failure modes, including how the classifier behaves on emails crafted to evade it (Unit 7).</p></details>
+
+<h2 id="datasheets-for-datasets">Datasheets for datasets</h2>
+<p>A model inherits the properties of its data, and much of what goes wrong in security machine learning goes wrong there: labels produced by the very signatures the model is supposed to improve on, duplicates that leak between training and test sets, attack traffic generated in a lab that looks nothing like the attacks in a real network, time stamps that place the test set before the training set. <a class="cite" href="#ref-gebru2021">Gebru et al. (2021)</a> proposed that every dataset be accompanied by a <em>datasheet</em> answering a standard set of questions, organized in seven sections: motivation, composition, collection process, preprocessing, cleaning and labeling, uses, distribution, and maintenance.</p>
+<p>For a security dataset, several of their questions carry particular weight. Under <em>composition</em>, whether the data contain confidential information, and whether instances are related (records that belong to the same connection or host break the independence that a random split assumes). Under <em>collection process</em>, over what time frame the data were collected and by what mechanism, which determines whether a temporal evaluation is possible at all. Under <em>labeling</em>, who or what produced the labels; a dataset labeled by an intrusion detection system rewards models that imitate that system. Under <em>uses</em>, what the dataset should not be used for. The course dataset is documented in this spirit in Lesson 1.3 and in the generator's own description, which states that it is synthetic, that benign traffic includes behavior resembling attacks, that one family appears only in the last days, that some records are logged twice, and that the column <code>ticket_opened</code> is filled in after investigation and must never be used as a feature.</p>
+<h2 id="audits">Audits</h2>
+<p>An <em>audit</em> checks whether a system and the claims made about it hold up. <a class="cite" href="#ref-raji2020">Raji et al. (2020)</a> proposed an internal audit framework, SMACTR, with five stages. <em>Scoping</em> clarifies the audit's objective by reviewing the system's intended use and the principles it must meet. <em>Mapping</em> reviews what is already in place, identifies the internal stakeholders and collaborators, and begins a failure modes and effects analysis that ranks risks for later testing. <em>Artifact collection</em> gathers the documentation of the development process, including model cards and datasheets. <em>Testing</em> executes tests that gauge whether the system complies with the values and requirements prioritized during scoping. <em>Reflection</em> compares the results with the expectations set during scoping and records the remaining risks and the actions to address them. <a href="../unit-11/03-documentation-and-audit.html#fig-u11-audit-stages">Figure 11.6</a> lays out the stages with the artifacts each produces for a security detector.</p>
+<figure id="fig-u11-audit-stages"><a href="../figures/u11-audit-stages.svg"><img src="../figures/u11-audit-stages.svg" alt="Figure 11.6. The five stages of the SMACTR internal audit framework of Raji et al. (2020), with examples of the artifacts each stage produces when the system under audit is a security detector. Arrows show the order of the stages." loading="lazy"></a><figcaption><p><span class="fignum">Figure 11.6.</span> The five stages of the SMACTR internal audit framework of Raji et al. (2020), with examples of the artifacts each stage produces when the system under audit is a security detector. Arrows show the order of the stages.</p></figcaption></figure>
+
+<p>For a security model, the testing stage should cover at least the points in the table below, each of which earlier units developed.</p>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>What the auditor looks for</th>
+<th>Course reference</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Data provenance</td>
+<td>Where training and test data came from, who labeled them and how, known artifacts, duplicates, legal basis for any personal data</td>
+<td>Lessons 1.3 and 2.1</td>
+</tr>
+<tr>
+<td>Evaluation protocol</td>
+<td>Split in time or by group, no leakage of identifiers or post-incident fields, threshold chosen without the test set</td>
+<td>Lesson 2.2; Lab 2</td>
+</tr>
+<tr>
+<td>Base rate and alert budget</td>
+<td>Precision and alerts per day at the deployment base rate, not only at the test-set rate</td>
+<td>Lesson 1.2; Lesson 2.3</td>
+</tr>
+<tr>
+<td>Disaggregated performance</td>
+<td>Rates per site, group, attack family and period, with intervals</td>
+<td>Lesson 11.2; Lab 11</td>
+</tr>
+<tr>
+<td>Calibration</td>
+<td>Whether scores mean the same thing across groups and over time</td>
+<td>Lesson 2.3; Lab 11</td>
+</tr>
+<tr>
+<td>Robustness</td>
+<td>Behavior under evasion, poisoning and, for language-model components, injection, with adaptive attacks</td>
+<td>Units 7, 8 and 10</td>
+</tr>
+<tr>
+<td>Drift monitoring</td>
+<td>Which rates are tracked after deployment, with what limits, and who is alerted</td>
+<td>This lesson</td>
+</tr>
+<tr>
+<td>Incident response</td>
+<td>Who can change the threshold, retrain or roll back, and how affected people are informed</td>
+<td>Lesson 11.1 (Govern and Manage)</td>
+</tr>
+</tbody>
+</table>
+<p><a href="../unit-11/03-documentation-and-audit.html#fig-u11-calibration-sites">Figure 11.7</a> shows one of these checks from Lab 11. At both sites most points lie above the diagonal, so the detector's scores understate the risk, and site B's points lie further above it. The gap matters most in the lowest score bin, which holds almost all connections. Attacks that the detector misses receive low scores, and because attacks make up a larger share of site B's connections, the missed ones make up a larger share of its lowest bin.</p>
+<figure id="fig-u11-calibration-sites"><a href="../figures/u11-calibration-sites.svg"><img src="../figures/u11-calibration-sites.svg" alt="Figure 11.7. Calibration of the Lab 11 detector on the test days, per site. Each point is one of ten equal-width score bins; its horizontal position is the mean score in the bin and its vertical position the share of attacks among the bin&#x27;s connections. The dotted line marks perfect calibration" loading="lazy"></a><figcaption><p><span class="fignum">Figure 11.7.</span> Calibration of the Lab 11 detector on the test days, per site. Each point is one of ten equal-width score bins; its horizontal position is the mean score in the bin and its vertical position the share of attacks among the bin's connections. The dotted line marks perfect calibration. The expected calibration error (ECE) in the legend averages the absolute vertical distance to the line, weighted by the number of connections in each bin; most connections fall in the lowest bin.</p></figcaption></figure>
+
+<p>In Lab 11 the expected calibration error was 0.014 at site A and 0.034 at site B. A downstream rule that converts scores into actions with a single cost threshold (Lesson 1.2) would treat site B's connections as less risky than they are and act on them less often than their true risk warrants.</p>
+<h2 id="monitoring-after-deployment">Monitoring after deployment</h2>
+<p>Documentation describes a system at one moment. Traffic, attackers and the organization change, so an audit plan specifies what is measured after deployment. Rates that can be computed without labels, such as the alert rate per site, are available immediately; rates that need labels, such as the false positive rate, become available as analysts close alerts. A simple and transparent monitor treats each week's count as a binomial sample. If the false positive rate at a site was <span class="arithmatex">\(p_0\)</span> when the detector was approved and the site produces <span class="arithmatex">\(n\)</span> normal connections in a week, the observed rate <span class="arithmatex">\(\hat{p}\)</span> should stay below the upper control limit</p>
+<div class="arithmatex">\[
+\mathrm{UCL} = p_0 + 3\sqrt{\frac{p_0(1 - p_0)}{n}} \label{eq:ucl}
+\]</div>
+<p>in most weeks if nothing has changed. With <span class="arithmatex">\(p_0 = 0.002\)</span> and <span class="arithmatex">\(n = 7{,}000\)</span>, the standard deviation is <span class="arithmatex">\(0.000534\)</span> and the limit is <span class="arithmatex">\(0.0036\)</span>, so a week with 14 false alerts is typical and a week with more than 25 calls for a review. The same construction applies to the true positive rate on attacks confirmed by investigation, and to each site or group separately, which is how the gap measured in an audit is kept from widening unnoticed.</p>
+<aside class="note"><p class="note-title">Check your understanding</p><p>Why does Lab 11 show that a fairness audit cannot be a one-time event? Explain the mechanism as well as the result.</p></aside>
+
+<details class="answer"><summary>Show the answer</summary><p>Per-site thresholds that equalized the false positive rate on the training days stopped equalizing it on the test days, because the benign traffic that determined the thresholds changed. The authorized vulnerability scanner ran at site A on two training days and produced 131 of the 180 false alerts at site A's threshold in that period, so site A's threshold was set high. The scanner did not run during the test days, and site A's false positive rate fell well below site B's. A false positive rate depends only on the scores of normal connections, so the new attack family of the test days played no part in this. Any equalized quantity is a property of thresholds and data together, so when the data distribution shifts, the property has to be measured again. Monitoring per-group rates with limits such as equation \eqref{eq:ucl} turns that into a routine check.</p></details>
+
+<h2 id="what-the-lab-shows">What the lab shows</h2>
+<div class="labcard"><p class="labcard-kind">Lab 11</p><p class="labcard-title"><a href="../unit-11/lab11-fairness-audit.html">Auditing a detector across two sites</a></p><p class="labcard-links"><a href="https://colab.research.google.com/github/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-11/lab11-fairness-audit.ipynb">Open in Colab</a><a href="../unit-11/lab11-fairness-audit.html">Read with outputs</a><a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-11/lab11-fairness-audit.ipynb">Notebook on GitHub</a><span>About 1 minute to run on a laptop CPU</span></p></div>
+
+<p>The last part of Lab 11 assembles a model card for its detector directly from the variables the lab computes: model details, intended use (ranking for analyst review within an alert budget, not automated blocking), factors (site and attack family), metrics with bootstrap intervals, evaluation data with per-site base rates, a table of per-site results, recall per attack family, the false alerts each site bore, and caveats that include the families the detector missed and the failure of thresholds equalized in advance. Because the card is generated, rerunning the lab after any change updates every number in it.</p>
+<h2 id="summary">Summary</h2>
+<p>Model cards report what a model is for, how it was evaluated and how its performance varies across the factors that matter, at the operating point where it is used and with uncertainty stated. Datasheets record where data came from, how it was labeled and what it must not be used for, which in security covers most of the pitfalls of the earlier units. An internal audit such as SMACTR scopes, maps, collects these artifacts, tests the system against its claims and reflects on what remains. For a security model the tests cover provenance, evaluation protocol, base rate and alert budget, disaggregated performance, calibration, robustness, drift monitoring and incident response. Because the data and the attackers change, the audit ends with a monitoring plan, such as binomial control limits on per-group error rates, that keeps the documentation true after deployment.</p>
+<section class="references"><h2 id="references">References</h2><ol class="refs"><li id="ref-gebru2021">Gebru, T., Morgenstern, J., Vecchione, B., Vaughan, J. W., Wallach, H., Daumé III, H., and Crawford, K. (2021). Datasheets for datasets. <i>Communications of the ACM</i>, 64(12), 86-92. <a href="https://doi.org/10.1145/3458723">https://doi.org/10.1145/3458723</a></li>
+<li id="ref-mitchell2019">Mitchell, M., Wu, S., Zaldivar, A., Barnes, P., Vasserman, L., Hutchinson, B., Spitzer, E., Raji, I. D., and Gebru, T. (2019). Model cards for model reporting. <i>Proceedings of the Conference on Fairness, Accountability, and Transparency</i>, 220-229. <a href="https://doi.org/10.1145/3287560.3287596">https://doi.org/10.1145/3287560.3287596</a></li>
+<li id="ref-raji2020">Raji, I. D., Smart, A., White, R. N., Mitchell, M., Gebru, T., Hutchinson, B., Smith-Loud, J., Theron, D., and Barnes, P. (2020). Closing the AI accountability gap: Defining an end-to-end framework for internal algorithmic auditing. <i>Proceedings of the 2020 Conference on Fairness, Accountability, and Transparency</i>, 33-44. <a href="https://doi.org/10.1145/3351095.3372873">https://doi.org/10.1145/3351095.3372873</a></li></ol></section>
+<nav class="pager" aria-label="Course pages"><a href="../index.html">Contents</a>
+<a href="../unit-11/02-fairness.html" rel="prev">Previous: Fairness in security decisions</a>
+<a href="../unit-11/lab11-fairness-audit.html" rel="next">Next: Lab 11. Auditing a detector across two sites</a></nav>
+<footer><p>Text and figures under <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/CONTENT-LICENSE.md">CC BY 4.0</a>, code under the <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/LICENSE">MIT License</a>. To cite this course, see <a href="https://github.com/aalbata/machine-learning-for-cybersecurity#how-to-cite">How to cite</a>.</p></footer>
+</main>
+</body>
+</html>

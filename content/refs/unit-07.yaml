@@ -1,0 +1,162 @@
+biggio2018:
+  type: article
+  authors: ["Biggio, Battista", "Roli, Fabio"]
+  year: 2018
+  title: "Wild patterns: Ten years after the rise of adversarial machine learning"
+  venue: "Pattern Recognition"
+  volume: 84
+  pages: "317-331"
+  doi: "10.1016/j.patcog.2018.07.023"
+
+vassilev2025:
+  type: report
+  authors: ["Vassilev, Apostol", "Oprea, Alina", "Fordyce, Alie", "Anderson, Hyrum", "Davies, Xander", "Hamin, Maia"]
+  year: 2025
+  title: "Adversarial machine learning: A taxonomy and terminology of attacks and mitigations"
+  publisher: "National Institute of Standards and Technology"
+  note: "NIST AI 100-2e2025, March 2025"
+  doi: "10.6028/NIST.AI.100-2e2025"
+
+atlas2026:
+  type: web
+  authors: ["{MITRE Corporation}"]
+  year: 2026
+  title: "MITRE ATLAS (Adversarial Threat Landscape for AI Systems)"
+  note: "Content release 2026.09, dated 15 September 2026, accessed 15 October 2026"
+  url: "https://atlas.mitre.org/"
+
+papernot2017:
+  type: inproceedings
+  authors: ["Papernot, Nicolas", "McDaniel, Patrick", "Goodfellow, Ian", "Jha, Somesh", "Celik, Z. Berkay", "Swami, Ananthram"]
+  year: 2017
+  title: "Practical black-box attacks against machine learning"
+  venue: "Proceedings of the 2017 ACM on Asia Conference on Computer and Communications Security (ASIA CCS)"
+  pages: "506-519"
+  doi: "10.1145/3052973.3053009"
+
+szegedy2014:
+  type: inproceedings
+  authors: ["Szegedy, Christian", "Zaremba, Wojciech", "Sutskever, Ilya", "Bruna, Joan", "Erhan, Dumitru", "Goodfellow, Ian", "Fergus, Rob"]
+  year: 2014
+  title: "Intriguing properties of neural networks"
+  venue: "International Conference on Learning Representations (ICLR)"
+  note: "arXiv preprint arXiv:1312.6199"
+  url: "https://arxiv.org/abs/1312.6199"
+
+biggio2013:
+  type: inproceedings
+  authors: ["Biggio, Battista", "Corona, Igino", "Maiorca, Davide", "Nelson, Blaine", "Šrndić, Nedim", "Laskov, Pavel", "Giacinto, Giorgio", "Roli, Fabio"]
+  year: 2013
+  title: "Evasion attacks against machine learning at test time"
+  venue: "Machine Learning and Knowledge Discovery in Databases (ECML PKDD), Lecture Notes in Computer Science 8190"
+  pages: "387-402"
+  doi: "10.1007/978-3-642-40994-3_25"
+
+goodfellow2015:
+  type: inproceedings
+  authors: ["Goodfellow, Ian J.", "Shlens, Jonathon", "Szegedy, Christian"]
+  year: 2015
+  title: "Explaining and harnessing adversarial examples"
+  venue: "International Conference on Learning Representations (ICLR)"
+  note: "arXiv preprint arXiv:1412.6572"
+  url: "https://arxiv.org/abs/1412.6572"
+
+kurakin2017:
+  type: inproceedings
+  authors: ["Kurakin, Alexey", "Goodfellow, Ian J.", "Bengio, Samy"]
+  year: 2017
+  title: "Adversarial examples in the physical world"
+  venue: "International Conference on Learning Representations (ICLR) Workshop Track"
+  note: "arXiv preprint arXiv:1607.02533"
+  url: "https://arxiv.org/abs/1607.02533"
+
+madry2018:
+  type: inproceedings
+  authors: ["Madry, Aleksander", "Makelov, Aleksandar", "Schmidt, Ludwig", "Tsipras, Dimitris", "Vladu, Adrian"]
+  year: 2018
+  title: "Towards deep learning models resistant to adversarial attacks"
+  venue: "International Conference on Learning Representations (ICLR)"
+  note: "arXiv preprint arXiv:1706.06083"
+  url: "https://arxiv.org/abs/1706.06083"
+
+carlini2017:
+  type: inproceedings
+  authors: ["Carlini, Nicholas", "Wagner, David"]
+  year: 2017
+  title: "Towards evaluating the robustness of neural networks"
+  venue: "2017 IEEE Symposium on Security and Privacy (SP)"
+  pages: "39-57"
+  doi: "10.1109/SP.2017.49"
+
+pierazzi2020:
+  type: inproceedings
+  authors: ["Pierazzi, Fabio", "Pendlebury, Feargus", "Cortellazzi, Jacopo", "Cavallaro, Lorenzo"]
+  year: 2020
+  title: "Intriguing properties of adversarial ML attacks in the problem space"
+  venue: "2020 IEEE Symposium on Security and Privacy (SP)"
+  pages: "1332-1349"
+  doi: "10.1109/SP40000.2020.00073"
+
+grosse2017:
+  type: inproceedings
+  authors: ["Grosse, Kathrin", "Papernot, Nicolas", "Manoharan, Praveen", "Backes, Michael", "McDaniel, Patrick"]
+  year: 2017
+  title: "Adversarial examples for malware detection"
+  venue: "Computer Security, ESORICS 2017, Lecture Notes in Computer Science 10493"
+  pages: "62-79"
+  doi: "10.1007/978-3-319-66399-9_4"
+
+apruzzese2023:
+  type: inproceedings
+  authors: ["Apruzzese, Giovanni", "Anderson, Hyrum S.", "Dambra, Savino", "Freeman, David", "Pierazzi, Fabio", "Roundy, Kevin"]
+  year: 2023
+  title: "'Real attackers don't compute gradients': Bridging the gap between adversarial ML research and practice"
+  venue: "2023 IEEE Conference on Secure and Trustworthy Machine Learning (SaTML)"
+  pages: "339-364"
+  doi: "10.1109/SaTML54575.2023.00031"
+
+carlini2019:
+  type: report
+  authors: ["Carlini, Nicholas", "Athalye, Anish", "Papernot, Nicolas", "Brendel, Wieland", "Rauber, Jonas", "Tsipras, Dimitris", "Goodfellow, Ian", "Madry, Aleksander", "Kurakin, Alexey"]
+  year: 2019
+  title: "On evaluating adversarial robustness"
+  publisher: "arXiv"
+  note: "arXiv preprint arXiv:1902.06705"
+  url: "https://arxiv.org/abs/1902.06705"
+
+athalye2018:
+  type: inproceedings
+  authors: ["Athalye, Anish", "Carlini, Nicholas", "Wagner, David"]
+  year: 2018
+  title: "Obfuscated gradients give a false sense of security: Circumventing defenses to adversarial examples"
+  venue: "Proceedings of the 35th International Conference on Machine Learning (ICML)"
+  pages: "274-283"
+  url: "https://proceedings.mlr.press/v80/athalye18a.html"
+
+tramer2020:
+  type: inproceedings
+  authors: ["Tramèr, Florian", "Carlini, Nicholas", "Brendel, Wieland", "Madry, Aleksander"]
+  year: 2020
+  title: "On adaptive attacks to adversarial example defenses"
+  venue: "Advances in Neural Information Processing Systems"
+  volume: 33
+  pages: "1633-1645"
+  url: "https://proceedings.neurips.cc/paper_files/paper/2020/hash/11f38f8ecd71867b42433548d1078e38-Abstract.html"
+
+croce2020:
+  type: inproceedings
+  authors: ["Croce, Francesco", "Hein, Matthias"]
+  year: 2020
+  title: "Reliable evaluation of adversarial robustness with an ensemble of diverse parameter-free attacks"
+  venue: "Proceedings of the 37th International Conference on Machine Learning (ICML)"
+  pages: "2206-2216"
+  url: "https://proceedings.mlr.press/v119/croce20b.html"
+
+ilyas2019:
+  type: inproceedings
+  authors: ["Ilyas, Andrew", "Santurkar, Shibani", "Tsipras, Dimitris", "Engstrom, Logan", "Tran, Brandon", "Madry, Aleksander"]
+  year: 2019
+  title: "Adversarial examples are not bugs, they are features"
+  venue: "Advances in Neural Information Processing Systems"
+  volume: 32
+  url: "https://proceedings.neurips.cc/paper_files/paper/2019/hash/e2c420d928d4bf8ce0ff2ec19b371514-Abstract.html"

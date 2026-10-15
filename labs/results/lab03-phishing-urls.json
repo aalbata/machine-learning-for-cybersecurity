@@ -1,0 +1,270 @@
+{
+ "data": {
+  "legit_top": [
+   [
+    "http://booksshop.net/login",
+    0.1642775748870617
+   ],
+   [
+    "https://recipesweather.edu/login",
+    0.12524550439591925
+   ],
+   [
+    "http://schoolhealth.com/login",
+    0.10081361854507445
+   ],
+   [
+    "https://jobsshop.io/login",
+    0.098498501927243
+   ],
+   [
+    "https://photo-recipes.edu/login",
+    0.08455580189255467
+   ],
+   [
+    "http://gardennews.com/login/5771",
+    0.08399397344984293
+   ],
+   [
+    "https://recipesmaps.edu/login",
+    0.08061264017533688
+   ],
+   [
+    "https://recipestravel.edu/login",
+    0.07934812484026699
+   ],
+   [
+    "http://sports-maps.com/login/4515",
+    0.0772512521742431
+   ],
+   [
+    "https://photomaps.net/login/603",
+    0.07588343699239444
+   ]
+  ],
+  "phish_low": [
+   [
+    "https://sportsschool.ru/login",
+    0.16295200098376314
+   ],
+   [
+    "https://markethealth.edu/chase/login.html",
+    0.3019107151610625
+   ],
+   [
+    "https://bloglearn.ae/verify",
+    0.3509155839764324
+   ],
+   [
+    "https://76.87.173.209/login",
+    0.37020712590549676
+   ],
+   [
+    "https://healthsports.net/login?id=116371",
+    0.4013688079940197
+   ],
+   [
+    "https://travelcity.online/login",
+    0.483407422394729
+   ],
+   [
+    "http://booksbooks.io/index.php",
+    0.506992403578832
+   ],
+   [
+    "http://booksblog.edu/index.php",
+    0.5379114861122626
+   ],
+   [
+    "https://cut33.com/@login",
+    0.5763739304320895
+   ],
+   [
+    "http://blognews.live/login",
+    0.6152087298996199
+   ]
+  ],
+  "top_legit": [
+   [
+    "www.",
+    -2.84239980623532
+   ],
+   [
+    "www",
+    -2.84239980623532
+   ],
+   [
+    "/ww",
+    -2.84239980623532
+   ],
+   [
+    "ww.",
+    -2.84239980623532
+   ],
+   [
+    "/www.",
+    -2.84239980623532
+   ],
+   [
+    "/www",
+    -2.84239980623532
+   ],
+   [
+    "://ww",
+    -2.84239980623532
+   ],
+   [
+    "//ww",
+    -2.84239980623532
+   ],
+   [
+    "//www",
+    -2.84239980623532
+   ],
+   [
+    "//w",
+    -2.7151734884488565
+   ],
+   [
+    "://w",
+    -2.7151734884488565
+   ],
+   [
+    "s://w",
+    -2.525428498173152
+   ],
+   [
+    "ear",
+    -1.5811912679188782
+   ],
+   [
+    ".ae/",
+    -1.5661982527418428
+   ],
+   [
+    ".ae",
+    -1.5661982527418428
+   ]
+  ],
+  "top_phish": [
+   [
+    "?id=",
+    2.8111152103418613
+   ],
+   [
+    "?id",
+    2.8111152103418613
+   ],
+   [
+    "id=",
+    2.8111152103418613
+   ],
+   [
+    "eri",
+    2.7461771232931707
+   ],
+   [
+    "ify",
+    2.7461771232931707
+   ],
+   [
+    "veri",
+    2.7461771232931707
+   ],
+   [
+    "erify",
+    2.7461771232931707
+   ],
+   [
+    "erif",
+    2.7461771232931707
+   ],
+   [
+    "rif",
+    2.7461771232931707
+   ],
+   [
+    "ver",
+    2.7461771232931707
+   ],
+   [
+    "verif",
+    2.7461771232931707
+   ],
+   [
+    "rify",
+    2.7461771232931707
+   ],
+   [
+    "ex.ph",
+    2.624802425214976
+   ],
+   [
+    "ex.p",
+    2.624802425214976
+   ],
+   [
+    "x.ph",
+    2.624802425214976
+   ]
+  ]
+ },
+ "results": {
+  "ap_char_lr": 0.9977220550067234,
+  "ap_char_lr_sd": 0.0014478973079731067,
+  "ap_char_nb": 0.9972218998552753,
+  "ap_char_nb_sd": 0.0016739887475073884,
+  "ap_word_lr": 0.9981194999660259,
+  "ap_word_lr_sd": 0.0008065485150803181,
+  "ap_word_nb": 0.9961883569425798,
+  "ap_word_nb_sd": 0.0017491109573900742,
+  "fn_char_lr": 6.0,
+  "fn_char_lr_sd": 1.0,
+  "fn_char_nb": 3.2,
+  "fn_char_nb_sd": 1.0954451150103321,
+  "fn_split0": 6,
+  "fn_word_lr": 6.0,
+  "fn_word_lr_sd": 2.7386127875258306,
+  "fn_word_nb": 6.8,
+  "fn_word_nb_sd": 1.7888543819998317,
+  "fp_char_lr": 0.0,
+  "fp_char_lr_sd": 0.0,
+  "fp_char_nb": 0.0,
+  "fp_char_nb_sd": 0.0,
+  "fp_split0": 0,
+  "fp_word_lr": 0.0,
+  "fp_word_lr_sd": 0.0,
+  "fp_word_nb": 0.0,
+  "fp_word_nb_sd": 0.0,
+  "n_phish_test0": 167,
+  "n_url_duplicates": 33,
+  "n_urls": 5967,
+  "n_urls_raw": 6000,
+  "phish_share": 0.09334674040556394,
+  "precision_char_lr": 1.0,
+  "precision_char_lr_sd": 0.0,
+  "precision_char_nb": 1.0,
+  "precision_char_nb_sd": 0.0,
+  "precision_word_lr": 1.0,
+  "precision_word_lr_sd": 0.0,
+  "precision_word_nb": 1.0,
+  "precision_word_nb_sd": 0.0,
+  "recall_char_lr": 0.9640718562874252,
+  "recall_char_lr_sd": 0.0059880239520958105,
+  "recall_char_nb": 0.9808383233532935,
+  "recall_char_nb_sd": 0.0065595515868881885,
+  "recall_word_lr": 0.9640718562874252,
+  "recall_word_lr_sd": 0.016398878967220566,
+  "recall_word_nb": 0.9592814371257485,
+  "recall_word_nb_sd": 0.01071170288622651,
+  "share_login_all": 0.2875615763546798,
+  "share_login_top10": 1.0,
+  "unseen_ap_char_lr": 1.0,
+  "unseen_ap_word_nb": 1.0,
+  "unseen_n": 8,
+  "unseen_recall_char_lr": 1.0,
+  "unseen_recall_word_nb": 1.0,
+  "vocab_char": 10572
+ },
+ "seconds": 7.4
+}

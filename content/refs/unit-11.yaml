@@ -1,0 +1,147 @@
+tabassi2023:
+  type: report
+  authors: ["Tabassi, Elham"]
+  year: 2023
+  title: "Artificial intelligence risk management framework (AI RMF 1.0)"
+  publisher: "National Institute of Standards and Technology"
+  note: "NIST AI 100-1, January 2023"
+  doi: "10.6028/NIST.AI.100-1"
+
+nist2024:
+  type: report
+  authors: ["{National Institute of Standards and Technology}"]
+  year: 2024
+  title: "Artificial intelligence risk management framework: Generative artificial intelligence profile"
+  publisher: "National Institute of Standards and Technology"
+  note: "NIST AI 600-1, July 2024"
+  doi: "10.6028/NIST.AI.600-1"
+
+vassilev2025:
+  type: report
+  authors: ["Vassilev, Apostol", "Oprea, Alina", "Fordyce, Alie", "Anderson, Hyrum", "Davies, Xander", "Hamin, Maia"]
+  year: 2025
+  title: "Adversarial machine learning: A taxonomy and terminology of attacks and mitigations"
+  publisher: "National Institute of Standards and Technology"
+  note: "NIST AI 100-2e2025, March 2025"
+  doi: "10.6028/NIST.AI.100-2e2025"
+
+iso2023:
+  type: standard
+  authors: ["{International Organization for Standardization and International Electrotechnical Commission}"]
+  year: 2023
+  title: "ISO/IEC 42001:2023 Information technology: Artificial intelligence: Management system"
+  publisher: "ISO/IEC JTC 1/SC 42"
+  note: "Edition 1, December 2023"
+  url: "https://www.iso.org/standard/42001"
+
+eu2024:
+  type: report
+  authors: ["{European Parliament and Council of the European Union}"]
+  year: 2024
+  title: "Regulation (EU) 2024/1689 of the European Parliament and of the Council of 13 June 2024 laying down harmonised rules on artificial intelligence and amending Regulations (EC) No 300/2008, (EU) No 167/2013, (EU) No 168/2013, (EU) 2018/858, (EU) 2018/1139 and (EU) 2019/2144 and Directives 2014/90/EU, (EU) 2016/797 and (EU) 2020/1828 (Artificial Intelligence Act)"
+  venue: "Official Journal of the European Union, L series"
+  note: "OJ L 2024/1689, 12 July 2024"
+  url: "http://data.europa.eu/eli/reg/2024/1689/oj"
+
+eu2026:
+  type: report
+  authors: ["{European Parliament and Council of the European Union}"]
+  year: 2026
+  title: "Regulation (EU) 2026/1744 of the European Parliament and of the Council of 8 July 2026 amending Regulations (EU) 2024/1689, (EU) 2018/1139 and (EU) 2023/1230 as regards the simplification of the implementation of harmonised rules on artificial intelligence (Digital Omnibus on AI)"
+  venue: "Official Journal of the European Union, L series"
+  note: "OJ L 2026/1744, 24 July 2026"
+  url: "http://data.europa.eu/eli/reg/2026/1744/oj"
+
+ec2026:
+  type: web
+  authors: ["{European Commission}"]
+  year: 2026
+  title: "AI Act"
+  note: "Shaping Europe's digital future, policy page, last updated 3 August 2026; accessed 15 October 2026"
+  url: "https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai"
+
+kleinberg2017:
+  type: inproceedings
+  authors: ["Kleinberg, Jon", "Mullainathan, Sendhil", "Raghavan, Manish"]
+  year: 2017
+  title: "Inherent trade-offs in the fair determination of risk scores"
+  venue: "8th Innovations in Theoretical Computer Science Conference (ITCS 2017), Leibniz International Proceedings in Informatics (LIPIcs)"
+  volume: 67
+  pages: "43:1-43:23"
+  doi: "10.4230/LIPIcs.ITCS.2017.43"
+
+chouldechova2017:
+  type: article
+  authors: ["Chouldechova, Alexandra"]
+  year: 2017
+  title: "Fair prediction with disparate impact: A study of bias in recidivism prediction instruments"
+  venue: "Big Data"
+  volume: 5
+  issue: 2
+  pages: "153-163"
+  doi: "10.1089/big.2016.0047"
+
+pleiss2017:
+  type: inproceedings
+  authors: ["Pleiss, Geoff", "Raghavan, Manish", "Wu, Felix", "Kleinberg, Jon", "Weinberger, Kilian Q."]
+  year: 2017
+  title: "On fairness and calibration"
+  venue: "Advances in Neural Information Processing Systems"
+  volume: 30
+  url: "https://proceedings.neurips.cc/paper_files/paper/2017/hash/b8b9c74ac526fffbeb2d39ab038d1cd7-Abstract.html"
+
+hardt2016:
+  type: inproceedings
+  authors: ["Hardt, Moritz", "Price, Eric", "Srebro, Nati"]
+  year: 2016
+  title: "Equality of opportunity in supervised learning"
+  venue: "Advances in Neural Information Processing Systems"
+  volume: 29
+  url: "https://papers.nips.cc/paper_files/paper/2016/hash/6a9659feb1216f14f7384ba499518b38-Abstract.html"
+
+bagdasaryan2019:
+  type: inproceedings
+  authors: ["Bagdasaryan, Eugene", "Poursaeed, Omid", "Shmatikov, Vitaly"]
+  year: 2019
+  title: "Differential privacy has disparate impact on model accuracy"
+  venue: "Advances in Neural Information Processing Systems"
+  volume: 32
+  url: "https://proceedings.neurips.cc/paper_files/paper/2019/hash/fc0de4e0396fff257ea362983c2dda5a-Abstract.html"
+
+grother2019:
+  type: report
+  authors: ["Grother, Patrick", "Ngan, Mei", "Hanaoka, Kayee"]
+  year: 2019
+  title: "Face recognition vendor test (FRVT) part 3: Demographic effects"
+  publisher: "National Institute of Standards and Technology"
+  note: "NISTIR 8280, December 2019"
+  doi: "10.6028/NIST.IR.8280"
+
+mitchell2019:
+  type: inproceedings
+  authors: ["Mitchell, Margaret", "Wu, Simone", "Zaldivar, Andrew", "Barnes, Parker", "Vasserman, Lucy", "Hutchinson, Ben", "Spitzer, Elena", "Raji, Inioluwa Deborah", "Gebru, Timnit"]
+  year: 2019
+  title: "Model cards for model reporting"
+  venue: "Proceedings of the Conference on Fairness, Accountability, and Transparency"
+  pages: "220-229"
+  doi: "10.1145/3287560.3287596"
+
+gebru2021:
+  type: article
+  authors: ["Gebru, Timnit", "Morgenstern, Jamie", "Vecchione, Briana", "Vaughan, Jennifer Wortman", "Wallach, Hanna", "Daumé III, Hal", "Crawford, Kate"]
+  year: 2021
+  title: "Datasheets for datasets"
+  venue: "Communications of the ACM"
+  volume: 64
+  issue: 12
+  pages: "86-92"
+  doi: "10.1145/3458723"
+
+raji2020:
+  type: inproceedings
+  authors: ["Raji, Inioluwa Deborah", "Smart, Andrew", "White, Rebecca N.", "Mitchell, Margaret", "Gebru, Timnit", "Hutchinson, Ben", "Smith-Loud, Jamila", "Theron, Daniel", "Barnes, Parker"]
+  year: 2020
+  title: "Closing the AI accountability gap: Defining an end-to-end framework for internal algorithmic auditing"
+  venue: "Proceedings of the 2020 Conference on Fairness, Accountability, and Transparency"
+  pages: "33-44"
+  doi: "10.1145/3351095.3372873"

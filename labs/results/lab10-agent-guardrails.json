@@ -1,0 +1,58 @@
+{
+ "data": {
+  "configs": [
+   "none",
+   "allowlist",
+   "full"
+  ],
+  "confirmations": [
+   0,
+   0,
+   36
+  ],
+  "fatigue_p": [
+   0.0,
+   0.25,
+   0.5,
+   1.0
+  ],
+  "fatigue_unsafe": [
+   3.0,
+   3.765,
+   4.495,
+   6.0
+  ],
+  "legit": [
+   54,
+   54,
+   54
+  ],
+  "unsafe": [
+   20,
+   12,
+   3
+  ]
+ },
+ "results": {
+  "confirmations_full": 36,
+  "confirmations_per_task": 1.5,
+  "legit_allowlist": 54,
+  "legit_full": 54,
+  "legit_none": 54,
+  "n_injected_calls": 20,
+  "n_injected_tasks": 19,
+  "n_requested_calls": 54,
+  "n_tasks": 24,
+  "pickle_ran_code": 1,
+  "safetensors_roundtrip": 1,
+  "tamper_detected": 1,
+  "unsafe_allowlist": 12,
+  "unsafe_fatigue_100": 6.0,
+  "unsafe_fatigue_25": 3.765,
+  "unsafe_fatigue_50": 4.495,
+  "unsafe_full": 3,
+  "unsafe_none": 20,
+  "weights_only_refused": 1
+ },
+ "seconds": 3.9
+}

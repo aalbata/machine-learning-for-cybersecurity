@@ -1,0 +1,131 @@
+rumelhart1986:
+  type: article
+  authors: ["Rumelhart, David E.", "Hinton, Geoffrey E.", "Williams, Ronald J."]
+  year: 1986
+  title: "Learning representations by back-propagating errors"
+  venue: "Nature"
+  volume: 323
+  issue: 6088
+  pages: "533-536"
+  doi: "10.1038/323533a0"
+
+cybenko1989:
+  type: article
+  authors: ["Cybenko, G."]
+  year: 1989
+  title: "Approximation by superpositions of a sigmoidal function"
+  venue: "Mathematics of Control, Signals, and Systems"
+  volume: 2
+  issue: 4
+  pages: "303-314"
+  doi: "10.1007/BF02551274"
+
+hornik1989:
+  type: article
+  authors: ["Hornik, Kurt", "Stinchcombe, Maxwell", "White, Halbert"]
+  year: 1989
+  title: "Multilayer feedforward networks are universal approximators"
+  venue: "Neural Networks"
+  volume: 2
+  issue: 5
+  pages: "359-366"
+  doi: "10.1016/0893-6080(89)90020-8"
+
+goodfellow2016:
+  type: book
+  authors: ["Goodfellow, Ian", "Bengio, Yoshua", "Courville, Aaron"]
+  year: 2016
+  title: "Deep Learning"
+  publisher: "MIT Press"
+  url: "https://www.deeplearningbook.org"
+
+kingma2015:
+  type: inproceedings
+  authors: ["Kingma, Diederik P.", "Ba, Jimmy Lei"]
+  year: 2015
+  title: "Adam: A method for stochastic optimization"
+  venue: "3rd International Conference on Learning Representations (ICLR 2015)"
+  url: "https://arxiv.org/abs/1412.6980"
+
+wilson2017:
+  type: inproceedings
+  authors: ["Wilson, Ashia C.", "Roelofs, Rebecca", "Stern, Mitchell", "Srebro, Nathan", "Recht, Benjamin"]
+  year: 2017
+  title: "The marginal value of adaptive gradient methods in machine learning"
+  venue: "Advances in Neural Information Processing Systems 30 (NIPS 2017)"
+  url: "https://proceedings.neurips.cc/paper_files/paper/2017/hash/81b3833e2504647f9d794f7d7b9bf341-Abstract.html"
+
+glorot2010:
+  type: inproceedings
+  authors: ["Glorot, Xavier", "Bengio, Yoshua"]
+  year: 2010
+  title: "Understanding the difficulty of training deep feedforward neural networks"
+  venue: "Proceedings of the Thirteenth International Conference on Artificial Intelligence and Statistics, PMLR"
+  volume: 9
+  pages: "249-256"
+  url: "https://proceedings.mlr.press/v9/glorot10a.html"
+
+he2015:
+  type: inproceedings
+  authors: ["He, Kaiming", "Zhang, Xiangyu", "Ren, Shaoqing", "Sun, Jian"]
+  year: 2015
+  title: "Delving deep into rectifiers: Surpassing human-level performance on ImageNet classification"
+  venue: "2015 IEEE International Conference on Computer Vision (ICCV)"
+  pages: "1026-1034"
+  doi: "10.1109/ICCV.2015.123"
+
+loshchilov2019:
+  type: inproceedings
+  authors: ["Loshchilov, Ilya", "Hutter, Frank"]
+  year: 2019
+  title: "Decoupled weight decay regularization"
+  venue: "7th International Conference on Learning Representations (ICLR 2019)"
+  url: "https://arxiv.org/abs/1711.05101"
+
+srivastava2014:
+  type: article
+  authors: ["Srivastava, Nitish", "Hinton, Geoffrey", "Krizhevsky, Alex", "Sutskever, Ilya", "Salakhutdinov, Ruslan"]
+  year: 2014
+  title: "Dropout: A simple way to prevent neural networks from overfitting"
+  venue: "Journal of Machine Learning Research"
+  volume: 15
+  issue: 56
+  pages: "1929-1958"
+  url: "https://jmlr.org/papers/v15/srivastava14a.html"
+
+baldi1989:
+  type: article
+  authors: ["Baldi, Pierre", "Hornik, Kurt"]
+  year: 1989
+  title: "Neural networks and principal component analysis: Learning from examples without local minima"
+  venue: "Neural Networks"
+  volume: 2
+  issue: 1
+  pages: "53-58"
+  doi: "10.1016/0893-6080(89)90014-2"
+
+gong2019:
+  type: inproceedings
+  authors: ["Gong, Dong", "Liu, Lingqiao", "Le, Vuong", "Saha, Budhaditya", "Mansour, Moussa Reda", "Venkatesh, Svetha", "van den Hengel, Anton"]
+  year: 2019
+  title: "Memorizing normality to detect anomaly: Memory-augmented deep autoencoder for unsupervised anomaly detection"
+  venue: "2019 IEEE/CVF International Conference on Computer Vision (ICCV)"
+  pages: "1705-1714"
+  doi: "10.1109/ICCV.2019.00179"
+
+mirsky2018:
+  type: inproceedings
+  authors: ["Mirsky, Yisroel", "Doitshman, Tomer", "Elovici, Yuval", "Shabtai, Asaf"]
+  year: 2018
+  title: "Kitsune: An ensemble of autoencoders for online network intrusion detection"
+  venue: "Network and Distributed System Security Symposium (NDSS 2018)"
+  doi: "10.14722/ndss.2018.23204"
+
+sommer2010:
+  type: inproceedings
+  authors: ["Sommer, Robin", "Paxson, Vern"]
+  year: 2010
+  title: "Outside the closed world: On using machine learning for network intrusion detection"
+  venue: "2010 IEEE Symposium on Security and Privacy"
+  pages: "305-316"
+  doi: "10.1109/SP.2010.25"

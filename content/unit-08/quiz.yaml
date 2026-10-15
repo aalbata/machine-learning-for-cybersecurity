@@ -1,0 +1,89 @@
+- q: "A malware classifier is retrained monthly on binaries from a crowd-sourced feed, labeled by several antivirus engines. An attacker submits benign programs that carry a chosen combination of feature values, so that later malware carrying the same values is classified as benign. In the terms of NIST AI 100-2e2025, what kind of attack is this?"
+  options:
+    - "An availability poisoning attack"
+    - "A clean-label backdoor poisoning attack"
+    - "An evasion attack with adversarial examples"
+    - "Model poisoning through source code control"
+  answer: 1
+  explain: "The attacker inserts training records whose labels (benign) are assigned correctly by someone else, which makes it clean-label, and teaches the model to associate a pattern with the benign class, which makes it a backdoor; this is the setting studied by Severi et al. (2021). It is not an availability attack, because the goal is not to degrade the model for everyone, and not evasion, because the training data is changed. The tempting answer, evasion, describes only the final step, when the attacker applies the trigger to its malware."
+
+- q: "In Lab 8a, a random forest's attack success rate for a feature-space backdoor rises as poisoned records are added, while its clean average precision stays level. Which monitoring signal could the defender use to notice the backdoor?"
+  options:
+    - "The attack success rate of the trigger on each retrained model"
+    - "A drop in clean average precision after retraining"
+    - "None of the model's aggregate metrics; the defender must look at the training data's provenance and at label changes instead"
+    - "The number of alerts per day, which rises when a backdoor is planted"
+  answer: 2
+  explain: "A backdoor is built to leave clean performance unchanged, so aggregate metrics such as AP or alert volume do not reveal it, as panel (b) of the lab's figure shows. The attack success rate is the tempting answer, but computing it requires knowing the trigger, which only the attacker or a red team that planted its own trigger knows. What the defender can observe is where training records and labels came from and which labels changed."
+
+- q: "In the spectral signature defense, a class has two-dimensional representations whose centered values are (3, 0), (-3, 0), (2, 0), (-2, 0), (0, 1) and (0, -1). Which records receive the highest outlier scores \\(\\tau_i = ((R(x_i) - \\bar R) \\cdot v)^2\\)?"
+  options:
+    - "The two records at (0, 1) and (0, -1), with score 1"
+    - "The two records at (3, 0) and (-3, 0), with score 9"
+    - "All six records score equally"
+    - "The records at (2, 0) and (-2, 0), with score 4"
+  answer: 1
+  explain: "The sum of squares is 26 along the first axis and 2 along the second, so the top singular vector is the first axis and the scores are the squared first coordinates, 9, 9, 4, 4, 0 and 0. If the two records on the second axis are the poisoned ones, the filter misses them, because legitimate variation dominates the top direction. The tempting answer assumes the filter finds whatever looks unusual; it only finds what lies along the direction of largest variance."
+
+- q: "A prediction API returns the probability from a logistic regression over 30 features to full precision. How many queries does the equation-solving attack of Tramèr et al. (2016) need, in general, to recover the model exactly?"
+  options:
+    - "30"
+    - "60"
+    - "Several thousand, as for a neural network"
+    - "31"
+  answer: 3
+  explain: "Inverting the sigmoid gives one linear equation \\(\\log(p/(1-p)) = w \\cdot x + b\\) per query, with 30 weights and one intercept unknown, so 31 queries in general position suffice. The answer 30 forgets the intercept. Many more queries are needed only when the API returns labels or rounded probabilities, or for models that are not log-linear."
+
+- q: "A membership attack on 10,000 members and 10,000 non-members flags 150 members and 10 non-members at one threshold. What is its true positive rate at that false positive rate, and what is the best description of the result?"
+  options:
+    - "TPR 0.015 at FPR 0.001; the attack identifies 150 members with high confidence, a privacy violation for them despite a negligible average advantage"
+    - "TPR 0.015 at FPR 0.001; the advantage is 0.014, so the model is private"
+    - "TPR 0.94 at FPR 0.06, since 150 of the 160 flagged records are members"
+    - "TPR 0.15 at FPR 0.01; the attack is ten times better than chance"
+  answer: 0
+  explain: "TPR is 150/10,000 = 0.015 and FPR is 10/10,000 = 0.001, so the attack is 15 times better than chance at that operating point and about 94% of its member guesses are right. The tempting conclusion that the model is private because the advantage is small is exactly what Carlini et al. (2022) argue against; privacy is violated record by record. The 0.94 figure is the precision of the guesses, not the true positive rate."
+
+- q: "A company stops returning confidence scores from its model's API and returns only the predicted label, to prevent membership inference. What does the evidence in Lesson 8.2 say about this?"
+  options:
+    - "It prevents membership inference, because all attacks need the model's confidence"
+    - "It prevents model extraction but not membership inference"
+    - "It does not prevent membership inference; label-only attacks that measure how stable the label is under perturbations were as effective as confidence-based attacks"
+    - "It is equivalent to differential privacy with a small epsilon"
+  answer: 2
+  explain: "Choquette-Choo et al. (2021) showed that label-only attacks match confidence-based ones and called score-hiding defenses confidence masking; only differential privacy and strong L2 regularization meaningfully reduced leakage in their tests. The tempting second option is also wrong, because Tramèr et al. (2016) extracted models from label-only APIs with more queries. Returning labels raises the cost of extraction but is not a privacy control."
+
+- q: "A model is trained with DP-SGD and reported as \\((\\epsilon, \\delta) = (1, 10^{-5})\\)-differentially private. What is the largest true positive rate that any membership attack can achieve at a false positive rate of 1%?"
+  options:
+    - "About 0.027"
+    - "About 0.010"
+    - "About 0.73"
+    - "About 1.72"
+  answer: 0
+  explain: "The hypothesis-testing form of differential privacy gives \\(\\mathrm{TPR} \\le e^{\\epsilon} \\cdot \\mathrm{FPR} + \\delta = 2.718 \\times 0.01 + 0.00001 \\approx 0.027\\). The value 0.010 is chance, which an attacker may exceed by up to a factor \\(e^{\\epsilon}\\). The value 1.72 is Yeom et al.'s bound \\(e^{\\epsilon} - 1\\) on the advantage, which is larger than 1 and says nothing at \\(\\epsilon = 1\\)."
+
+- q: "In DP-SGD, what does clipping each example's gradient to norm \\(C\\) achieve, and is it enough for a privacy guarantee?"
+  options:
+    - "It reduces overfitting, which is enough for a guarantee"
+    - "It bounds how much any one example can change the summed gradient, which lets calibrated Gaussian noise give a guarantee; clipping without noise gives no guarantee"
+    - "It speeds up training; the guarantee comes from Poisson sampling alone"
+    - "It hides the gradients from the attacker, so no noise is needed when \\(C\\) is small"
+  answer: 1
+  explain: "Clipping bounds the sensitivity of the sum of gradients to one example, and the Gaussian mechanism needs a bounded sensitivity to calibrate its noise. Jagielski et al. (2020) stress that clipping alone provides no formal guarantee, and Lab 8b shows that the clipped model without noise still leaks membership at low false positive rates. The tempting first option confuses an empirical effect with a proof."
+
+- q: "An adversarially trained MNIST network reaches {{res:lab08-adversarial-training.rob_eps03:.0%}} accuracy under PGD at \\(\\varepsilon = 0.3\\) (L-infinity), its training budget. Which statement follows?"
+  options:
+    - "It is robust to all perturbations whose L2 norm is below 0.3"
+    - "It is robust to L-infinity perturbations up to about 0.3 against the attacks tried, and nothing follows for larger budgets or other norms without testing them"
+    - "It will keep about {{res:lab08-adversarial-training.rob_eps03:.0%}} accuracy at \\(\\varepsilon = 0.4\\), since accuracy declines slowly beyond the training budget"
+    - "Its robustness is certified, because PGD with restarts is an adaptive attack"
+  answer: 1
+  explain: "Adversarial training defends the threat model it was trained on, and the measurement holds only for the attacks used. In Lab 8c accuracy fell steeply beyond the training budget, and Tramèr and Boneh (2019) found L-infinity-trained MNIST models very weak against L1 and L2 attacks. PGD with restarts is a strong generic attack, not an adaptive one and not a certificate. The first option claims a guarantee for every perturbation in a ball, which no measurement with a particular attack provides, in any norm."
+
+- q: "A randomized-smoothing classifier with Gaussian noise of standard deviation \\(\\sigma_{\\mathrm{s}} = 0.25\\) has a top-class probability \\(p_A = 0.9\\) and a runner-up probability \\(p_B = 0.1\\) under noise. What is its certified L2 radius?"
+  options:
+    - "About 0.64"
+    - "About 0.16"
+    - "About 0.32"
+    - "About 0.10"
+  answer: 2
+  explain: "\\(R = (\\sigma_{\\mathrm{s}}/2)(\\Phi^{-1}(p_A) - \\Phi^{-1}(p_B)) = 0.125 \\times (1.2816 + 1.2816) \\approx 0.32\\). The answer 0.64 forgets the factor of one half, and 0.16 uses only one of the two terms. The certificate covers L2 perturbations of norm below 0.32 and nothing else."

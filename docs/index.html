@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Machine Learning for Cybersecurity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<script>
+MathJax = {
+  tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  svg: { fontCache: "global" }
+};
+</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<div class="topbar"><a href="index.html">Machine Learning for Cybersecurity</a><a class="gh" href="https://github.com/aalbata/machine-learning-for-cybersecurity">Source on GitHub</a></div>
+<main id="content">
+<header>
+  <p class="kicker">A free course on applying machine learning to security problems and on securing machine learning itself</p>
+  <h1>Machine Learning for Cybersecurity</h1>
+  <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
+</header>
+<p>This is a free course on two related subjects. The first is how machine learning is applied to security problems, such as detecting intrusions, malware, phishing and fraud. The second is how machine learning systems themselves are attacked and defended, from adversarial examples and poisoned training data to deepfakes and prompt injection against language models.</p>
+<p>Units 1 to 11 each have three lessons with the mathematics, worked examples and references, one or more labs that run in a browser on Google Colab or on a laptop CPU, exercises with worked solutions, and a self-check quiz, and Unit 12 is a guide to a project of your own. Most labs use a synthetic network dataset built for the course, and every number quoted from a lab comes from a notebook that you can run again yourself.</p>
+<h2 id="why-i-made-this-course">Why I made this course</h2>
+<p>I believe knowledge should be shared, and that no one should have to pay to learn.</p>
+<p>Security teams are being asked to adopt machine learning, and attackers have started to use it as well. Much of the material that teaches both sides properly is spread across paid courses and papers behind paywalls. Someone studying at a small college, or an analyst whose organization has no training budget, should be able to learn it to the same depth as anyone else.</p>
+<p>I wrote this course so that they can, at no cost. The labs run in a free browser notebook, every result in the text comes from code you can run yourself, and claims that are not common knowledge cite their sources. Nothing here needs a GPU or a paid service. The only account you may want is a free Google account for Colab, and you can also run every lab on your own computer.</p>
+<p>If it helps you, share it with someone who is starting out. If you find a mistake, please tell me by opening an issue on GitHub, so that the next reader learns it correctly.</p>
+<p class="signature">Ali Al Bataineh</p>
+<h2 id="contents">Contents</h2>
+<ul class="front"><li><a href="start.html">How to use this course</a></li><li><a href="primer.html">Python primer</a></li></ul>
+<h3 class="part">Foundations</h3><ol class="units">
+<li value="1"><a class="unit" href="unit-01/index.html">Machine learning meets security</a><span>What machine learning can and cannot do for a security team, why rare attacks make accuracy meaningless, and the dataset used through the course.</span></li>
+<li value="2"><a class="unit" href="unit-02/index.html">Data, leakage and evaluation</a><span>Preparing security data, splitting it so that the test resembles deployment, and choosing a threshold from an alert budget.</span></li>
+<li value="3"><a class="unit" href="unit-03/index.html">Supervised learning</a><span>Linear models trained by gradient descent, distance and kernel methods, probabilistic classifiers and tree ensembles, applied to intrusion and phishing detection.</span></li>
+<li value="4"><a class="unit" href="unit-04/index.html">Unsupervised learning and anomaly detection</a><span>Clustering, principal component analysis and anomaly detectors, and why an unusual connection is not necessarily a malicious one.</span></li>
+</ol>
+<h3 class="part">Deep learning</h3><ol class="units">
+<li value="5"><a class="unit" href="unit-05/index.html">Neural networks</a><span>Backpropagation worked by hand, training neural networks in practice, and autoencoders for anomaly detection.</span></li>
+<li value="6"><a class="unit" href="unit-06/index.html">Convolutional, sequence and reinforcement learning models</a><span>Convolutional networks and transfer learning, sequence models for system logs, and reinforcement learning for attack and defense planning.</span></li>
+</ol>
+<h3 class="part">Attacking and defending machine learning</h3><ol class="units">
+<li value="7"><a class="unit" href="unit-07/index.html">Adversarial examples and evasion</a><span>Threat models for machine learning, gradient attacks such as FGSM and PGD, and how to evaluate robustness so that the result can be trusted.</span></li>
+<li value="8"><a class="unit" href="unit-08/index.html">Poisoning, privacy and defenses</a><span>Poisoning and backdoors, model extraction and membership inference, and the defenses that hold up: adversarial training and differential privacy.</span></li>
+</ol>
+<h3 class="part">Generative AI and governance</h3><ol class="units">
+<li value="9"><a class="unit" href="unit-09/index.html">Deepfakes and synthetic media</a><span>How synthetic images, video and voice are made, why detectors fail on generators they have not seen, and what provenance and process can do instead.</span></li>
+<li value="10"><a class="unit" href="unit-10/index.html">Security of language models and agents</a><span>How language models work from a security reader&#x27;s point of view, prompt injection and jailbreaks, and securing retrieval systems, agents and the model supply chain.</span></li>
+<li value="11"><a class="unit" href="unit-11/index.html">Governance, fairness and accountability</a><span>Risk management frameworks and regulation, fairness when error rates differ between groups, and documenting a model so others can audit it.</span></li>
+</ol>
+<h3 class="part">Project</h3><ol class="units">
+<li value="12"><a class="unit" href="unit-12/index.html">Capstone project</a><span>Plan, run and report a project of your own, using the evaluation checklist from the whole course.</span></li>
+</ol>
+<ul class="front"><li><a href="glossary.html">Glossary</a></li><li><a href="references.html">All references</a></li></ul>
+
+<nav class="pager" aria-label="Course pages"></nav>
+<footer><p>Text and figures under <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/CONTENT-LICENSE.md">CC BY 4.0</a>, code under the <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/LICENSE">MIT License</a>. To cite this course, see <a href="https://github.com/aalbata/machine-learning-for-cybersecurity#how-to-cite">How to cite</a>.</p></footer>
+</main>
+</body>
+</html>

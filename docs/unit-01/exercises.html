@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unit 1 exercises | Machine Learning for Cybersecurity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+MathJax = {
+  tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  svg: { fontCache: "global" }
+};
+</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<div class="topbar"><a href="../index.html">Machine Learning for Cybersecurity</a><a class="gh" href="https://github.com/aalbata/machine-learning-for-cybersecurity">Source on GitHub</a></div>
+<main id="content">
+<header>
+  <p class="kicker"><a href="index.html">Unit 1</a> &middot; Exercises</p>
+  <h1>Unit 1 exercises</h1>
+  <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
+</header>
+<p>These exercises practice the calculations of Lesson 1.2, the combination of detectors from Lesson 1.1, and the workflow and dataset of Lesson 1.3. Work each one before opening its solution. Exercises 4 and 5 use the course dataset and Lab 1.</p>
+<h2 id="exercise-1-precision-at-a-realistic-base-rate">Exercise 1. Precision at a realistic base rate</h2>
+<p>A detector has a true positive rate of 0.95 and a false positive rate of 0.002. It inspects 200,000 connections a day, and one connection in 20,000 is an attack.</p>
+<p>(a) How many attacks occur per day, and how many true and false alerts does the detector raise?</p>
+<p>(b) What is its precision?</p>
+<p>(c) What false positive rate would the detector need for half of its alerts to be real, if its true positive rate stayed at 0.95?</p>
+<details class="answer"><summary>Show the answer</summary><p>(a) The base rate is <span class="arithmatex">\(\pi = 1/20{,}000 = 5 \times 10^{-5}\)</span>, so <span class="arithmatex">\(200{,}000 \times 5 \times 10^{-5} = 10\)</span> attacks occur per day. The detector raises <span class="arithmatex">\(10 \times 0.95 = 9.5\)</span> true alerts on average and <span class="arithmatex">\(199{,}990 \times 0.002 = 399.98\)</span>, or about 400, false alerts.</p>
+<p>(b) Precision is <span class="arithmatex">\(9.5/(9.5 + 399.98) \approx 0.023\)</span>. About one alert in 43 is real.</p>
+<p>(c) Precision reaches one half when true and false alerts are equal, which by the bound of Lesson 1.2 requires <span class="arithmatex">\(\mathrm{FPR} \le \mathrm{TPR}\,\pi/(1 - \pi) = 0.95 \times 5 \times 10^{-5}/0.99995 \approx 4.75 \times 10^{-5}\)</span>. That is about 42 times smaller than the current rate of 0.002, and it allows about 9.5 false alerts a day, matching the 9.5 true ones.</p></details>
+
+<h2 id="exercise-2-choosing-a-threshold-from-an-alert-budget">Exercise 2. Choosing a threshold from an alert budget</h2>
+<p>A detector scores 500,000 connections a day, of which 50 are attacks. Three thresholds, listed in the table below, are under consideration.</p>
+<table>
+<thead>
+<tr>
+<th>Threshold</th>
+<th>True positive rate</th>
+<th>False positive rate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.5</td>
+<td>0.90</td>
+<td><span class="arithmatex">\(4 \times 10^{-4}\)</span></td>
+</tr>
+<tr>
+<td>0.7</td>
+<td>0.80</td>
+<td><span class="arithmatex">\(1 \times 10^{-4}\)</span></td>
+</tr>
+<tr>
+<td>0.9</td>
+<td>0.60</td>
+<td><span class="arithmatex">\(2 \times 10^{-5}\)</span></td>
+</tr>
+</tbody>
+</table>
+<p>The analysts can investigate at most 60 alerts a day.</p>
+<p>(a) For each threshold, compute the expected number of alerts per day and the precision.</p>
+<p>(b) Which threshold should be used, and what recall does it give?</p>
+<p>(c) Suppose the model could be improved so that at a true positive rate of 0.80 it stays within the budget. What false positive rate would that require?</p>
+<details class="answer"><summary>Show the answer</summary><p>(a) With 499,950 normal connections and 50 attacks, the expected alerts are the false alerts <span class="arithmatex">\(499{,}950 \times \mathrm{FPR}\)</span> plus the true alerts <span class="arithmatex">\(50 \times \mathrm{TPR}\)</span>, as the table below shows.</p>
+<table>
+<thead>
+<tr>
+<th>Threshold</th>
+<th>False alerts</th>
+<th>True alerts</th>
+<th>Total</th>
+<th>Precision</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.5</td>
+<td>199.98</td>
+<td>45</td>
+<td>244.98</td>
+<td>0.18</td>
+</tr>
+<tr>
+<td>0.7</td>
+<td>50.00</td>
+<td>40</td>
+<td>90.00</td>
+<td>0.44</td>
+</tr>
+<tr>
+<td>0.9</td>
+<td>10.00</td>
+<td>30</td>
+<td>40.00</td>
+<td>0.75</td>
+</tr>
+</tbody>
+</table>
+<p>(b) Only the threshold 0.9 keeps the expected load, about 40 alerts, within the budget of 60. Its recall is 0.60, so 20 of the 50 daily attacks go unnoticed. The thresholds 0.5 and 0.7 would detect more attacks on paper, but the analysts could not examine their alerts, so in practice most of their detections would never be read. The table also shows that the budget is set almost entirely by the false positive rate, because false alerts dominate at the lower thresholds.</p>
+<p>(c) At a true positive rate of 0.80 the detector raises 40 true alerts, which leaves room for <span class="arithmatex">\(60 - 40 = 20\)</span> false alerts. The false positive rate must then satisfy <span class="arithmatex">\(499{,}950 \times \mathrm{FPR} \le 20\)</span>, so <span class="arithmatex">\(\mathrm{FPR} \le 4.0 \times 10^{-5}\)</span>, two and a half times smaller than the current <span class="arithmatex">\(10^{-4}\)</span> at that threshold.</p></details>
+
+<h2 id="exercise-3-how-much-does-a-second-detector-add">Exercise 3. How much does a second detector add?</h2>
+<p>Lesson 1.1 combined a signature system and a learned detector by alerting when either fires, and assumed that the two fire independently given the type of event. Let <span class="arithmatex">\(S\)</span> and <span class="arithmatex">\(L\)</span> be the events that the signature system and the learned detector fire on a given event, with probabilities <span class="arithmatex">\(p_{\mathrm{s}}\)</span> and <span class="arithmatex">\(p_{\mathrm{l}}\)</span>.</p>
+<p>(a) Without assuming independence, derive lower and upper bounds on <span class="arithmatex">\(P(S \cup L)\)</span>, and say when each bound is reached.</p>
+<p>(b) Apply the bounds to the variants in the worked example of Lesson 1.1 (<span class="arithmatex">\(p_{\mathrm{s}} = 0.10\)</span>, <span class="arithmatex">\(p_{\mathrm{l}} = 0.60\)</span>) and to normal events (<span class="arithmatex">\(p_{\mathrm{s}} = 2 \times 10^{-6}\)</span>, <span class="arithmatex">\(p_{\mathrm{l}} = 10^{-4}\)</span>). What does the comparison say about the benefit and the cost of combining the detectors?</p>
+<details class="answer"><summary>Show the answer</summary><p>(a) By inclusion and exclusion, <span class="arithmatex">\(P(S \cup L) = p_{\mathrm{s}} + p_{\mathrm{l}} - P(S \cap L)\)</span>. The intersection is at least 0 and at most <span class="arithmatex">\(\min(p_{\mathrm{s}}, p_{\mathrm{l}})\)</span>, so</p>
+<div class="arithmatex">\[
+\max(p_{\mathrm{s}}, p_{\mathrm{l}}) \le P(S \cup L) \le \min(1, p_{\mathrm{s}} + p_{\mathrm{l}}).
+\]</div>
+<p>The lower bound is reached when one detector fires on every event on which the other fires (the events caught by the weaker detector are a subset of those caught by the stronger), so the second detector adds nothing. The upper bound is reached when the two never fire on the same event, so their detections simply add. Independence, <span class="arithmatex">\(P(S \cap L) = p_{\mathrm{s}} p_{\mathrm{l}}\)</span>, lies in between.</p>
+<p>(b) For variants the union lies between 0.60 and 0.70, and independence gives 0.64. For normal events it lies between <span class="arithmatex">\(1.00 \times 10^{-4}\)</span> and <span class="arithmatex">\(1.02 \times 10^{-4}\)</span>. The gain in recall depends strongly on how the two detectors' misses are related, from nothing at all to 0.10, while the cost in false alarms is close to the sum of the two rates whatever their relationship, because the signature system's false positive rate is so small. In practice the attacks that evade one detector often evade the other for the same reason, so the realistic gain is nearer the lower bound than the independence calculation suggests, and it should be measured on data rather than assumed.</p></details>
+
+<h2 id="exercise-4-exploring-the-course-dataset">Exercise 4. Exploring the course dataset</h2>
+<p>Write pandas code that loads <code>data/flows.csv</code>, removes exact duplicate records, and reports (a) the number of records and the base rate before and after removing duplicates, (b) the base rate at each site, and (c) the number of records of each attack family at each site. Before running it, predict whether removing duplicates will raise or lower the base rate, and explain your prediction.</p>
+<details class="answer"><summary>Show the answer</summary><p>The following code, run from the folder <code>labs/unit-01</code> like the lab, does the three steps.</p>
+<div class="code"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+
+<span class="n">flows</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="s2">"../../data/flows.csv"</span><span class="p">)</span>
+<span class="n">unique</span> <span class="o">=</span> <span class="n">flows</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">flows</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">unique</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">flows</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">unique</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"base rate with duplicates:    </span><span class="si">{</span><span class="n">flows</span><span class="p">[</span><span class="s1">'label'</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"base rate without duplicates: </span><span class="si">{</span><span class="n">unique</span><span class="p">[</span><span class="s1">'label'</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">unique</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="s2">"site"</span><span class="p">)[</span><span class="s2">"label"</span><span class="p">]</span><span class="o">.</span><span class="n">agg</span><span class="p">([</span><span class="s2">"size"</span><span class="p">,</span> <span class="s2">"sum"</span><span class="p">,</span> <span class="s2">"mean"</span><span class="p">]))</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">pd</span><span class="o">.</span><span class="n">crosstab</span><span class="p">(</span><span class="n">unique</span><span class="p">[</span><span class="s2">"attack_type"</span><span class="p">],</span> <span class="n">unique</span><span class="p">[</span><span class="s2">"site"</span><span class="p">]))</span>
+</code></pre></div>
+
+<p>Removing the 1,103 duplicates leaves 36,770 records, of which 1,040 are attacks. The base rate moves from 2.81% to 2.83%. Whether it rises or falls depends on whether duplicates are more or less common among attacks than among normal records. Here 26 of the 1,103 duplicates are attacks, a lower share than in the data as a whole, so removing them raises the base rate a little. Because the generator duplicated records at random, without regard to their label, the best prediction was "almost no change". The per-site table shows that site B keeps a base rate more than twice that of site A, and the cross-tabulation shows which families are concentrated at site B. Duplicates matter far more for how a split is made than for the base rate, as Lesson 1.3 explains.</p></details>
+
+<h2 id="exercise-5-lab-1s-detector-at-a-realistic-base-rate">Exercise 5. Lab 1's detector at a realistic base rate</h2>
+<p>In Lab 1, the logistic regression trained on the first ten days has a recall of 0.314 and a false positive rate of 0.000770 on the test days. Suppose the same detector, with the same rates, is deployed at a site with 100,000 connections a day and a base rate of 0.1%.</p>
+<p>(a) How many true and false alerts does it raise per day?</p>
+<p>(b) What is its precision, and does it agree with the value printed by Lab 1?</p>
+<p>(c) The analysts' alert budget is 150 a day. Would you deploy this detector at its current threshold? Give one reason for and one against.</p>
+<details class="answer"><summary>Show the answer</summary><p>(a) By the expected-alerts formula of Lesson 1.3, the site has 100 attacks and 99,900 normal connections a day. The detector raises <span class="arithmatex">\(100 \times\)</span> recall <span class="arithmatex">\(=\)</span> 31.4 true alerts and <span class="arithmatex">\(99{,}900 \times \mathrm{FPR} =\)</span> 76.9 false alerts, 108.4 in total.</p>
+<p>(b) Precision is the share of true alerts, 0.290, which is the value Lab 1 prints for a base rate of 0.1%. Most alerts would be false, although on the test days, where the base rate is 4.1%, the same detector had a precision of 0.95.</p>
+<p>(c) For deployment, the load fits within the budget, and the detector is cheap to run. Against it, it misses more than two attacks in three, including every command-and-control beacon, and most of the alerts analysts would read are false. A better course is to lower the threshold until the alert load approaches the budget and measure the recall gained, which is the method of Lesson 2.3, and to treat the missed beacon family as evidence of drift that retraining on recent data must address.</p></details>
+
+<h2 id="exercise-6-reviewing-a-detector-design">Exercise 6. Reviewing a detector design</h2>
+<p>A colleague proposes a detector for the course dataset. It uses every column of <code>flows.csv</code> except <code>label</code> as a feature, trains a random forest on a random 80% of the records, and reports precision and recall on the other 20% at the default threshold of 0.5.</p>
+<p>(a) Identify at least four problems with this design and say how to fix each.</p>
+<p>(b) After deployment, the detector raises 80 alerts on an average day. One day it raises 112. Assuming daily counts are roughly Poisson, is this unusual? What would you check first?</p>
+<details class="answer"><summary>Show the answer</summary><p>(a) Five problems stand out.</p>
+<ol>
+<li>The column <code>attack_type</code> is the label in another form, so the model can read the answer directly. It must be removed.</li>
+<li>The column <code>ticket_opened</code> is filled in after an analyst investigates, so it is not available when the detector decides. It is target leakage and must be removed.</li>
+<li>The columns <code>src_host</code>, <code>timestamp</code> and <code>day</code> let the model learn which hosts and which days were attacked instead of what attacks look like. Hosts at site B appear in attack records more than twice as often, relative to their traffic, as hosts at site A, so host identity correlates with the label without explaining it, a spurious correlation in the sense of <a class="cite" href="#ref-arp2022">Arp et al. (2022)</a>. Such identifiers should be removed or replaced by behavioral features.</li>
+<li>A random split puts future records, including some of the c2beacon family, and copies of duplicated records into training. The split should be by time (train on early days, test on later ones), with duplicates removed or kept on one side.</li>
+<li>The default threshold of 0.5 ignores the costs and the alert budget. The threshold should be chosen on a validation period from the budget or from the costs of errors, and recall, the false positive rate, precision and expected alerts per day should be reported at that operating point.</li>
+</ol>
+<p>(b) With mean 80, the standard deviation of a Poisson count is <span class="arithmatex">\(\sqrt{80} \approx 8.9\)</span>, so <span class="arithmatex">\(z = (112 - 80)/8.9 \approx 3.6\)</span>. A day that far above the mean is unusual under the Poisson model. Before suspecting an attack campaign, check whether the alerts are concentrated on one host or one service, which would point to a misconfiguration, a new benign application or a broken data feed, and whether the mix of traffic changed that day. Because alerts from one host are not independent, the Poisson model understates normal variation, so the comparison with the same weekday in previous weeks is also worth making.</p></details>
+<section class="references"><h2 id="references">References</h2><ol class="refs"><li id="ref-arp2022">Arp, D., Quiring, E., Pendlebury, F., Warnecke, A., Pierazzi, F., Wressnegger, C., Cavallaro, L., and Rieck, K. (2022). Dos and don&#x27;ts of machine learning in computer security. <i>Proceedings of the 31st USENIX Security Symposium</i>, 3971-3988. <a href="https://www.usenix.org/conference/usenixsecurity22/presentation/arp">https://www.usenix.org/conference/usenixsecurity22/presentation/arp</a></li></ol></section>
+<nav class="pager" aria-label="Course pages"><a href="../index.html">Contents</a>
+<a href="../unit-01/lab01-first-look.html" rel="prev">Previous: Lab 1. A first look at the network data</a>
+<a href="../unit-01/quiz.html" rel="next">Next: Unit 1 self-check quiz</a></nav>
+<footer><p>Text and figures under <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/CONTENT-LICENSE.md">CC BY 4.0</a>, code under the <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/LICENSE">MIT License</a>. To cite this course, see <a href="https://github.com/aalbata/machine-learning-for-cybersecurity#how-to-cite">How to cite</a>.</p></footer>
+</main>
+</body>
+</html>

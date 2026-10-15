@@ -1,0 +1,133 @@
+title: "Machine Learning for Cybersecurity"
+subtitle: "A free course on applying machine learning to security problems and on securing machine learning itself"
+author: "Dr. Ali Al Bataineh"
+affiliation: "Higher Colleges of Technology, United Arab Emirates"
+repo: "aalbata/machine-learning-for-cybersecurity"
+site: "https://aalbata.github.io/machine-learning-for-cybersecurity/"
+
+parts:
+  - title: "Foundations"
+    units: [unit-01, unit-02, unit-03, unit-04]
+  - title: "Deep learning"
+    units: [unit-05, unit-06]
+  - title: "Attacking and defending machine learning"
+    units: [unit-07, unit-08]
+  - title: "Generative AI and governance"
+    units: [unit-09, unit-10, unit-11]
+  - title: "Project"
+    units: [unit-12]
+
+units:
+  unit-01:
+    title: "Machine learning meets security"
+    summary: "What machine learning can and cannot do for a security team, why rare attacks make accuracy meaningless, and the dataset used through the course."
+    lessons:
+      - {slug: 01-where-ml-helps, title: "Where machine learning helps in security"}
+      - {slug: 02-base-rates, title: "Base rates, metrics and the cost of an alert"}
+      - {slug: 03-workflow-and-data, title: "The workflow, the tools and the course dataset"}
+    labs:
+      - {id: lab01-first-look, title: "A first look at the network data", minutes: 1}
+  unit-02:
+    title: "Data, leakage and evaluation"
+    summary: "Preparing security data, splitting it so that the test resembles deployment, and choosing a threshold from an alert budget."
+    lessons:
+      - {slug: 01-preparing-data, title: "Preparing security data"}
+      - {slug: 02-splits-and-leakage, title: "Splits, leakage and cross-validation"}
+      - {slug: 03-curves-and-thresholds, title: "ROC and precision-recall curves, and choosing a threshold"}
+    labs:
+      - {id: lab02-leakage, title: "How leakage inflates a detector", minutes: 2}
+  unit-03:
+    title: "Supervised learning"
+    summary: "Linear models trained by gradient descent, distance and kernel methods, probabilistic classifiers and tree ensembles, applied to intrusion and phishing detection."
+    lessons:
+      - {slug: 01-linear-models, title: "Linear and logistic regression"}
+      - {slug: 02-neighbors-svm-bayes, title: "Nearest neighbors, support vector machines and naive Bayes"}
+      - {slug: 03-trees-and-ensembles, title: "Decision trees, random forests and boosting"}
+    labs:
+      - {id: lab03-models, title: "Comparing classifiers on a time-ordered split", minutes: 3}
+      - {id: lab03-phishing-urls, title: "Detecting phishing URLs from their text", minutes: 1}
+  unit-04:
+    title: "Unsupervised learning and anomaly detection"
+    summary: "Clustering, principal component analysis and anomaly detectors, and why an unusual connection is not necessarily a malicious one."
+    lessons:
+      - {slug: 01-clustering, title: "Clustering"}
+      - {slug: 02-dimensionality-reduction, title: "Principal component analysis"}
+      - {slug: 03-anomaly-detection, title: "Anomaly detection and the alert budget"}
+    labs:
+      - {id: lab04-anomaly, title: "Clustering and anomaly detection on network flows", minutes: 1}
+  unit-05:
+    title: "Neural networks"
+    summary: "Backpropagation worked by hand, training neural networks in practice, and autoencoders for anomaly detection."
+    lessons:
+      - {slug: 01-backpropagation, title: "Neurons, layers and backpropagation"}
+      - {slug: 02-training-in-practice, title: "Training neural networks in practice"}
+      - {slug: 03-autoencoders, title: "Autoencoders for anomaly detection"}
+    labs:
+      - {id: lab05-backprop, title: "Backpropagation by hand, then in PyTorch", minutes: 1}
+      - {id: lab05-mlp-autoencoder, title: "A neural detector and an autoencoder", minutes: 2}
+  unit-06:
+    title: "Convolutional, sequence and reinforcement learning models"
+    summary: "Convolutional networks and transfer learning, sequence models for system logs, and reinforcement learning for attack and defense planning."
+    lessons:
+      - {slug: 01-cnns-and-transfer, title: "Convolutional networks and transfer learning"}
+      - {slug: 02-sequence-models, title: "Sequence models for logs"}
+      - {slug: 03-reinforcement-learning, title: "Reinforcement learning"}
+    labs:
+      - {id: lab06-cnn, title: "A convolutional network and transfer learning", minutes: 3}
+      - {id: lab06-log-lstm, title: "Detecting anomalous log sequences with an LSTM", minutes: 1}
+      - {id: lab06-qlearning, title: "Q-learning on a small network", minutes: 1}
+  unit-07:
+    title: "Adversarial examples and evasion"
+    summary: "Threat models for machine learning, gradient attacks such as FGSM and PGD, and how to evaluate robustness so that the result can be trusted."
+    lessons:
+      - {slug: 01-threat-models, title: "Threat models for machine learning"}
+      - {slug: 02-gradient-attacks, title: "Gradient attacks, from FGSM to PGD"}
+      - {slug: 03-evaluating-robustness, title: "Evaluating robustness"}
+    labs:
+      - {id: lab07-evasion-images, title: "FGSM and PGD against an image classifier", minutes: 2}
+      - {id: lab07-evasion-flows, title: "Evading a network detector under realistic constraints", minutes: 1}
+  unit-08:
+    title: "Poisoning, privacy and defenses"
+    summary: "Poisoning and backdoors, model extraction and membership inference, and the defenses that hold up: adversarial training and differential privacy."
+    lessons:
+      - {slug: 01-poisoning-and-backdoors, title: "Poisoning and backdoors"}
+      - {slug: 02-extraction-and-privacy, title: "Model extraction and membership inference"}
+      - {slug: 03-defenses, title: "Adversarial training, differential privacy and other defenses"}
+    labs:
+      - {id: lab08-poisoning, title: "Label flipping and a backdoor", minutes: 3}
+      - {id: lab08-privacy, title: "Membership inference and DP-SGD", minutes: 6}
+      - {id: lab08-adversarial-training, title: "Adversarial training and its cost", minutes: 9}
+  unit-09:
+    title: "Deepfakes and synthetic media"
+    summary: "How synthetic images, video and voice are made, why detectors fail on generators they have not seen, and what provenance and process can do instead."
+    lessons:
+      - {slug: 01-making-synthetic-media, title: "How synthetic media is made"}
+      - {slug: 02-detection, title: "Detecting synthetic media"}
+      - {slug: 03-provenance-and-response, title: "Provenance, watermarking and fraud response"}
+    labs:
+      - {id: lab09-fingerprints, title: "Generator fingerprints and the generalization gap", minutes: 2}
+  unit-10:
+    title: "Security of language models and agents"
+    summary: "How language models work from a security reader's point of view, prompt injection and jailbreaks, and securing retrieval systems, agents and the model supply chain."
+    lessons:
+      - {slug: 01-language-models, title: "Language models for the security reader"}
+      - {slug: 02-prompt-injection, title: "Prompt injection and jailbreaks"}
+      - {slug: 03-rag-agents-supply-chain, title: "Securing retrieval, agents and the model supply chain"}
+    labs:
+      - {id: lab10-injection, title: "Measuring indirect prompt injection on a small model", minutes: 10}
+      - {id: lab10-agent-guardrails, title: "Least privilege for a tool-using agent", minutes: 1}
+  unit-11:
+    title: "Governance, fairness and accountability"
+    summary: "Risk management frameworks and regulation, fairness when error rates differ between groups, and documenting a model so others can audit it."
+    lessons:
+      - {slug: 01-risk-frameworks, title: "Risk management frameworks and regulation"}
+      - {slug: 02-fairness, title: "Fairness in security decisions"}
+      - {slug: 03-documentation-and-audit, title: "Model cards, datasheets and audits"}
+    labs:
+      - {id: lab11-fairness-audit, title: "Auditing a detector across two sites", minutes: 1}
+  unit-12:
+    title: "Capstone project"
+    summary: "Plan, run and report a project of your own, using the evaluation checklist from the whole course."
+    lessons:
+      - {slug: 01-capstone, title: "Planning, running and reporting a project"}
+    labs: []

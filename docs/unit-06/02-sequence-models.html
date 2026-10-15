@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sequence models for logs | Machine Learning for Cybersecurity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+MathJax = {
+  tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  svg: { fontCache: "global" }
+};
+</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<div class="topbar"><a href="../index.html">Machine Learning for Cybersecurity</a><a class="gh" href="https://github.com/aalbata/machine-learning-for-cybersecurity">Source on GitHub</a></div>
+<main id="content">
+<header>
+  <p class="kicker"><a href="index.html">Unit 6</a> &middot; Lesson 6.2</p>
+  <h1>Sequence models for logs</h1>
+  <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
+</header>
+<p>System logs are a sequence. Each line records an event, and the order of events carries meaning. A login followed by a privileged action is ordinary; the same privileged action with no preceding authentication is not. A detector that treats log lines as an unordered bag of features throws away that order. This lesson builds models that read a log as a sequence of event templates and predict what should come next, flagging anything surprising. It develops the n-gram baseline, recurrent networks and the vanishing-gradient problem that limits them, the long short-term memory (LSTM) cell that mitigates it, and the DeepLog approach to anomaly detection. It also states carefully what a sequence model adds over an ordinary classifier, because ordinary classifiers can use order too.</p>
+<h2 id="logs-as-sequences-of-event-templates">Logs as sequences of event templates</h2>
+<p>Raw log lines contain variable parts such as timestamps, identifiers and addresses. Log parsing replaces each line with a <em>template</em>, the constant part of the message, and treats the variable parts as parameters. For example the lines "Received block blk_3587 of size 67108864" and "Received block blk_9921 of size 33554432" share the template "Received block * of size *". A parser such as Drain (<a class="cite" href="#ref-he2017drain">He et al., 2017</a>) assigns each distinct template an integer key, so a log file becomes a sequence of keys drawn from a finite vocabulary. The models in this lesson operate on that sequence of keys.</p>
+<p>A next-event model estimates the probability of the next key given a short history of recent keys. Writing <span class="arithmatex">\(k_t\)</span> for the key at position <span class="arithmatex">\(t\)</span> and a window of the <span class="arithmatex">\(w\)</span> most recent keys as the history, the model estimates</p>
+<div class="arithmatex">\[
+\Pr(k_t = v \mid k_{t-w}, \ldots, k_{t-1}) \quad \text{for each key } v \text{ in the vocabulary.} \label{eq:nextevent}
+\]</div>
+<p>To detect anomalies, the keys are sorted by their predicted probability and the actual next key is treated as normal if it falls among the <span class="arithmatex">\(g\)</span> most probable, called the top-g candidates, and flagged otherwise. A whole sequence is flagged if any of its events is flagged. <a class="cite" href="#ref-du2017">Du et al. (2017)</a> introduced this rule in DeepLog. <a href="../unit-06/02-sequence-models.html#fig-u06-log-window">Figure 6.5</a> illustrates the window and the top-g decision.</p>
+<figure id="fig-u06-log-window"><a href="../figures/u06-log-window.svg"><img src="../figures/u06-log-window.svg" alt="Figure 6.5. A sliding window of the last w = 3 events (blue) feeds a next-event model, which outputs a probability for each possible next event. The events are ranked; the top g = 2 (green) count as normal and the rest (red) would flag the sequence. The probabilities shown are those of the Lab 6b wo" loading="lazy"></a><figcaption><p><span class="fignum">Figure 6.5.</span> A sliding window of the last w = 3 events (blue) feeds a next-event model, which outputs a probability for each possible next event. The events are ranked; the top g = 2 (green) count as normal and the rest (red) would flag the sequence. The probabilities shown are those of the Lab 6b workflow after WRITE_FILE, so the actual next event, LOGOUT, ranks first and this position is normal. An event outside the top g at any position flags the whole sequence. Drawn as a schematic, following the DeepLog decision rule.</p></figcaption></figure>
+
+<p>The parameter <span class="arithmatex">\(g\)</span> sets the tradeoff. A small <span class="arithmatex">\(g\)</span> is strict and flags more sequences, raising recall and lowering precision; a large <span class="arithmatex">\(g\)</span> is permissive. The threshold plays the same role as the alert threshold of Unit 2, and it is chosen against an alert budget.</p>
+<h2 id="the-n-gram-baseline">The n-gram baseline</h2>
+<p>The simplest next-event model counts. An n-gram model estimates \eqref{eq:nextevent} by the empirical frequency of each continuation of the history in the training data,</p>
+<div class="arithmatex">\[
+\Pr(k_t = v \mid k_{t-w}, \ldots, k_{t-1}) = \frac{\mathrm{count}(k_{t-w}, \ldots, k_{t-1}, v)}{\mathrm{count}(k_{t-w}, \ldots, k_{t-1})}. \label{eq:ngram}
+\]</div>
+<p>Here the history length <span class="arithmatex">\(w\)</span> is the order of the model. This baseline is fast and can be strong. On their benchmark, <a class="cite" href="#ref-du2017">Du et al. (2017)</a> report that an n-gram model performs well with a history of one event but that its performance drops sharply as the history grows. Its weakness is that it has no estimate for a history it never saw during training, since the denominator of \eqref{eq:ngram} is zero, and the continuation is treated as unseen. For a vocabulary of any size the number of possible histories grows as the vocabulary raised to the power <span class="arithmatex">\(w\)</span>, so long histories are rarely all observed, and the model becomes brittle exactly when more context would help.</p>
+<h2 id="recurrent-networks-and-the-vanishing-gradient-problem">Recurrent networks and the vanishing-gradient problem</h2>
+<p>A recurrent neural network (RNN) reads a sequence one element at a time and maintains a hidden state that summarizes what it has seen. At step <span class="arithmatex">\(t\)</span> it updates the state from the previous state and the current input, <span class="arithmatex">\(h_t = \phi(W h_{t-1} + U x_t + b)\)</span>, and predicts the next event from <span class="arithmatex">\(h_t\)</span>. In principle the state can carry information from arbitrarily far back, so an RNN is not limited to a fixed window like the n-gram model.</p>
+<p>In practice training an RNN to use distant context is hard. The gradient of a loss at step <span class="arithmatex">\(t\)</span> with respect to a state many steps earlier is a product of many factors, one per step, and such a product tends either to zero or to infinity as the number of steps grows. <a class="cite" href="#ref-bengio1994">Bengio et al. (1994)</a> showed why gradient descent struggles to learn long-term dependencies. In their analysis a recurrent system that stores information reliably for a long time has gradients that vanish over that time, a tradeoff between latching information for long periods and learning efficiently by gradient descent. A simple numeric view makes the effect concrete. If each step multiplies the backpropagated gradient by a factor of about 0.7, then after 20 steps the gradient is scaled by <span class="arithmatex">\(0.7^{20} \approx 0.000798\)</span>, which vanishes; if the factor is 1.3, the scale is <span class="arithmatex">\(1.3^{20} \approx 190\)</span>, which explodes. Either way the gradient at a distant step carries little usable signal.</p>
+<aside class="note"><p class="note-title">Check your understanding</p><p>A recurrent network is trained on sequences where the event that determines whether a sequence is malicious occurs about 30 steps before the end. If each backpropagation step scales the gradient by roughly 0.8, how large is the scale after 30 steps, and what does that imply?</p></aside>
+
+<details class="answer"><summary>Show the answer</summary><p>The scale is <span class="arithmatex">\(0.8^{30} \approx 0.00124\)</span>. The gradient reaching the decisive early event is about one thousandth of its original size, so the network receives almost no training signal for that long-range dependency. This is the vanishing-gradient problem that motivates gated architectures.</p></details>
+
+<h2 id="lstm-gates">LSTM gates</h2>
+<p>The long short-term memory cell of <a class="cite" href="#ref-hochreiter1997">Hochreiter and Schmidhuber (1997)</a> addresses vanishing gradients by adding a <em>cell state</em> that is updated mostly by addition rather than repeated multiplication, together with multiplicative gates that control what enters, leaves and is read from it. The original design had an input gate and an output gate; the <em>forget gate</em>, which lets the cell discard stored information, was added by <a class="cite" href="#ref-gers2000">Gers et al. (2000)</a>. Writing <span class="arithmatex">\([h_{t-1}, x_t]\)</span> for the concatenation of the previous output and the current input, the cell computes</p>
+<div class="arithmatex">\[
+\begin{aligned}
+f_t &amp;= \sigma(W_f [h_{t-1}, x_t] + b_f), \\
+i_t &amp;= \sigma(W_i [h_{t-1}, x_t] + b_i), \\
+o_t &amp;= \sigma(W_o [h_{t-1}, x_t] + b_o),
+\end{aligned} \label{eq:lstm-gates}
+\]</div>
+<p>where <span class="arithmatex">\(\sigma\)</span> is the logistic sigmoid and <span class="arithmatex">\(f_t\)</span>, <span class="arithmatex">\(i_t\)</span>, <span class="arithmatex">\(o_t\)</span> are the forget, input and output gates, each with entries in <span class="arithmatex">\((0, 1)\)</span>. A candidate update and the new cell and output states are</p>
+<div class="arithmatex">\[
+\begin{aligned}
+\tilde{c}_t &amp;= \tanh(W_c [h_{t-1}, x_t] + b_c), \\
+c_t &amp;= f_t \odot c_{t-1} + i_t \odot \tilde{c}_t, \\
+h_t &amp;= o_t \odot \tanh(c_t),
+\end{aligned} \label{eq:lstm-state}
+\]</div>
+<p>where <span class="arithmatex">\(\odot\)</span> is elementwise multiplication. These equations are the form implemented in current deep-learning libraries, including the PyTorch LSTM used in Lab 6b. The original papers squash the cell input and output with scaled logistic functions in place of the two <span class="arithmatex">\(\tanh\)</span> functions, and they let several cells in a memory block share one set of gates, which does not change the mechanism. The forget gate scales the old cell state, the input gate scales the candidate, and the output gate scales what is read out. When the forget gate is near one and the input gate near zero, the cell state passes through almost unchanged, which lets information and gradients flow across many steps. <a href="../unit-06/02-sequence-models.html#fig-u06-lstm-cell">Figure 6.6</a> shows the arrangement.</p>
+<figure id="fig-u06-lstm-cell"><a href="../figures/u06-lstm-cell.svg"><img src="../figures/u06-lstm-cell.svg" alt="Figure 6.6. An LSTM cell. The cell state c runs along the top with mostly additive updates, the path that preserves information across many steps. The forget gate f, input gate i and output gate o, computed from the current input and previous output by equation \eqref{eq:lstm-gates}, control what th" loading="lazy"></a><figcaption><p><span class="fignum">Figure 6.6.</span> An LSTM cell. The cell state c runs along the top with mostly additive updates, the path that preserves information across many steps. The forget gate f, input gate i and output gate o, computed from the current input and previous output by equation \eqref{eq:lstm-gates}, control what the cell discards, stores and reads out. Drawn as a schematic.</p></figcaption></figure>
+
+<p>A single scalar cell makes the arithmetic checkable. Take an input <span class="arithmatex">\(x_t = 1\)</span>, previous output <span class="arithmatex">\(h_{t-1} = 0\)</span> and previous cell state <span class="arithmatex">\(c_{t-1} = 0.5\)</span>, with weights chosen so that the gate pre-activations are <span class="arithmatex">\(1.4\)</span> for the forget gate, <span class="arithmatex">\(0.4\)</span> for the input gate, <span class="arithmatex">\(0.9\)</span> for the output gate and <span class="arithmatex">\(1.0\)</span> for the candidate. Then <span class="arithmatex">\(f_t = \sigma(1.4) = 0.8022\)</span>, <span class="arithmatex">\(i_t = \sigma(0.4) = 0.5987\)</span>, <span class="arithmatex">\(o_t = \sigma(0.9) = 0.7109\)</span> and <span class="arithmatex">\(\tilde{c}_t = \tanh(1.0) = 0.7616\)</span>. By equation \eqref{eq:lstm-state}, <span class="arithmatex">\(c_t = 0.8022 \times 0.5 + 0.5987 \times 0.7616 = 0.857\)</span>, and <span class="arithmatex">\(h_t = 0.7109 \times \tanh(0.857) = 0.7109 \times 0.6947 = 0.494\)</span>. The high forget gate keeps most of the old cell state while the input gate admits part of the new candidate.</p>
+<aside class="note"><p class="note-title">Check your understanding</p><p>In the scalar example above, change only the forget-gate pre-activation from <span class="arithmatex">\(1.4\)</span> to <span class="arithmatex">\(-2\)</span>. What are the new <span class="arithmatex">\(c_t\)</span> and <span class="arithmatex">\(h_t\)</span>, and what has the cell done with its old state?</p></aside>
+
+<details class="answer"><summary>Show the answer</summary><p>The forget gate becomes <span class="arithmatex">\(f_t = \sigma(-2) = 0.1192\)</span>, so <span class="arithmatex">\(c_t = 0.1192 \times 0.5 + 0.5987 \times 0.7616 = 0.0596 + 0.4560 = 0.5156\)</span> and <span class="arithmatex">\(h_t = 0.7109 \times \tanh(0.5156) = 0.7109 \times 0.4743 = 0.337\)</span>. The cell has discarded almost all of its old state, which now contributes 0.0596 instead of 0.4011, and the new cell state consists mostly of the admitted candidate. This is the reset behavior that the forget gate of <a class="cite" href="#ref-gers2000">Gers et al. (2000)</a> was introduced to provide.</p></details>
+
+<p>The gated recurrent unit (GRU) of <a class="cite" href="#ref-cho2014">Cho et al. (2014)</a> is a simpler variant with two gates, an update gate that interpolates between the old state and a candidate and a reset gate that controls how much past state enters the candidate, with no separate cell state. With three sets of weights instead of the LSTM's four, it has fewer parameters than an LSTM of the same width.</p>
+<h2 id="deeplog-and-what-sequence-models-add">DeepLog and what sequence models add</h2>
+<p>DeepLog (<a class="cite" href="#ref-du2017">Du et al., 2017</a>) trains an LSTM next-event model on normal log sequences only and applies the top-g rule to its estimate of \eqref{eq:nextevent}. Because it learns from normal behavior alone, it needs no labeled attacks, which suits a setting where normal operation is abundant and attacks are rare and varied. Unlike the n-gram model, the LSTM shares information across histories through its hidden state, so a history it never saw exactly can still receive a sensible prediction.</p>
+<p>It is tempting to say that only a sequence model can use order, but that is not accurate. An ordinary classifier can be given order through features: counts within a sliding window, the identity of the previous one or two events (lag features), or n-gram indicators. What a recurrent model adds is the ability to summarize a variable-length history in a learned state and to generalize across histories, rather than relying on a fixed set of hand-chosen window or lag features. The useful comparison is therefore between a model that learns its own summary of the past and one given a fixed, human-designed summary.</p>
+<p>Transformers, which Unit 10 covers, are the main alternative to recurrent models for sequences. They replace recurrence with an attention mechanism that lets every position attend to every other, which shortens the path between distant positions and allows training in parallel (<a class="cite" href="#ref-vaswani2017">Vaswani et al., 2017</a>). A note of caution applies to all of these models. <a class="cite" href="#ref-le2022">Le and Zhang (2022)</a> re-evaluated several deep log-anomaly detectors and found that the results depend strongly on how the training data are selected, how log events are grouped into sequences, the class balance and the noise in the data, and they conclude that log-based anomaly detection has not been solved. A high score on one benchmark does not transfer automatically to a new system's logs.</p>
+<h2 id="what-the-lab-shows">What the lab shows</h2>
+<div class="labcard"><p class="labcard-kind">Lab 6b</p><p class="labcard-title"><a href="../unit-06/lab06-log-lstm.html">Detecting anomalous log sequences with an LSTM</a></p><p class="labcard-links"><a href="https://colab.research.google.com/github/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-06/lab06-log-lstm.ipynb">Open in Colab</a><a href="../unit-06/lab06-log-lstm.html">Read with outputs</a><a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-06/lab06-log-lstm.ipynb">Notebook on GitHub</a><span>About 1 minute to run on a laptop CPU</span></p></div>
+
+<p>In Lab 6b you generate synthetic log sequences from a stochastic workflow, inject three kinds of anomalies, and compare an n-gram model with a history of 3 events against an LSTM next-event model that reads the whole prefix of each sequence. The sequences are synthetic because labeled security-log datasets are scarce and system specific, and a generator lets you control exactly which anomalies are present. The lab keeps an out-of-order swap only when the swapped sequence contains a transition that the workflow cannot produce, so every sequence labeled anomalous really is one and precision and recall are meaningful. <a href="../unit-06/02-sequence-models.html#fig-u06-log-pr">Figure 6.7</a> shows how recall and precision change as the top-g threshold grows. At <span class="arithmatex">\(g = 2\)</span> the LSTM flags anomalies with recall 1.00, but it also flags most normal sequences, because many normal transitions have probability 0.2 or 0.3 and fall outside the top two, so its precision is only 0.29 (the n-gram model reaches recall 1.00 at precision 0.25). At <span class="arithmatex">\(g = 4\)</span>, the largest number of successors any event has in the workflow, neither model flags a normal sequence, so both reach precision 1.00. The n-gram model keeps recall 1.00 there, while the LSTM's recall falls to 0.95.</p>
+<figure id="fig-u06-log-pr"><a href="../figures/u06-log-pr.svg"><img src="../figures/u06-log-pr.svg" alt="Figure 6.7. Recall (a) and precision (b) of the n-gram and LSTM next-event detectors as the top-g threshold varies from 1 to 4, on a test set of 2,000 held-out normal sequences and 600 injected anomalies. A larger g is more permissive, so recall can only stay level or fall; on this test set precisio" loading="lazy"></a><figcaption><p><span class="fignum">Figure 6.7.</span> Recall (a) and precision (b) of the n-gram and LSTM next-event detectors as the top-g threshold varies from 1 to 4, on a test set of 2,000 held-out normal sequences and 600 injected anomalies. A larger g is more permissive, so recall can only stay level or fall; on this test set precision rises. Produced by Lab 6b.</p></figcaption></figure>
+
+<p>The table below gives recall per anomaly kind at <span class="arithmatex">\(g = 4\)</span>, the operating point at which neither model flags a normal sequence. Both models catch every rare-transition and privileged-without-authentication anomaly. They differ on the out-of-order anomalies. The LSTM's top g always contains g events, so after an event with fewer than g possible successors (LOGIN has one, AUTH_OK three) it also accepts events that the workflow never produces at that point, and some swaps pass unflagged. The n-gram model ranks only continuations it has observed after the current history, so it rejects every continuation it never saw after that history in training.</p>
+<table>
+<thead>
+<tr>
+<th>Anomaly kind</th>
+<th>n-gram recall</th>
+<th>LSTM recall</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>out-of-order step</td>
+<td>1.00</td>
+<td>0.86</td>
+</tr>
+<tr>
+<td>rare transition</td>
+<td>1.00</td>
+<td>1.00</td>
+</tr>
+<tr>
+<td>privileged step without authentication</td>
+<td>1.00</td>
+<td>1.00</td>
+</tr>
+</tbody>
+</table>
+<p>In this workflow the next event depends only on the current one, so a short n-gram history is the correct model and the counting baseline matches or beats the LSTM. This agrees with the strength of the short-history n-gram baseline that <a class="cite" href="#ref-du2017">Du et al. (2017)</a> report. The ability of the LSTM to generalize across histories would matter for dependencies that reach further back than any history the n-gram model can afford to count.</p>
+<h2 id="summary">Summary</h2>
+<p>A log becomes a sequence of event-template keys, and a next-event model estimates the distribution of the next key from a recent history, flagging any event outside the top g. An n-gram model estimates this by counting and can be strong at short histories, but it has nothing to say about histories it never saw. Recurrent networks can in principle carry distant context, but the vanishing-gradient problem makes long-range learning hard, which the LSTM mitigates with an additive cell state and multiplicative gates defined in equations \eqref{eq:lstm-gates} and \eqref{eq:lstm-state}. DeepLog applies an LSTM next-event model trained on normal logs with the top-g rule. Plain classifiers can use order through window, lag or n-gram features, and what a sequence model adds is a learned summary of a variable-length history. On the lab's first-order workflow the counting baseline matches or beats the LSTM. Transformers are the main alternative to recurrent models, and careful evaluation remains necessary because benchmark accuracy does not transfer automatically to a new system.</p>
+<section class="references"><h2 id="references">References</h2><ol class="refs"><li id="ref-bengio1994">Bengio, Y., Simard, P., and Frasconi, P. (1994). Learning long-term dependencies with gradient descent is difficult. <i>IEEE Transactions on Neural Networks</i>, 5(2), 157-166. <a href="https://doi.org/10.1109/72.279181">https://doi.org/10.1109/72.279181</a></li>
+<li id="ref-cho2014">Cho, K., van Merrienboer, B., Gulcehre, C., Bahdanau, D., Bougares, F., Schwenk, H., and Bengio, Y. (2014). Learning phrase representations using RNN encoder-decoder for statistical machine translation. <i>Proceedings of the 2014 Conference on Empirical Methods in Natural Language Processing (EMNLP)</i>, 1724-1734. <a href="https://doi.org/10.3115/v1/D14-1179">https://doi.org/10.3115/v1/D14-1179</a></li>
+<li id="ref-du2017">Du, M., Li, F., Zheng, G., and Srikumar, V. (2017). DeepLog: Anomaly detection and diagnosis from system logs through deep learning. <i>Proceedings of the 2017 ACM SIGSAC Conference on Computer and Communications Security (CCS)</i>, 1285-1298. <a href="https://doi.org/10.1145/3133956.3134015">https://doi.org/10.1145/3133956.3134015</a></li>
+<li id="ref-gers2000">Gers, F. A., Schmidhuber, J., and Cummins, F. (2000). Learning to forget: Continual prediction with LSTM. <i>Neural Computation</i>, 12(10), 2451-2471. <a href="https://doi.org/10.1162/089976600300015015">https://doi.org/10.1162/089976600300015015</a></li>
+<li id="ref-he2017drain">He, P., Zhu, J., Zheng, Z., and Lyu, M. R. (2017). Drain: An online log parsing approach with fixed depth tree. <i>2017 IEEE International Conference on Web Services (ICWS)</i>, 33-40. <a href="https://doi.org/10.1109/ICWS.2017.13">https://doi.org/10.1109/ICWS.2017.13</a></li>
+<li id="ref-hochreiter1997">Hochreiter, S., and Schmidhuber, J. (1997). Long short-term memory. <i>Neural Computation</i>, 9(8), 1735-1780. <a href="https://doi.org/10.1162/neco.1997.9.8.1735">https://doi.org/10.1162/neco.1997.9.8.1735</a></li>
+<li id="ref-le2022">Le, V.-H., and Zhang, H. (2022). Log-based anomaly detection with deep learning: How far are we?. <i>Proceedings of the 44th International Conference on Software Engineering (ICSE)</i>, 1356-1367. <a href="https://doi.org/10.1145/3510003.3510155">https://doi.org/10.1145/3510003.3510155</a></li>
+<li id="ref-vaswani2017">Vaswani, A., Shazeer, N., Parmar, N., Uszkoreit, J., Jones, L., Gomez, A. N., Kaiser, Ł., and Polosukhin, I. (2017). Attention is all you need. <i>Advances in Neural Information Processing Systems</i>, 30. <a href="https://proceedings.neurips.cc/paper_files/paper/2017/hash/3f5ee243547dee91fbd053c1c4a845aa-Abstract.html">https://proceedings.neurips.cc/paper_files/paper/2017/hash/3f5ee243547dee91fbd053c1c4a845aa-Abstract.html</a></li></ol></section>
+<nav class="pager" aria-label="Course pages"><a href="../index.html">Contents</a>
+<a href="../unit-06/01-cnns-and-transfer.html" rel="prev">Previous: Convolutional networks and transfer learning</a>
+<a href="../unit-06/03-reinforcement-learning.html" rel="next">Next: Reinforcement learning</a></nav>
+<footer><p>Text and figures under <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/CONTENT-LICENSE.md">CC BY 4.0</a>, code under the <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/LICENSE">MIT License</a>. To cite this course, see <a href="https://github.com/aalbata/machine-learning-for-cybersecurity#how-to-cite">How to cite</a>.</p></footer>
+</main>
+</body>
+</html>

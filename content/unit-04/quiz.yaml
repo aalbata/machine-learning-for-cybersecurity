@@ -1,0 +1,89 @@
+- q: "Lloyd's algorithm for k-means is run from a given set of initial centers. Which statement about the objective \\(J\\), the within-cluster sum of squares, is correct?"
+  options:
+    - "\\(J\\) never increases from one step to the next, and the algorithm stops at a local minimum that may not be the global one."
+    - "\\(J\\) decreases at every step until it reaches the global minimum, because the problem is convex."
+    - "\\(J\\) can increase during the update step when a center moves toward an outlier."
+    - "\\(J\\) is minimized exactly when \\(k\\) is chosen with the elbow method."
+  answer: 0
+  explain: "Both the allocation step and the update step minimize \\(J\\) with the other part held fixed, so \\(J\\) cannot increase, and with finitely many allocations the algorithm stops. The stopping point satisfies the two optimality conditions but can be a poor local minimum, which is why k-means++ seeding and several restarts are used. The problem is not convex; finding the global minimum is NP-hard."
+
+- q: "In k-means++ seeding, the first center is (1, 1). The other records are at squared distances 1, 1, 13, 25 and 18 from it. What is the probability that the record at squared distance 25 becomes the second center?"
+  options:
+    - "\\(1/5 = 0.20\\)"
+    - "\\(25/58 \\approx 0.43\\)"
+    - "\\(5/\\sqrt{58} \\approx 0.66\\)"
+    - "\\(25/56 \\approx 0.45\\)"
+  answer: 1
+  explain: "k-means++ chooses each new center with probability proportional to \\(D(x)^2\\), the squared distance to the nearest chosen center. The squared distances sum to \\(1 + 1 + 13 + 25 + 18 = 58\\), so the probability is \\(25/58\\). Choosing uniformly (1/5) is the standard random initialization that k-means++ improves on, and using distances instead of squared distances is a different scheme."
+
+- q: "For a record \\(i\\), the average distance to the other members of its cluster is \\(a(i) = 2\\), and the smallest average distance to another cluster is \\(b(i) = 5\\). What is its silhouette?"
+  options:
+    - "0.4"
+    - "-0.6"
+    - "0.6"
+    - "2.5"
+  answer: 2
+  explain: "\\(s(i) = (b - a)/\\max\\{a, b\\} = (5 - 2)/5 = 0.6\\). The value 0.4 is \\(a/b\\), and the silhouette is always between -1 and 1, so 2.5 (\\(b/a\\)) cannot be right. A negative value would mean the record is closer on average to another cluster than to its own."
+
+- q: "A DBSCAN run uses one value of eps for a data set containing a dense cluster and a much sparser cluster nearby. With eps chosen to suit the dense cluster, what is the most likely outcome for the sparse cluster?"
+  options:
+    - "It is merged with the dense cluster into one cluster."
+    - "It is found correctly, because DBSCAN adapts eps to the local density."
+    - "Its points become border points of the dense cluster."
+    - "It is split into fragments and many of its points are labeled noise."
+  answer: 3
+  explain: "A small eps means that few points of the sparse cluster have min_samples neighbors within eps, so few are core points; the cluster breaks into fragments and the rest becomes noise. DBSCAN uses one global eps and does not adapt to local density, which is the problem HDBSCAN addresses by considering all density levels. Merging happens in the opposite case, when eps is large enough for two nearby clusters to connect."
+
+- q: "Two features have covariance matrix with eigenvalues 4.5 and 0.5. You apply the rule 'keep the smallest number of components that explains at least 90% of the variance'. How many components do you keep?"
+  options:
+    - "One, because the first component explains exactly 90%."
+    - "Two, because 90% is not more than 90%."
+    - "Two, because PCA always keeps all components when there are only two features."
+    - "None, because the second eigenvalue is too small to matter."
+  answer: 0
+  explain: "The first component explains \\(4.5/(4.5 + 0.5) = 0.9\\), which is at least 90%, so one component satisfies the rule. Applying the rule as stated matters; keeping more components than the rule asks for, or fewer, should be justified separately."
+
+- q: "Why should heavy-tailed count features be log-transformed and standardized before PCA?"
+  options:
+    - "Because PCA requires normally distributed features to compute eigenvectors."
+    - "Because PCA maximizes variance, which depends on units and is dominated by the features and records with the largest spread."
+    - "Because standardization removes the correlations that PCA would otherwise find."
+    - "Because the singular value decomposition cannot be computed for unscaled data."
+  answer: 1
+  explain: "PCA finds directions of maximum variance, so a feature measured in large units, or a few enormous values, dominate the first components. Standardizing makes PCA equivalent to an analysis of the correlation matrix, which does not depend on units, and the log transform tames heavy tails. Standardization does not remove correlations, and PCA needs no normality assumption for its eigendecomposition."
+
+- q: "An isolation forest uses subsamples of 256 records, for which \\(c(256) \\approx 10.24\\). A record has an average path length of 10.24. What is its anomaly score \\(s = 2^{-E[h(x)]/c(n)}\\)?"
+  options:
+    - "1.0, because it is isolated."
+    - "0.0, because its path length is long."
+    - "0.5"
+    - "0.25"
+  answer: 2
+  explain: "When the average path length equals \\(c(n)\\), the exponent is \\(-1\\) and \\(s = 2^{-1} = 0.5\\), the score of an average record. Scores near 1 require very short paths, and scores near 0 require paths much longer than \\(c(n)\\)."
+
+- q: "You fit scikit-learn's IsolationForest twice on the same data with the same random_state, once with contamination='auto' and once with contamination=0.1. What differs between the two fitted models?"
+  options:
+    - "The trees, because contamination changes how the subsamples are drawn."
+    - "The values returned by score_samples, which are rescaled to the contamination level."
+    - "Only offset_, and therefore the predictions of predict and the values of decision_function."
+    - "Nothing at all; contamination is ignored by IsolationForest."
+  answer: 2
+  explain: "The contamination parameter only sets the threshold offset_ (fixed at -0.5 for 'auto', otherwise a percentile of the training scores). score_samples and every ranking metric such as AP are unchanged, while predict and decision_function change because they use the threshold. Lab 4 verifies that the scores are identical. The parameter is not ignored, since it changes how many records are flagged."
+
+- q: "A test period contains 50 attacks. What is the largest possible precision at k = 200?"
+  options:
+    - "1.0"
+    - "0.05"
+    - "It depends on the base rate of the test period."
+    - "0.25"
+  answer: 3
+  explain: "Precision at k cannot exceed \\(\\min(1, A/k) = 50/200 = 0.25\\), because only 50 of the 200 listed records can be attacks. A perfect ranking reaches exactly 0.25. The base rate determines the precision of a random ranking, not this upper bound."
+
+- q: "In Lab 4, why do nightly backups appear among the highest-scored false alarms of the isolation forest?"
+  options:
+    - "Because the backups were labeled as attacks in the training data."
+    - "Because backups are rare and their large night-time uploads are unusual relative to the bulk of normal traffic, and the detector measures only how unusual a record is."
+    - "Because the isolation forest was trained with ticket_opened as a feature."
+    - "Because the contamination parameter was set too high."
+  answer: 1
+  explain: "An anomaly detector scores departure from the training data, and backups are a small, distinctive share of normal traffic, so they are easy to isolate. Unusual is not the same as malicious. The labels are not used in training, ticket_opened is never a feature, and contamination does not change the ranking, so neither of those can move backups up the list."

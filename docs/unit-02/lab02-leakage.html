@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 2. How leakage inflates a detector | Machine Learning for Cybersecurity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+MathJax = {
+  tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  svg: { fontCache: "global" }
+};
+</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<div class="topbar"><a href="../index.html">Machine Learning for Cybersecurity</a><a class="gh" href="https://github.com/aalbata/machine-learning-for-cybersecurity">Source on GitHub</a></div>
+<main id="content">
+<header>
+  <p class="kicker"><a href="index.html">Unit 2</a> &middot; Lab 2</p>
+  <h1>How leakage inflates a detector</h1>
+  <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
+</header>
+<div class="labcard"><p class="labcard-kind">Lab 2</p><p class="labcard-title"><a href="../unit-02/lab02-leakage.html">How leakage inflates a detector</a></p><p class="labcard-links"><a href="https://colab.research.google.com/github/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-02/lab02-leakage.ipynb">Open in Colab</a><a href="../unit-02/lab02-leakage.html">Read with outputs</a><a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-02/lab02-leakage.ipynb">Notebook on GitHub</a><span>About 2 minutes to run on a laptop CPU</span></p></div><pre class="nbcode"><code># On Google Colab, install the scikit-learn version the course was built with.
+# On your own computer, install requirements.txt instead; this cell then does nothing.
+import subprocess, sys
+if &quot;google.colab&quot; in sys.modules:
+    subprocess.run([sys.executable, &quot;-m&quot;, &quot;pip&quot;, &quot;install&quot;, &quot;-q&quot;, &quot;scikit-learn==1.9.0&quot;], check=True)</code></pre>
+<h1 id="lab-2-how-leakage-inflates-a-detector">Lab 2. How leakage inflates a detector</h1>
+<p>This lab measures how much the way you split and prepare data changes the score of the same detector. Every experiment uses the course dataset and the same two models, a histogram gradient boosting classifier and a logistic regression, and reports average precision (AP) on held-out records. Lessons 2.1 to 2.3 explain the ideas; here you see their size on real numbers. It runs in a few minutes on a laptop CPU.</p>
+<p>You will:</p>
+<ol>
+<li>find the duplicated records and measure what they do to a random split;</li>
+<li>compare a random split, a split grouped by source host, and a split by time;</li>
+<li>add a column that is only known after an analyst has looked at the alert;</li>
+<li>fit preprocessing steps on all the data instead of on the training data only;</li>
+<li>draw ROC and precision-recall curves for the time-ordered split;</li>
+<li>choose a threshold from an alert budget of 20 alerts per day;</li>
+<li>check whether the predicted probabilities are calibrated.</li>
+</ol>
+<p>The data is synthetic (see Lesson 1.3). Where a result depends on a random seed, the lab repeats it with five seeds and reports the mean and the standard deviation.</p>
+<pre class="nbcode"><code>import os
+import warnings
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+from sklearn.calibration import CalibratedClassifierCV, calibration_curve
+from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.frozen import FrozenEstimator
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import average_precision_score, brier_score_loss, precision_recall_curve, roc_auc_score, roc_curve
+from sklearn.model_selection import GroupShuffleSplit, StratifiedKFold, train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler, TargetEncoder
+
+warnings.filterwarnings(&quot;ignore&quot;)
+
+LOCAL = &quot;../../data/flows.csv&quot;
+URL = &quot;https://raw.githubusercontent.com/aalbata/machine-learning-for-cybersecurity/main/data/flows.csv&quot;
+flows = pd.read_csv(LOCAL if os.path.exists(LOCAL) else URL)
+SEEDS = [0, 1, 2, 3, 4]
+print(flows.shape)</code></pre>
+<pre class="nbout">(37873, 21)
+</pre>
+<p>The features are those of Lab 1 plus the site. The byte and count columns are skewed, so they are log-transformed before scaling. The columns <code>timestamp</code>, <code>day</code>, <code>src_host</code>, <code>attack_type</code>, <code>label</code> and <code>ticket_opened</code> are not features.</p>
+<pre class="nbcode"><code>skewed = [&quot;duration&quot;, &quot;src_bytes&quot;, &quot;dst_bytes&quot;, &quot;packets&quot;, &quot;count&quot;, &quot;srv_count&quot;]
+plain = [&quot;failed_logins&quot;, &quot;serror_rate&quot;, &quot;rerror_rate&quot;, &quot;same_srv_rate&quot;, &quot;dst_host_count&quot;, &quot;hour&quot;]
+categorical = [&quot;protocol&quot;, &quot;service&quot;, &quot;site&quot;]
+
+
+def preprocessor(extra=()):
+    return ColumnTransformer([
+        (&quot;log&quot;, make_pipeline(FunctionTransformer(np.log1p), StandardScaler()), skewed),
+        (&quot;num&quot;, StandardScaler(), plain + list(extra)),
+        (&quot;cat&quot;, OneHotEncoder(handle_unknown=&quot;ignore&quot;, sparse_output=False), categorical),
+    ])
+
+
+def make_model(kind, seed=0, extra=()):
+    if kind == &quot;hgb&quot;:
+        return make_pipeline(preprocessor(extra), HistGradientBoostingClassifier(random_state=seed))
+    return make_pipeline(preprocessor(extra), LogisticRegression(max_iter=3000))
+
+
+def test_ap(kind, train, test, seed=0, extra=()):
+    model = make_model(kind, seed, extra).fit(train, train[&quot;label&quot;])
+    return average_precision_score(test[&quot;label&quot;], model.predict_proba(test)[:, 1])
+
+
+def summary(values):
+    return float(np.mean(values)), float(np.std(values))</code></pre>
+<h2 id="1-duplicated-records">1. Duplicated records</h2>
+<p>Collectors sometimes log the same connection twice. An exact duplicate has the same values in every column, including the timestamp.</p>
+<pre class="nbcode"><code>dup_mask = flows.duplicated(keep=False)
+n_dup_rows = int(flows.duplicated().sum())
+print(f&quot;rows that are an exact copy of an earlier row: {n_dup_rows:,} ({n_dup_rows / len(flows):.1%})&quot;)
+dedup = flows.drop_duplicates().reset_index(drop=True)
+print(f&quot;after deduplication: {len(dedup):,} rows, base rate {dedup[&#x27;label&#x27;].mean():.2%}&quot;)</code></pre>
+<pre class="nbout">rows that are an exact copy of an earlier row: 1,103 (2.9%)
+after deduplication: 36,770 rows, base rate 2.83%
+</pre>
+<p>Deduplication needs no information from other rows' labels or statistics, so it can and should be done before splitting. What happens if we skip it? Below, a random stratified 70/30 split is made five times on the raw data and five times on the deduplicated data.</p>
+<pre class="nbcode"><code>ap_split = {}
+for name, df in [(&quot;random_raw&quot;, flows), (&quot;random_dedup&quot;, dedup)]:
+    for kind in [&quot;hgb&quot;, &quot;lr&quot;]:
+        vals = []
+        for s in SEEDS:
+            tr, te = train_test_split(df, test_size=0.3, stratify=df[&quot;label&quot;], random_state=s)
+            vals.append(test_ap(kind, tr, te, seed=s))
+        ap_split[(name, kind)] = summary(vals)
+        print(f&quot;{name:&lt;13} {kind}: AP {ap_split[(name, kind)][0]:.3f} +/- {ap_split[(name, kind)][1]:.3f}&quot;)</code></pre>
+<pre class="nbout">random_raw    hgb: AP 0.939 +/- 0.007
+</pre>
+<pre class="nbout">random_raw    lr: AP 0.679 +/- 0.017
+</pre>
+<pre class="nbout">random_dedup  hgb: AP 0.936 +/- 0.007
+</pre>
+<pre class="nbout">random_dedup  lr: AP 0.685 +/- 0.007
+</pre>
+<p>The two settings use different test sets, so their difference mixes two effects, copies of test records that sit in the training set, and the different composition of the test sets. The next cell isolates the first effect. It keeps one deduplicated test set and trains twice, once on clean training data and once after adding the twins of test records that a raw random split would have put in training (each with probability 0.7, the training share).</p>
+<pre class="nbcode"><code>twin_count = flows.groupby(list(flows.columns)).size().rename(&quot;copies&quot;).reset_index()
+dedup_c = dedup.merge(twin_count, on=list(flows.columns), how=&quot;left&quot;)
+twin_gain = {&quot;hgb&quot;: [], &quot;lr&quot;: []}
+twin_attacks = []
+for s in SEEDS:
+    tr, te = train_test_split(dedup_c, test_size=0.3, stratify=dedup_c[&quot;label&quot;], random_state=s)
+    rng = np.random.default_rng(s)
+    twins = te[te[&quot;copies&quot;] == 2]
+    twins = twins[rng.random(len(twins)) &lt; 0.7]
+    twin_attacks.append(int(twins[&quot;label&quot;].sum()))
+    leaky_train = pd.concat([tr, twins])
+    for kind in [&quot;hgb&quot;, &quot;lr&quot;]:
+        twin_gain[kind].append(test_ap(kind, leaky_train, te, s) - test_ap(kind, tr, te, s))
+n_test_attacks_random = int(te[&quot;label&quot;].sum())
+print(f&quot;test attacks per split: {n_test_attacks_random}; of these with a twin in training: {np.mean(twin_attacks):.1f} on average&quot;)
+for kind in [&quot;hgb&quot;, &quot;lr&quot;]:
+    m, sd = summary(twin_gain[kind])
+    print(f&quot;{kind}: change in AP from the leaked twins {m:+.4f} +/- {sd:.4f}&quot;)</code></pre>
+<pre class="nbout">test attacks per split: 312; of these with a twin in training: 5.2 on average
+hgb: change in AP from the leaked twins +0.0019 +/- 0.0036
+lr: change in AP from the leaked twins +0.0002 +/- 0.0003
+</pre>
+<p>With 3% duplicates spread at random, only a few of the roughly 300 test attacks have a twin in training, so even perfect memorization of those few can move AP only a little, and the measured change is smaller than its spread across seeds. It grows with the share of duplicates and when the duplicates are concentrated in the attack class, as they were in some public intrusion datasets.</p>
+<h2 id="2-random-grouped-and-temporal-splits">2. Random, grouped and temporal splits</h2>
+<p>From here on the data is deduplicated. A grouped split puts all records of a source host on the same side, so the test hosts are hosts the model has never seen. A temporal split trains on days 0 to 9 and tests on days 10 to 13, which is how a detector is used.</p>
+<pre class="nbcode"><code>scanner_top100 = []
+for kind in [&quot;hgb&quot;, &quot;lr&quot;]:
+    vals, scanner_in_test = [], []
+    for s in SEEDS:
+        gss = GroupShuffleSplit(n_splits=1, test_size=0.3, random_state=s)
+        a, b = next(gss.split(dedup, groups=dedup[&quot;src_host&quot;]))
+        tr, te = dedup.iloc[a], dedup.iloc[b]
+        model = make_model(kind, s).fit(tr, tr[&quot;label&quot;])
+        sc = model.predict_proba(te)[:, 1]
+        vals.append(average_precision_score(te[&quot;label&quot;], sc))
+        scanner_in_test.append(&quot;A010&quot; in set(te[&quot;src_host&quot;]))
+        if kind == &quot;hgb&quot; and scanner_in_test[-1]:
+            top = np.argsort(-sc)[:100]
+            scanner_top100.append(int((te[&quot;src_host&quot;].to_numpy()[top] == &quot;A010&quot;).sum()))
+            other = (te[&quot;src_host&quot;] != &quot;A010&quot;).to_numpy()
+            ap_without_scanner = average_precision_score(te[&quot;label&quot;][other], sc[other])
+    ap_split[(&quot;grouped&quot;, kind)] = summary(vals)
+    print(f&quot;grouped {kind}: AP per seed {np.round(vals, 3)}, scanner host in test {scanner_in_test}&quot;)
+    if kind == &quot;hgb&quot;:
+        grouped_hgb_vals = vals
+        grouped_scanner = scanner_in_test
+print(&quot;records of host A010 among the 100 highest-scored test records (seeds where it is in test):&quot;, scanner_top100)
+print(f&quot;gradient boosting AP of that split with the records of A010 removed from the test set: {ap_without_scanner:.3f}&quot;)
+
+train = dedup[dedup[&quot;day&quot;] &lt;= 9]
+test = dedup[dedup[&quot;day&quot;] &gt;= 10]
+for kind in [&quot;hgb&quot;, &quot;lr&quot;]:
+    vals = [test_ap(kind, train, test, seed=s) for s in SEEDS]
+    ap_split[(&quot;temporal&quot;, kind)] = summary(vals)
+for key, (m, sd) in ap_split.items():
+    print(f&quot;{key[0]:&lt;13} {key[1]}: AP {m:.3f} +/- {sd:.3f}&quot;)</code></pre>
+<pre class="nbout">grouped hgb: AP per seed [0.933 0.951 0.533 0.952 0.934], scanner host in test [False, False, True, False, False]
+</pre>
+<pre class="nbout">grouped lr: AP per seed [0.68  0.754 0.55  0.716 0.701], scanner host in test [False, False, True, False, False]
+records of host A010 among the 100 highest-scored test records (seeds where it is in test): [62]
+gradient boosting AP of that split with the records of A010 removed from the test set: 0.949
+</pre>
+<pre class="nbout">random_raw    hgb: AP 0.939 +/- 0.007
+random_raw    lr: AP 0.679 +/- 0.017
+random_dedup  hgb: AP 0.936 +/- 0.007
+random_dedup  lr: AP 0.685 +/- 0.007
+grouped       hgb: AP 0.860 +/- 0.164
+grouped       lr: AP 0.680 +/- 0.069
+temporal      hgb: AP 0.654 +/- 0.015
+temporal      lr: AP 0.519 +/- 0.000
+</pre>
+<p>Host A010 runs the IT team's authorized vulnerability scanner. When a grouped split puts it in the test set, the model has never been told that scanning from this host is benign, and the cell shows how many of its records land among the 100 highest-scored test records. Removing the records of A010 from that test set gives a score in line with the other seeds, so this one host accounts for the low value. A random split hides this because some of the scanner's records are always in training. The spread across seeds of the grouped split is itself a finding, since the score depends on which hosts are held out.</p>
+<p>The temporal split is harder for a second reason. The <code>c2beacon</code> family appears only from day 10. The next cell scores the temporal model without those records. Note that the base rate changes too, and AP depends on the base rate (Lesson 2.3), so the two AP values are not a clean comparison.</p>
+<pre class="nbcode"><code>hgb_temporal = make_model(&quot;hgb&quot;, seed=0).fit(train, train[&quot;label&quot;])
+score = hgb_temporal.predict_proba(test)[:, 1]
+known = (test[&quot;attack_type&quot;] != &quot;c2beacon&quot;).to_numpy()
+ap_without_c2 = average_precision_score(test[&quot;label&quot;][known], score[known])
+print(f&quot;test base rate {test[&#x27;label&#x27;].mean():.2%}; without c2beacon {test[&#x27;label&#x27;][known].mean():.2%}&quot;)
+print(f&quot;AP with c2beacon {average_precision_score(test[&#x27;label&#x27;], score):.3f}; without {ap_without_c2:.3f}&quot;)</code></pre>
+<pre class="nbout">test base rate 4.12%; without c2beacon 2.44%
+AP with c2beacon 0.653; without 0.972
+</pre>
+<h2 id="3-target-leakage">3. Target leakage</h2>
+<p><code>ticket_opened</code> records whether an analyst opened a ticket. It is filled in after investigation, so a deployed detector cannot see it. Adding it as a feature shows how much a leaked column can inflate a score.</p>
+<pre class="nbcode"><code>leak = {}
+for kind in [&quot;hgb&quot;, &quot;lr&quot;]:
+    vals = [test_ap(kind, train, test, seed=s, extra=[&quot;ticket_opened&quot;]) for s in SEEDS]
+    leak[kind] = summary(vals)
+    print(f&quot;temporal {kind} with ticket_opened: AP {leak[kind][0]:.3f} +/- {leak[kind][1]:.3f}&quot;
+          f&quot; (without: {ap_split[(&#x27;temporal&#x27;, kind)][0]:.3f})&quot;)</code></pre>
+<pre class="nbout">temporal hgb with ticket_opened: AP 0.896 +/- 0.005 (without: 0.654)
+</pre>
+<pre class="nbout">temporal lr with ticket_opened: AP 0.861 +/- 0.000 (without: 0.519)
+</pre>
+<h2 id="4-preprocessing-fitted-on-all-the-data">4. Preprocessing fitted on all the data</h2>
+<p>First an unsupervised step. The scalers and the one-hot encoder are fitted on all 14 days, test days included, and the logistic regression is then trained on days 0 to 9 as before.</p>
+<pre class="nbcode"><code>prep_all = preprocessor().fit(dedup)
+lr_all = LogisticRegression(max_iter=3000).fit(prep_all.transform(train), train[&quot;label&quot;])
+ap_scaler_all = average_precision_score(test[&quot;label&quot;], lr_all.predict_proba(prep_all.transform(test))[:, 1])
+ap_scaler_pipe = ap_split[(&quot;temporal&quot;, &quot;lr&quot;)][0]
+print(f&quot;scaler fitted inside the pipeline (training days only): AP {ap_scaler_pipe:.4f}&quot;)
+print(f&quot;scaler fitted on all days:                          AP {ap_scaler_all:.4f}&quot;)
+print(f&quot;difference: {ap_scaler_all - ap_scaler_pipe:+.4f}&quot;)</code></pre>
+<pre class="nbout">scaler fitted inside the pipeline (training days only): AP 0.5194</pre>
+<pre class="nbout">
+scaler fitted on all days:                          AP 0.5198
+difference: +0.0004
+</pre>
+<p>The difference is tiny. A scaler learns only a mean and a standard deviation per column, which 10,000 extra rows barely move, and a shift or rescaling of a feature changes a logistic regression only through its penalty. The rule still holds, because other steps learn far more from the data. A supervised step, one that uses the labels, can leak a great deal.</p>
+<p>To show this, we add a synthetic identifier column <code>conn_id</code> with 2,000 random values that carry no information about the label (think of a connection or flow identifier) and target-encode it in three ways:</p>
+<ul>
+<li>naive: the smoothed mean label of each identifier, computed on the training rows and applied to those same rows (<code>TargetEncoder.fit</code> followed by <code>transform</code>);</li>
+<li>cross-fitted: scikit-learn's <code>TargetEncoder</code>, whose <code>fit_transform</code> encodes each training row with statistics from the other folds;</li>
+<li>naive on all days: the smoothed mean label of each identifier computed on all 14 days, test days included, which is what happens when the encoding is done before the split.</li>
+</ul>
+<pre class="nbcode"><code>rng = np.random.default_rng(0)
+conn_id = rng.integers(0, 2000, len(dedup)).astype(str)
+train_id = conn_id[(dedup[&quot;day&quot;] &lt;= 9).to_numpy()].reshape(-1, 1)
+test_id = conn_id[(dedup[&quot;day&quot;] &gt;= 10).to_numpy()].reshape(-1, 1)
+base_prep = preprocessor().fit(train)
+Xtr, Xte = base_prep.transform(train), base_prep.transform(test)
+ytr, yte = train[&quot;label&quot;].to_numpy(), test[&quot;label&quot;].to_numpy()
+
+encodings = {}
+naive = TargetEncoder(target_type=&quot;binary&quot;).fit(train_id, ytr)
+encodings[&quot;naive&quot;] = (naive.transform(train_id), naive.transform(test_id))
+cross = TargetEncoder(target_type=&quot;binary&quot;, cv=StratifiedKFold(5, shuffle=True, random_state=0))
+encodings[&quot;cross-fitted&quot;] = (cross.fit_transform(train_id, ytr), cross.transform(test_id))
+all_id = np.vstack([train_id, test_id])
+all_y = np.concatenate([ytr, yte])
+everything = TargetEncoder(target_type=&quot;binary&quot;).fit(all_id, all_y)
+encodings[&quot;naive on all days&quot;] = (everything.transform(train_id), everything.transform(test_id))
+
+te_ap = {&quot;none&quot;: []}
+for s in SEEDS:
+    m = HistGradientBoostingClassifier(random_state=s).fit(Xtr, ytr)
+    te_ap[&quot;none&quot;].append(average_precision_score(yte, m.predict_proba(Xte)[:, 1]))
+for name, (a, b) in encodings.items():
+    te_ap[name] = []
+    for s in SEEDS:
+        m = HistGradientBoostingClassifier(random_state=s).fit(np.hstack([Xtr, a]), ytr)
+        te_ap[name].append(average_precision_score(yte, m.predict_proba(np.hstack([Xte, b]))[:, 1]))
+for name, vals in te_ap.items():
+    print(f&quot;conn_id {name:&lt;20} AP {np.mean(vals):.3f} +/- {np.std(vals):.3f}&quot;)</code></pre>
+<pre class="nbout">conn_id none                 AP 0.654 +/- 0.015
+conn_id naive                AP 0.256 +/- 0.006
+conn_id cross-fitted         AP 0.649 +/- 0.012
+conn_id naive on all days    AP 0.751 +/- 0.013
+</pre>
+<p>The naive encoding gives every training row a value computed partly from its own label. With about 13 rows per identifier, that value separates attacks from normal records in training, the model relies on it, and on the test days, where the column carries no information, the detector falls apart. Cross-fitting removes the effect, because the model learns that the column is useless and ignores it. When the naive encoding is computed before the split, the test rows are encoded with their own labels as well, and the same useless column now raises the test score above the leakage-free one. Nothing about the detector improved; the score measures the leak.</p>
+<h2 id="5-roc-and-precision-recall-curves-for-the-temporal-split">5. ROC and precision-recall curves for the temporal split</h2>
+<p>The rest of the lab uses the gradient boosting model trained on days 0 to 9 with seed 0 (<code>hgb_temporal</code> above), and a logistic regression trained the same way.</p>
+<pre class="nbcode"><code>lr_temporal = make_model(&quot;lr&quot;).fit(train, train[&quot;label&quot;])
+scores = {&quot;hgb&quot;: score, &quot;lr&quot;: lr_temporal.predict_proba(test)[:, 1]}
+prevalence_test = float(yte.mean())
+curves = {}
+fig, axes = plt.subplots(1, 2, figsize=(10, 4))
+for kind, sc in scores.items():
+    fpr, tpr, _ = roc_curve(yte, sc)
+    prec, rec, _ = precision_recall_curve(yte, sc)
+    curves[kind] = dict(fpr=fpr, tpr=tpr, precision=prec, recall=rec,
+                        auc=roc_auc_score(yte, sc), ap=average_precision_score(yte, sc))
+    axes[0].plot(fpr, tpr, label=f&quot;{kind}, AUC {curves[kind][&#x27;auc&#x27;]:.3f}&quot;)
+    axes[1].step(rec, prec, where=&quot;post&quot;, label=f&quot;{kind}, AP {curves[kind][&#x27;ap&#x27;]:.3f}&quot;)
+axes[0].plot([0, 1], [0, 1], &quot;:&quot;, color=&quot;gray&quot;, label=&quot;random ranking&quot;)
+axes[1].axhline(prevalence_test, ls=&quot;:&quot;, color=&quot;gray&quot;, label=f&quot;base rate {prevalence_test:.3f}&quot;)
+axes[0].set_xlabel(&quot;False positive rate&quot;)
+axes[0].set_ylabel(&quot;True positive rate (recall)&quot;)
+axes[1].set_xlabel(&quot;Recall&quot;)
+axes[1].set_ylabel(&quot;Precision&quot;)
+axes[0].legend()
+axes[1].legend()
+plt.tight_layout()
+plt.show()</code></pre>
+<img class="nbimg" src="img/lab02-leakage-1.png" alt="Plot produced by the cell above" loading="lazy">
+<p>The ROC curve does not depend on the base rate, but the precision-recall curve does. To see how AP would change if attacks were rarer, we give every normal test record a weight, so that the weighted share of attacks equals a chosen base rate. The true and false positive rates at each threshold stay the same; only precision changes.</p>
+<pre class="nbcode"><code>ap_at, pr_at = {}, {}
+for target in [prevalence_test, 0.01, 0.001]:
+    n_pos, n_neg = yte.sum(), (1 - yte).sum()
+    w_neg = n_pos * (1 - target) / (target * n_neg)
+    weights = np.where(yte == 1, 1.0, w_neg)
+    ap_at[target] = {kind: average_precision_score(yte, sc, sample_weight=weights) for kind, sc in scores.items()}
+    prec_w, rec_w, _ = precision_recall_curve(yte, scores[&quot;hgb&quot;], sample_weight=weights)
+    pr_at[target] = (rec_w, prec_w)
+    print(f&quot;base rate {target:.3%}: AP gradient boosting {ap_at[target][&#x27;hgb&#x27;]:.3f}, logistic regression {ap_at[target][&#x27;lr&#x27;]:.3f}&quot;)</code></pre>
+<pre class="nbout">base rate 4.116%: AP gradient boosting 0.653, logistic regression 0.519
+base rate 1.000%: AP gradient boosting 0.571, logistic regression 0.398
+base rate 0.100%: AP gradient boosting 0.504, logistic regression 0.266
+</pre>
+<h2 id="6-a-threshold-from-an-alert-budget">6. A threshold from an alert budget</h2>
+<p>Suppose analysts can investigate 20 alerts per day. Over the four test days that is 80 alerts. The first cell below finds the threshold that produces exactly 80 alerts on the test days. That threshold is chosen by looking at the test data, so it shows the best this ranking can do within the budget; it is not something you could set in advance.</p>
+<pre class="nbcode"><code>budget_per_day = 20
+n_days_test = test[&quot;day&quot;].nunique()
+k = budget_per_day * n_days_test
+order = np.argsort(-score)
+threshold_oracle = float(score[order[k - 1]])
+alert = score &gt;= threshold_oracle
+recall_budget = float(alert[yte == 1].mean())
+precision_budget = float(yte[alert].mean())
+print(f&quot;threshold {threshold_oracle:.4f}: {alert.sum()} alerts, recall {recall_budget:.3f}, precision {precision_budget:.3f}&quot;)
+recall_budget_family = {}
+for fam in [&quot;bruteforce&quot;, &quot;c2beacon&quot;, &quot;dos&quot;, &quot;exfil&quot;, &quot;scan&quot;]:
+    mask = (test[&quot;attack_type&quot;] == fam).to_numpy()
+    recall_budget_family[fam] = float(alert[mask].mean())
+    print(f&quot;  {fam:&lt;11} recall {recall_budget_family[fam]:.2f}&quot;)</code></pre>
+<pre class="nbout">threshold 0.9997: 80 alerts, recall 0.185, precision 1.000
+  bruteforce  recall 0.22
+  c2beacon    recall 0.00
+  dos         recall 0.66
+  exfil       recall 0.00
+  scan        recall 0.34
+</pre>
+<p>In practice the threshold must be set before the test days. The next cell trains on days 0 to 7, sets the threshold so that days 8 and 9 produce 20 alerts per day, and then applies that fixed threshold to days 10 to 13.</p>
+<pre class="nbcode"><code>early = dedup[dedup[&quot;day&quot;] &lt;= 7]
+valid = dedup[dedup[&quot;day&quot;].isin([8, 9])]
+hgb_early = make_model(&quot;hgb&quot;, seed=0).fit(early, early[&quot;label&quot;])
+valid_score = np.sort(hgb_early.predict_proba(valid)[:, 1])[::-1]
+threshold_valid = float(valid_score[budget_per_day * 2 - 1])
+test_score_early = hgb_early.predict_proba(test)[:, 1]
+alert_v = test_score_early &gt;= threshold_valid
+alerts_per_day_v = pd.Series(alert_v).groupby(test[&quot;day&quot;].to_numpy()).sum()
+recall_valid_threshold = float(alert_v[yte == 1].mean())
+precision_valid_threshold = float(yte[alert_v].mean())
+alerts_valid_dos = int((alert_v &amp; (test[&quot;attack_type&quot;] == &quot;dos&quot;).to_numpy()).sum())
+print(f&quot;threshold set on days 8 and 9: {threshold_valid:.4f}&quot;)
+print(&quot;alerts per test day:&quot;, alerts_per_day_v.to_dict())
+print(f&quot;recall on the test days {recall_valid_threshold:.3f}, precision {precision_valid_threshold:.3f}&quot;)
+print(&quot;alerts on the test days by family:&quot;, test[&quot;attack_type&quot;][alert_v].value_counts().to_dict())</code></pre>
+<pre class="nbout">threshold set on days 8 and 9: 0.9907
+alerts per test day: {10: 22, 11: 65, 12: 27, 13: 23}
+recall on the test days 0.317, precision 1.000
+alerts on the test days by family: {&#x27;scan&#x27;: 53, &#x27;dos&#x27;: 43, &#x27;bruteforce&#x27;: 39, &#x27;exfil&#x27;: 2}
+</pre>
+<p>The fixed threshold does not keep to the budget on the test days. The precision printed above is 1, so every alert is an attack, and the overrun is caused by attacks that score above the threshold, most of all the denial-of-service burst on day 11, and not by benign traffic. A threshold fixes a score, not a number of alerts, and the number of records above it changes from day to day with the volume of attacks and of attack-like benign traffic. Monitoring the daily alert count is part of operating a detector.</p>
+<h2 id="7-calibration">7. Calibration</h2>
+<p>A model is calibrated if, among records given probability <span class="arithmatex">\(p\)</span>, a share of about <span class="arithmatex">\(p\)</span> are attacks. We train three logistic regressions on days 0 to 7: one plain, one with <code>class_weight="balanced"</code>, and the balanced one recalibrated on days 8 and 9 with isotonic regression and with Platt (sigmoid) scaling. Calibration is then measured on days 10 to 13.</p>
+<pre class="nbcode"><code>lr_plain = make_model(&quot;lr&quot;).fit(early, early[&quot;label&quot;])
+lr_bal = make_pipeline(preprocessor(), LogisticRegression(max_iter=3000, class_weight=&quot;balanced&quot;)).fit(early, early[&quot;label&quot;])
+iso = CalibratedClassifierCV(FrozenEstimator(lr_bal), method=&quot;isotonic&quot;).fit(valid, valid[&quot;label&quot;])
+platt = CalibratedClassifierCV(FrozenEstimator(lr_bal), method=&quot;sigmoid&quot;).fit(valid, valid[&quot;label&quot;])
+calib = {}
+fig, ax = plt.subplots(figsize=(5, 4.5))
+for name, m in [(&quot;plain&quot;, lr_plain), (&quot;balanced&quot;, lr_bal), (&quot;balanced + isotonic&quot;, iso), (&quot;balanced + Platt&quot;, platt)]:
+    p = m.predict_proba(test)[:, 1]
+    frac_pos, mean_pred = calibration_curve(yte, p, n_bins=10, strategy=&quot;uniform&quot;)
+    counts = np.histogram(p, bins=np.linspace(0, 1, 11))[0]
+    calib[name] = dict(frac_pos=frac_pos, mean_pred=mean_pred, counts=counts[counts &gt; 0],
+                       brier=brier_score_loss(yte, p), mean_p=float(p.mean()),
+                       ap=average_precision_score(yte, p))
+    ax.plot(mean_pred, frac_pos, &quot;o-&quot;, label=name)
+    print(f&quot;{name:&lt;20} mean predicted {p.mean():.3f}  Brier {calib[name][&#x27;brier&#x27;]:.4f}  AP {calib[name][&#x27;ap&#x27;]:.3f}&quot;)
+print(f&quot;actual share of attacks on the test days: {prevalence_test:.3f}&quot;)
+ax.plot([0, 1], [0, 1], &quot;:&quot;, color=&quot;gray&quot;)
+ax.set_xlabel(&quot;Mean predicted probability in bin&quot;)
+ax.set_ylabel(&quot;Share of attacks in bin&quot;)
+ax.legend()
+plt.show()</code></pre>
+<pre class="nbout">plain                mean predicted 0.022  Brier 0.0261  AP 0.523
+balanced             mean predicted 0.081  Brier 0.0462  AP 0.490
+balanced + isotonic  mean predicted 0.017  Brier 0.0303  AP 0.451
+balanced + Platt     mean predicted 0.016  Brier 0.0300  AP 0.490
+actual share of attacks on the test days: 0.041
+</pre>
+<img class="nbimg" src="img/lab02-leakage-2.png" alt="Plot produced by the cell above" loading="lazy">
+<p>Balanced class weights make the model act as if attacks were as common as normal records, so its probabilities are too high. Compare its mean predicted probability with the actual share of attacks printed on the last line. Recalibration on days 8 and 9 brings the mean prediction down to about the base rate of those days, which is lower than that of the test days. Platt scaling is a monotone map, so it leaves the ranking and the AP unchanged. Isotonic regression is a step function, which merges many scores into ties, and here that costs AP. None of the curves is perfect on the test days, because those days contain an attack family that was absent from both the training and the calibration days.</p>
+<h2 id="try-this">Try this</h2>
+<ul>
+<li>Change <code>test_size</code> in the grouped split to 0.5. Predict whether the spread across seeds grows or shrinks, then check.</li>
+<li>Replace 2,000 by 200 identifiers in <code>conn_id</code>. With about 130 rows per identifier, how much damage does the naive encoding still do?</li>
+<li>Set the budget to 5 alerts per day. Which families disappear from the alerts first?</li>
+<li>Use <code>strategy="quantile"</code> in <code>calibration_curve</code>. Why do the bins look different for a rare class?</li>
+</ul>
+<h2 id="results-summary">Results summary</h2>
+<p>These are the numbers quoted in the lesson text, and the curve data used for the figures.</p>
+<pre class="nbcode"><code>def thin(x, y, n=300):
+    &quot;&quot;&quot;Keep at most n points of a curve, always including both ends.&quot;&quot;&quot;
+    idx = np.unique(np.linspace(0, len(x) - 1, min(n, len(x))).round().astype(int))
+    return [float(v) for v in np.asarray(x)[idx]], [float(v) for v in np.asarray(y)[idx]]
+
+
+results = {
+    &quot;n_records&quot;: int(len(flows)),
+    &quot;n_duplicates&quot;: n_dup_rows,
+    &quot;dup_share&quot;: n_dup_rows / len(flows),
+    &quot;n_dedup&quot;: int(len(dedup)),
+    &quot;n_train_temporal&quot;: int(len(train)),
+    &quot;n_test_temporal&quot;: int(len(test)),
+    &quot;n_test_attacks_temporal&quot;: int(yte.sum()),
+    &quot;prevalence_test&quot;: prevalence_test,
+    &quot;twin_attacks_mean&quot;: float(np.mean(twin_attacks)),
+    &quot;n_test_attacks_random&quot;: n_test_attacks_random,
+    &quot;twin_gain_hgb&quot;: summary(twin_gain[&quot;hgb&quot;])[0],
+    &quot;twin_gain_hgb_sd&quot;: summary(twin_gain[&quot;hgb&quot;])[1],
+    &quot;twin_gain_lr&quot;: summary(twin_gain[&quot;lr&quot;])[0],
+    &quot;twin_gain_lr_sd&quot;: summary(twin_gain[&quot;lr&quot;])[1],
+    &quot;grouped_hgb_min&quot;: float(np.min(grouped_hgb_vals)),
+    &quot;grouped_hgb_max&quot;: float(np.max(grouped_hgb_vals)),
+    &quot;grouped_scanner_seeds&quot;: int(np.sum(grouped_scanner)),
+    &quot;grouped_scanner_top100&quot;: int(scanner_top100[0]) if scanner_top100 else 0,
+    &quot;grouped_hgb_without_scanner&quot;: float(ap_without_scanner) if scanner_top100 else float(&quot;nan&quot;),
+    &quot;ap_without_c2&quot;: float(ap_without_c2),
+    &quot;prevalence_without_c2&quot;: float(yte[known].mean()),
+    &quot;ap_scaler_pipe&quot;: float(ap_scaler_pipe),
+    &quot;ap_scaler_all&quot;: float(ap_scaler_all),
+    &quot;ap_scaler_diff&quot;: float(ap_scaler_all - ap_scaler_pipe),
+    &quot;auc_hgb&quot;: float(curves[&quot;hgb&quot;][&quot;auc&quot;]),
+    &quot;ap_hgb&quot;: float(curves[&quot;hgb&quot;][&quot;ap&quot;]),
+    &quot;auc_lr&quot;: float(curves[&quot;lr&quot;][&quot;auc&quot;]),
+    &quot;ap_hgb_at_1pct&quot;: float(ap_at[0.01][&quot;hgb&quot;]),
+    &quot;ap_hgb_at_0_1pct&quot;: float(ap_at[0.001][&quot;hgb&quot;]),
+    &quot;ap_lr_at_1pct&quot;: float(ap_at[0.01][&quot;lr&quot;]),
+    &quot;ap_lr_at_0_1pct&quot;: float(ap_at[0.001][&quot;lr&quot;]),
+    &quot;ap_lr&quot;: float(curves[&quot;lr&quot;][&quot;ap&quot;]),
+    &quot;budget_per_day&quot;: budget_per_day,
+    &quot;budget_alerts&quot;: int(k),
+    &quot;threshold_oracle&quot;: threshold_oracle,
+    &quot;recall_budget&quot;: recall_budget,
+    &quot;precision_budget&quot;: precision_budget,
+    &quot;threshold_valid&quot;: threshold_valid,
+    &quot;recall_valid_threshold&quot;: recall_valid_threshold,
+    &quot;precision_valid_threshold&quot;: precision_valid_threshold,
+    &quot;alerts_valid_dos&quot;: alerts_valid_dos,
+    &quot;alerts_per_day_valid_min&quot;: int(alerts_per_day_v.min()),
+    &quot;alerts_per_day_valid_max&quot;: int(alerts_per_day_v.max()),
+    &quot;alerts_valid_total&quot;: int(alert_v.sum()),
+}
+for key, (m, sd) in ap_split.items():
+    results[f&quot;ap_{key[0]}_{key[1]}&quot;] = m
+    results[f&quot;ap_{key[0]}_{key[1]}_sd&quot;] = sd
+for kind in [&quot;hgb&quot;, &quot;lr&quot;]:
+    results[f&quot;ap_leak_{kind}&quot;] = leak[kind][0]
+    results[f&quot;ap_leak_{kind}_sd&quot;] = leak[kind][1]
+for name, short in [(&quot;none&quot;, &quot;none&quot;), (&quot;naive&quot;, &quot;naive&quot;), (&quot;cross-fitted&quot;, &quot;cross&quot;), (&quot;naive on all days&quot;, &quot;all&quot;)]:
+    results[f&quot;te_ap_{short}&quot;] = float(np.mean(te_ap[name]))
+    results[f&quot;te_ap_{short}_sd&quot;] = float(np.std(te_ap[name]))
+for fam, v in recall_budget_family.items():
+    results[f&quot;recall_budget_{fam}&quot;] = v
+for name, short in [(&quot;plain&quot;, &quot;plain&quot;), (&quot;balanced&quot;, &quot;bal&quot;), (&quot;balanced + isotonic&quot;, &quot;iso&quot;), (&quot;balanced + Platt&quot;, &quot;platt&quot;)]:
+    results[f&quot;brier_{short}&quot;] = float(calib[name][&quot;brier&quot;])
+    results[f&quot;meanp_{short}&quot;] = float(calib[name][&quot;mean_p&quot;])
+    results[f&quot;calib_ap_{short}&quot;] = float(calib[name][&quot;ap&quot;])
+for k_, v in results.items():
+    print(f&quot;{k_:&lt;28} {v}&quot;)
+
+export = {&quot;ap_table&quot;: {f&quot;{a}|{b}&quot;: list(v) for (a, b), v in ap_split.items()},
+          &quot;leak&quot;: {kind: list(v) for kind, v in leak.items()},
+          &quot;te_ap&quot;: {name: [float(x) for x in vals] for name, vals in te_ap.items()},
+          &quot;budget_point&quot;: {&quot;fpr&quot;: float(alert[yte == 0].mean()), &quot;tpr&quot;: recall_budget,
+                           &quot;precision&quot;: precision_budget}}
+for kind in [&quot;hgb&quot;, &quot;lr&quot;]:
+    fx, fy = thin(curves[kind][&quot;fpr&quot;], curves[kind][&quot;tpr&quot;])
+    rx, ry = thin(curves[kind][&quot;recall&quot;], curves[kind][&quot;precision&quot;])
+    export[f&quot;roc_{kind}&quot;] = {&quot;fpr&quot;: fx, &quot;tpr&quot;: fy}
+    export[f&quot;pr_{kind}&quot;] = {&quot;recall&quot;: rx, &quot;precision&quot;: ry}
+export[&quot;pr_hgb_at&quot;] = [{&quot;base_rate&quot;: float(t), &quot;recall&quot;: thin(r_, p_)[0], &quot;precision&quot;: thin(r_, p_)[1]}
+                       for t, (r_, p_) in pr_at.items()]
+export[&quot;calibration&quot;] = {name: {&quot;mean_pred&quot;: [float(v) for v in c[&quot;mean_pred&quot;]],
+                                &quot;frac_pos&quot;: [float(v) for v in c[&quot;frac_pos&quot;]],
+                                &quot;counts&quot;: [int(v) for v in c[&quot;counts&quot;]]} for name, c in calib.items()}
+
+# When the course build runs this notebook, it saves the numbers for the lesson pages.
+if os.environ.get(&quot;COURSE_RESULTS&quot;):
+    import json
+    with open(os.environ[&quot;COURSE_RESULTS&quot;], &quot;w&quot;) as f:
+        json.dump({&quot;results&quot;: results, &quot;data&quot;: export}, f)</code></pre>
+<pre class="nbout">n_records                    37873
+n_duplicates                 1103
+dup_share                    0.029123650093734323
+n_dedup                      36770
+n_train_temporal             26275
+n_test_temporal              10495
+n_test_attacks_temporal      432
+prevalence_test              0.041162458313482614
+twin_attacks_mean            5.2
+n_test_attacks_random        312
+twin_gain_hgb                0.0018644912744365083
+twin_gain_hgb_sd             0.0036135029113511016
+twin_gain_lr                 0.0002364324119819683
+twin_gain_lr_sd              0.00029238335641864157
+grouped_hgb_min              0.5327482433583006
+grouped_hgb_max              0.9516970768512258
+grouped_scanner_seeds        1
+grouped_scanner_top100       62
+grouped_hgb_without_scanner  0.949311907624285
+ap_without_c2                0.9718221891720186
+prevalence_without_c2        0.02443044110518662
+ap_scaler_pipe               0.5194242663622874
+ap_scaler_all                0.5197755286916866
+ap_scaler_diff               0.00035126232939919344
+auc_hgb                      0.9009681138457348
+ap_hgb                       0.6526111869723435
+auc_lr                       0.8452062193366973
+ap_hgb_at_1pct               0.5710250860922897
+ap_hgb_at_0_1pct             0.5039839557647248
+ap_lr_at_1pct                0.3984209557056428
+ap_lr_at_0_1pct              0.26605193309229813
+ap_lr                        0.5194242663622874
+budget_per_day               20
+budget_alerts                80
+threshold_oracle             0.9997407955498582
+recall_budget                0.18518518518518517
+precision_budget             1.0
+threshold_valid              0.990743428975357
+recall_valid_threshold       0.31712962962962965
+precision_valid_threshold    1.0
+alerts_valid_dos             43
+alerts_per_day_valid_min     22
+alerts_per_day_valid_max     65
+alerts_valid_total           137
+ap_random_raw_hgb            0.9392523302020119
+ap_random_raw_hgb_sd         0.007474491239455424
+ap_random_raw_lr             0.6788823749234429
+ap_random_raw_lr_sd          0.016558372380575455
+ap_random_dedup_hgb          0.9362455569153155
+ap_random_dedup_hgb_sd       0.007354085659564408
+ap_random_dedup_lr           0.6847801701735616
+ap_random_dedup_lr_sd        0.007214065142470773
+ap_grouped_hgb               0.8603960265294937
+ap_grouped_hgb_sd            0.16402606489366414
+ap_grouped_lr                0.6801631709297074
+ap_grouped_lr_sd             0.06948171755999609
+ap_temporal_hgb              0.6537603400125047
+ap_temporal_hgb_sd           0.015457356588952944
+ap_temporal_lr               0.5194242663622874
+ap_temporal_lr_sd            0.0
+ap_leak_hgb                  0.8960720518838432
+ap_leak_hgb_sd               0.005198056530098905
+ap_leak_lr                   0.8610426012006052
+ap_leak_lr_sd                0.0
+te_ap_none                   0.6537603400125047
+te_ap_none_sd                0.015457356588952944
+te_ap_naive                  0.2564507735725584
+te_ap_naive_sd               0.006244129047341553
+te_ap_cross                  0.6494634063095571
+te_ap_cross_sd               0.012192084972862428
+te_ap_all                    0.7507705652074744
+te_ap_all_sd                 0.012678297466071615
+recall_budget_bruteforce     0.21686746987951808
+recall_budget_c2beacon       0.0
+recall_budget_dos            0.66
+recall_budget_exfil          0.0
+recall_budget_scan           0.3372093023255814
+brier_plain                  0.02608841597613807
+meanp_plain                  0.021510652231572294
+calib_ap_plain               0.5234374662443027
+brier_bal                    0.04621653134451637
+meanp_bal                    0.08068199188723552
+calib_ap_bal                 0.4901911233200179
+brier_iso                    0.030296504987131757
+meanp_iso                    0.01677170758985732
+calib_ap_iso                 0.45066553726037956
+brier_platt                  0.029956768373200042
+meanp_platt                  0.01631406760885912
+calib_ap_platt               0.4901911233200179
+</pre>
+
+<nav class="pager" aria-label="Course pages"><a href="../index.html">Contents</a>
+<a href="../unit-02/03-curves-and-thresholds.html" rel="prev">Previous: ROC and precision-recall curves, and choosing a threshold</a>
+<a href="../unit-02/exercises.html" rel="next">Next: Unit 2 exercises</a></nav>
+<footer><p>Text and figures under <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/CONTENT-LICENSE.md">CC BY 4.0</a>, code under the <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/LICENSE">MIT License</a>. To cite this course, see <a href="https://github.com/aalbata/machine-learning-for-cybersecurity#how-to-cite">How to cite</a>.</p></footer>
+</main>
+</body>
+</html>

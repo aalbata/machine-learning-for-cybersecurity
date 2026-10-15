@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Risk management frameworks and regulation | Machine Learning for Cybersecurity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+MathJax = {
+  tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  svg: { fontCache: "global" }
+};
+</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<div class="topbar"><a href="../index.html">Machine Learning for Cybersecurity</a><a class="gh" href="https://github.com/aalbata/machine-learning-for-cybersecurity">Source on GitHub</a></div>
+<main id="content">
+<header>
+  <p class="kicker"><a href="index.html">Unit 11</a> &middot; Lesson 11.1</p>
+  <h1>Risk management frameworks and regulation</h1>
+  <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
+</header>
+<p>The earlier units treated a detector as a technical object with a true positive rate, a false positive rate and an alert budget. An organization that deploys one also has to answer questions that no metric answers by itself. Who owns the system and its failures? Whom do its errors affect? How is it tested before and during use, and what happens when it degrades? Which laws apply to it? This lesson introduces the documents that structure those questions as of October 2026: the NIST AI Risk Management Framework and its profile for generative AI, NIST's taxonomy of adversarial machine learning, the management system standard ISO/IEC 42001:2023 and the European Union's AI Act. It then works through what they mean for a security detector.</p>
+<h2 id="risk-as-probability-and-consequence">Risk as probability and consequence</h2>
+<p>The NIST AI Risk Management Framework defines risk as the composite measure of an event's probability of occurring and the magnitude of its consequences (<a class="cite" href="#ref-tabassi2023">Tabassi, 2023</a>). A simple way to make that operational for a detector is to list the events that matter, estimate how often each happens and what each costs, and add the products,</p>
+<div class="arithmatex">\[
+R = \sum_{i} p_i \, c_i, \label{eq:risk}
+\]</div>
+<p>where <span class="arithmatex">\(p_i\)</span> is the expected number of events of type <span class="arithmatex">\(i\)</span> per period and <span class="arithmatex">\(c_i\)</span> their cost in a common unit. This is the expected-cost reasoning of Lesson 1.2, applied to an organization rather than to a single decision.</p>
+<p>Consider a detector that locks accounts after suspicious sign-ins, at a service with 20,000 sign-ins a day of which 0.1%, or 20, are account-takeover attempts. At a threshold with a true positive rate of 0.9 and a false positive rate of 0.5%, it locks 18 attackers out and misses 2, and it wrongly locks 99.9 legitimate users a day, about 25 hours of help-desk and user time at 15 minutes each. If a missed takeover costs 400 times as much as a wrongful lockout, \eqref{eq:risk} gives <span class="arithmatex">\(R = 99.9 \times 1 + 2 \times 400 = 899.9\)</span> units a day. A stricter threshold with a true positive rate of 0.8 and a false positive rate of 0.1% gives <span class="arithmatex">\(19.98 + 4 \times 400 = 1{,}619.98\)</span> units, so cutting false alerts by a factor of five nearly doubles the expected cost. Two features of the calculation recur throughout this unit. The cost of a false positive falls on a specific person, whose account is locked, and not on the organization in general. And the numbers that drive the decision, the base rate and the two costs, are estimates that someone has to own and revisit.</p>
+<h2 id="the-nist-ai-risk-management-framework">The NIST AI Risk Management Framework</h2>
+<p>NIST published the AI Risk Management Framework (AI RMF 1.0) as NIST AI 100-1 in January 2023 (<a class="cite" href="#ref-tabassi2023">Tabassi, 2023</a>). It describes itself as voluntary, rights-preserving, non-sector-specific and use-case agnostic, so it applies to an intrusion detector as much as to a hiring tool. It names the characteristics of trustworthy AI systems as valid and reliable, safe, secure and resilient, accountable and transparent, explainable and interpretable, privacy-enhanced, and fair with harmful bias managed. Validity and reliability is drawn as the base on which the others rest, and NIST calls it a necessary condition of trustworthiness, so a detector that does not work as intended is not made trustworthy by being explainable.</p>
+<p>The framework's core organizes risk management into four functions, shown in <a href="../unit-11/01-risk-frameworks.html#fig-u11-rmf-functions">Figure 11.1</a>. <em>Govern</em> cultivates a culture of risk management and puts in place the policies, roles, accountability and processes for the whole lifecycle; NIST describes it as a cross-cutting function that informs and is infused throughout the other three. <em>Map</em> establishes the context in which risks arise: the system's purpose, the people and processes it affects, and its dependencies. <em>Measure</em> uses quantitative, qualitative or mixed methods to analyze, assess, benchmark and monitor risks and impacts, and NIST states that AI systems should be tested before deployment and regularly while in operation. <em>Manage</em> allocates resources to the mapped and measured risks and plans how to respond to, recover from and communicate about incidents. The framework states that the actions in its core do not constitute a checklist and are not necessarily an ordered set of steps; after governance is in place, most users start with Map and continue to Measure or Manage, iterating as needed.</p>
+<figure id="fig-u11-rmf-functions"><a href="../figures/u11-rmf-functions.svg"><img src="../figures/u11-rmf-functions.svg" alt="Figure 11.1. The four functions of the NIST AI Risk Management Framework (NIST AI 100-1, January 2023). Govern surrounds the other three because it applies across the lifecycle and informs each of them. Map, Measure and Manage form a cycle that is repeated as the system and its context change. The l" loading="lazy"></a><figcaption><p><span class="fignum">Figure 11.1.</span> The four functions of the NIST AI Risk Management Framework (NIST AI 100-1, January 2023). Govern surrounds the other three because it applies across the lifecycle and informs each of them. Map, Measure and Manage form a cycle that is repeated as the system and its context change. The labels inside each function give examples of the activities it covers for a security detector.</p></figcaption></figure>
+
+<p>The framework is general by design. NIST adapts it to particular settings through <em>profiles</em>. NIST AI 600-1, published in July 2024, is a cross-sectoral profile of the AI RMF for generative AI (<a class="cite" href="#ref-nist2024">National Institute of Standards and Technology, 2024a</a>). It lists twelve risks that generative AI creates or exacerbates, among them confabulation, information security, and value chain and component integration (Lesson 10.3 lists them all), and suggests actions for each function of the core. For adversarial threats specifically, NIST AI 100-2e2025, published in March 2025, gives a taxonomy and terminology of attacks and mitigations (<a class="cite" href="#ref-vassilev2025">Vassilev et al., 2025</a>). It classifies attacks on predictive AI into evasion, poisoning and privacy attacks, and attacks on generative AI into poisoning, direct prompting and indirect prompt injection, and it discusses the limitations of existing mitigations. In AI RMF terms, the taxonomy is a tool for the Map function (what can an adversary do to this system?) and the Measure function (which of those attacks has been tested?).</p>
+<h2 id="isoiec-420012023">ISO/IEC 42001:2023</h2>
+<p>ISO/IEC 42001:2023, published in December 2023 and developed by ISO/IEC JTC 1/SC 42, the artificial intelligence subcommittee of the joint technical committee of ISO and IEC, specifies requirements for establishing, implementing, maintaining and continually improving an <em>AI management system</em> within an organization (<a class="cite" href="#ref-iso2023">International Organization for Standardization and International Electrotechnical Commission, 2023</a>). A management system is the set of policies, objectives and processes through which an organization controls an activity. The standard is meant for organizations that provide or use AI-based products or services. Where the AI RMF offers voluntary guidance that an organization adapts, ISO/IEC 42001 states requirements, which makes it a reference against which an organization's processes can be assessed. The two fit together. An organization can use the AI RMF's functions and NIST's profiles to decide what to do about the risks of a particular system, and the management system to show that it does so consistently for all its systems.</p>
+<aside class="note"><p class="note-title">Check your understanding</p><p>A security team has a well-tested malware classifier but no record of who approved its deployment, no defined process for retraining, and no plan for what to do if it starts blocking a business application. Which AI RMF function is weakest, and why does good test performance not compensate?</p></aside>
+
+<details class="answer"><summary>Show the answer</summary><p>Govern is weakest. The missing items are accountability (who approved it and who owns it), lifecycle processes (retraining) and incident response, all of which Govern establishes and the other functions rely on. Good test results belong to Measure and say how the classifier performed on past data. They do not say who will notice when performance changes, who may change the threshold or roll back the model, or how the business will be told, and without those the next false positive on a critical application becomes an unmanaged incident.</p></details>
+
+<h2 id="the-eu-ai-act">The EU AI Act</h2>
+<p>The European Union's Regulation (EU) 2024/1689, the Artificial Intelligence Act, was published in the Official Journal on 12 July 2024 (<a class="cite" href="#ref-eu2024">European Parliament and Council of the European Union, 2024</a>). Unlike the documents above, it is law, binding on providers and deployers of AI systems placed on the market or used in the Union. It takes a risk-based approach that the European Commission summarizes in four levels (<a class="cite" href="#ref-ec2026">European Commission, 2026</a>).</p>
+<p><em>Unacceptable risk.</em> Article 5 prohibits certain practices outright, among them manipulative techniques that materially distort behavior, social scoring, predicting that a person will commit a crime based solely on profiling or personality traits, untargeted scraping of facial images to build recognition databases, and inferring emotions in the workplace and in education except for medical or safety reasons.</p>
+<p><em>High risk.</em> Article 6 makes an AI system high-risk if it is a safety component of a product covered by the Union legislation in Annex I, or is itself such a product, and that product needs third-party conformity assessment, or if it falls into a use case listed in Annex III, which includes biometrics, critical infrastructure, education, employment and workers' management, access to essential private and public services, law enforcement, migration and the administration of justice. An Annex III system escapes the classification if it poses no significant risk of harm, for example because it performs only a narrow procedural or preparatory task, but a system that profiles natural persons is always high-risk. High-risk systems must meet requirements on risk management, data governance, technical documentation, record-keeping, transparency to deployers and human oversight, and Article 15 requires an appropriate level of accuracy, robustness and cybersecurity, including measures against data poisoning, model poisoning, adversarial examples and confidentiality attacks.</p>
+<p><em>Transparency risk.</em> Systems that interact with people or generate content carry disclosure obligations, for example telling people that they are talking to a machine and marking synthetic content.</p>
+<p><em>Minimal or no risk.</em> All other systems fall into this category, which according to the Commission covers the vast majority of AI systems in use and includes spam filters. The Act introduces no specific rules for these systems, although the AI literacy duty of Article 4 applies to providers and deployers of all AI systems (<a class="cite" href="#ref-eu2024">European Parliament and Council of the European Union, 2024</a>; <a class="cite" href="#ref-eu2026">European Parliament and Council of the European Union, 2026</a>).</p>
+<p>Providers of general-purpose AI models, such as the language models of Unit 10, have separate obligations on transparency and copyright, and providers of models that may pose systemic risks must also assess and mitigate those risks.</p>
+<p>The Act applies in stages. Article 113 of the original text set the dates, and Regulation (EU) 2026/1744 of 8 July 2026 (the Digital Omnibus on AI), published in the Official Journal on 24 July 2026, amended some of them (<a class="cite" href="#ref-eu2026">European Parliament and Council of the European Union, 2026</a>). The European Commission's policy page, last updated on 3 August 2026, summarizes the result (<a class="cite" href="#ref-ec2026">European Commission, 2026</a>). The dates in the table below were checked against both regulations and that page on 15 October 2026, and <a href="../unit-11/01-risk-frameworks.html#fig-u11-eu-timeline">Figure 11.2</a> draws them.</p>
+<table>
+<thead>
+<tr>
+<th>Date</th>
+<th>What applies</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 August 2024</td>
+<td>Entry into force, twenty days after publication</td>
+</tr>
+<tr>
+<td>2 February 2025</td>
+<td>Chapters I and II: general provisions, including AI literacy, and the prohibited practices of Article 5</td>
+</tr>
+<tr>
+<td>2 August 2025</td>
+<td>Rules for general-purpose AI models, governance, notified bodies and penalties</td>
+</tr>
+<tr>
+<td>27 July 2026</td>
+<td>Regulation (EU) 2026/1744 enters into force, amending the timeline below</td>
+</tr>
+<tr>
+<td>2 August 2026</td>
+<td>General date of application of the Act, including the transparency rules</td>
+</tr>
+<tr>
+<td>2 December 2026</td>
+<td>Prohibitions added by the 2026 amendment (AI systems that generate or manipulate non-consensual intimate content or child sexual abuse material); marking obligation of Article 50(2) for systems generating synthetic content that were placed on the market before 2 August 2026 (Article 111(4), added by the amendment)</td>
+</tr>
+<tr>
+<td>2 December 2027</td>
+<td>Requirements for high-risk systems in the use cases of Annex III (originally 2 August 2026)</td>
+</tr>
+<tr>
+<td>2 August 2028</td>
+<td>Requirements for high-risk systems that are safety components of products under Annex I (originally 2 August 2027)</td>
+</tr>
+</tbody>
+</table>
+<p>The table lists when obligations start, not when an organization should start preparing. A provider of a high-risk system needs its risk management process, data governance and technical documentation in place, and tested, before the application date.</p>
+<figure id="fig-u11-eu-timeline"><a href="../figures/u11-eu-timeline.svg"><img src="../figures/u11-eu-timeline.svg" alt="Figure 11.2. Application dates of the EU AI Act, Regulation (EU) 2024/1689, as amended by Regulation (EU) 2026/1744. Markers above the line are dates set in the original Article 113; markers below are dates introduced or changed by the 2026 amendment, with arrows from the original high-risk dates to" loading="lazy"></a><figcaption><p><span class="fignum">Figure 11.2.</span> Application dates of the EU AI Act, Regulation (EU) 2024/1689, as amended by Regulation (EU) 2026/1744. Markers above the line are dates set in the original Article 113; markers below are dates introduced or changed by the 2026 amendment, with arrows from the original high-risk dates to the new ones. Dates were checked against the Official Journal texts and the European Commission's AI Act page on 15 October 2026.</p></figcaption></figure>
+
+<h2 id="what-this-means-for-a-security-detector">What this means for a security detector</h2>
+<p>The Act classifies AI systems by their use, so the same model can fall in different categories depending on what it decides and about whom. Its text addresses several security uses directly. Recital 55 states that components intended to be used solely for cybersecurity purposes should not qualify as safety components of critical infrastructure, so an intrusion detector protecting a utility's network is not high-risk merely because the network is critical infrastructure (<a class="cite" href="#ref-eu2024">European Parliament and Council of the European Union, 2024</a>). Annex III lists AI systems that evaluate creditworthiness as high-risk, with the explicit exception of systems used to detect financial fraud, and recital 42 notes that the prohibition on predicting crime by profiling does not touch risk analytics that assess the likelihood of financial fraud by undertakings on the basis of suspicious transactions. Remote biometric identification is high-risk, but Annex III excludes biometric verification whose sole purpose is to confirm that a person is who they claim to be, and recital 54 adds that biometric systems used solely to enable cybersecurity and personal data protection measures should not be considered high-risk.</p>
+<p>Other security uses move in the opposite direction. Insider-threat monitoring that evaluates employees' behavior resembles the Annex III use case of AI systems that monitor and evaluate the performance and behavior of persons in work-related relationships, and if it profiles individuals the derogation of Article 6(3) cannot apply. An insider-threat tool that infers employees' emotions from video or voice would fall under the workplace prohibition of Article 5. Classifying a real system requires the full facts and legal advice; the point here is that a security team cannot assume its tools are exempt because their purpose is protective.</p>
+<p>For most network and malware detectors, the Act imposes no specific obligations, and the frameworks are what structure good practice. The four functions of the AI RMF translate into concrete work that the earlier units developed, as the table below shows for an intrusion detector.</p>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>Questions for an intrusion detector</th>
+<th>Where the course treats it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Govern</td>
+<td>Who owns the detector and its threshold? Who may retrain or roll it back? How are incidents involving it handled and reported?</td>
+<td>Lessons 11.1 and 11.3</td>
+</tr>
+<tr>
+<td>Map</td>
+<td>Which decision does it support (analyst triage or automatic blocking)? Whose traffic and whose accounts does it affect? What can an adversary do to it?</td>
+<td>Lessons 1.1, 7.1 and 10.3</td>
+</tr>
+<tr>
+<td>Measure</td>
+<td>Temporal evaluation, base rate and alert budget, per-family and per-group error rates, robustness to evasion, calibration, drift</td>
+<td>Units 1, 2, 7 and Lesson 11.2</td>
+</tr>
+<tr>
+<td>Manage</td>
+<td>Threshold choice, monitoring after deployment, retraining triggers, rollback, communication with affected users</td>
+<td>Lessons 2.3 and 11.3</td>
+</tr>
+</tbody>
+</table>
+<aside class="note"><p class="note-title">Check your understanding</p><p>An organization uses the same anomaly-detection model in two products. One scores network flows to rank alerts for the security team. The other scores employees' badge, email and file-access activity to flag possible insider threats for the human resources department. Explain why the two can sit in different risk categories under the EU AI Act.</p></aside>
+
+<details class="answer"><summary>Show the answer</summary><p>The Act classifies by use. Scoring network flows for analysts is a cybersecurity use that falls in no Annex III category, and recital 55 states that components used solely for cybersecurity are not safety components of critical infrastructure, so the first product is most likely minimal risk. The second evaluates the behavior of persons in a work-related relationship, which matches an Annex III employment use case, and because it profiles individual employees it cannot use the Article 6(3) derogation. It is therefore likely high-risk, with the requirements on risk management, data governance, documentation, logging, human oversight and accuracy that this implies, from 2 December 2027 under the amended timeline.</p></details>
+
+<h2 id="summary">Summary</h2>
+<p>The AI RMF treats risk as probability combined with consequence and organizes its management into Govern, Map, Measure and Manage, around trustworthiness characteristics of which validity and reliability come first. NIST AI 600-1 profiles the framework for generative AI and NIST AI 100-2e2025 names the adversarial attacks to map and measure, while ISO/IEC 42001:2023 states requirements for the management system that applies such practices across an organization. The EU AI Act is law and classifies AI systems by use, prohibiting a few practices, imposing requirements on high-risk systems and transparency duties on some others, with application dates staged from February 2025 to August 2028 after the 2026 amendment. Most network and malware detectors fall outside its high-risk categories, while systems that monitor employees or identify people can fall inside, and in every case the quantities that the earlier units taught you to measure are the evidence that the frameworks ask for.</p>
+<section class="references"><h2 id="references">References</h2><ol class="refs"><li id="ref-ec2026">European Commission (2026). <i>AI Act</i>. Shaping Europe&#x27;s digital future, policy page, last updated 3 August 2026; accessed 15 October 2026. <a href="https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai">https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai</a></li>
+<li id="ref-eu2024">European Parliament and Council of the European Union (2024). <i>Regulation (EU) 2024/1689 of the European Parliament and of the Council of 13 June 2024 laying down harmonised rules on artificial intelligence and amending Regulations (EC) No 300/2008, (EU) No 167/2013, (EU) No 168/2013, (EU) 2018/858, (EU) 2018/1139 and (EU) 2019/2144 and Directives 2014/90/EU, (EU) 2016/797 and (EU) 2020/1828 (Artificial Intelligence Act)</i>. <i>Official Journal of the European Union, L series</i>. OJ L 2024/1689, 12 July 2024. <a href="http://data.europa.eu/eli/reg/2024/1689/oj">http://data.europa.eu/eli/reg/2024/1689/oj</a></li>
+<li id="ref-eu2026">European Parliament and Council of the European Union (2026). <i>Regulation (EU) 2026/1744 of the European Parliament and of the Council of 8 July 2026 amending Regulations (EU) 2024/1689, (EU) 2018/1139 and (EU) 2023/1230 as regards the simplification of the implementation of harmonised rules on artificial intelligence (Digital Omnibus on AI)</i>. <i>Official Journal of the European Union, L series</i>. OJ L 2026/1744, 24 July 2026. <a href="http://data.europa.eu/eli/reg/2026/1744/oj">http://data.europa.eu/eli/reg/2026/1744/oj</a></li>
+<li id="ref-iso2023">International Organization for Standardization and International Electrotechnical Commission (2023). <i>ISO/IEC 42001:2023 Information technology: Artificial intelligence: Management system</i>. ISO/IEC JTC 1/SC 42. Edition 1, December 2023. <a href="https://www.iso.org/standard/42001">https://www.iso.org/standard/42001</a></li>
+<li id="ref-nist2024">National Institute of Standards and Technology (2024a). <i>Artificial intelligence risk management framework: Generative artificial intelligence profile</i>. National Institute of Standards and Technology. NIST AI 600-1, July 2024. <a href="https://doi.org/10.6028/NIST.AI.600-1">https://doi.org/10.6028/NIST.AI.600-1</a></li>
+<li id="ref-tabassi2023">Tabassi, E. (2023). <i>Artificial intelligence risk management framework (AI RMF 1.0)</i>. National Institute of Standards and Technology. NIST AI 100-1, January 2023. <a href="https://doi.org/10.6028/NIST.AI.100-1">https://doi.org/10.6028/NIST.AI.100-1</a></li>
+<li id="ref-vassilev2025">Vassilev, A., Oprea, A., Fordyce, A., Anderson, H., Davies, X., and Hamin, M. (2025). <i>Adversarial machine learning: A taxonomy and terminology of attacks and mitigations</i>. National Institute of Standards and Technology. NIST AI 100-2e2025, March 2025. <a href="https://doi.org/10.6028/NIST.AI.100-2e2025">https://doi.org/10.6028/NIST.AI.100-2e2025</a></li></ol></section>
+<nav class="pager" aria-label="Course pages"><a href="../index.html">Contents</a>
+<a href="../unit-11/index.html" rel="prev">Previous: Unit 11. Governance, fairness and accountability</a>
+<a href="../unit-11/02-fairness.html" rel="next">Next: Fairness in security decisions</a></nav>
+<footer><p>Text and figures under <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/CONTENT-LICENSE.md">CC BY 4.0</a>, code under the <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/LICENSE">MIT License</a>. To cite this course, see <a href="https://github.com/aalbata/machine-learning-for-cybersecurity#how-to-cite">How to cite</a>.</p></footer>
+</main>
+</body>
+</html>

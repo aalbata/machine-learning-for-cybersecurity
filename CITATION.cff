@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use this course or its materials, please cite it as below."
+title: "Machine Learning for Cybersecurity"
+abstract: "A free, self-paced course on applying machine learning to security problems and on securing machine learning systems, with lessons, runnable labs, exercises and self-check quizzes."
+authors:
+  - family-names: "Al Bataineh"
+    given-names: "Ali"
+    affiliation: "Higher Colleges of Technology, United Arab Emirates"
+    orcid: "https://orcid.org/0000-0001-9530-7950"
+type: software
+version: "1.0.0"
+date-released: "2026-10-15"
+url: "https://aalbata.github.io/machine-learning-for-cybersecurity/"
+repository-code: "https://github.com/aalbata/machine-learning-for-cybersecurity"
+license:
+  - MIT
+  - CC-BY-4.0
+keywords:
+  - machine learning
+  - cybersecurity
+  - intrusion detection
+  - adversarial machine learning
+  - deepfakes
+  - prompt injection
+  - AI governance

@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 4. Clustering and anomaly detection on network flows | Machine Learning for Cybersecurity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+MathJax = {
+  tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  svg: { fontCache: "global" }
+};
+</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<div class="topbar"><a href="../index.html">Machine Learning for Cybersecurity</a><a class="gh" href="https://github.com/aalbata/machine-learning-for-cybersecurity">Source on GitHub</a></div>
+<main id="content">
+<header>
+  <p class="kicker"><a href="index.html">Unit 4</a> &middot; Lab 4</p>
+  <h1>Clustering and anomaly detection on network flows</h1>
+  <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
+</header>
+<div class="labcard"><p class="labcard-kind">Lab 4</p><p class="labcard-title"><a href="../unit-04/lab04-anomaly.html">Clustering and anomaly detection on network flows</a></p><p class="labcard-links"><a href="https://colab.research.google.com/github/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-04/lab04-anomaly.ipynb">Open in Colab</a><a href="../unit-04/lab04-anomaly.html">Read with outputs</a><a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-04/lab04-anomaly.ipynb">Notebook on GitHub</a><span>About 1 minute to run on a laptop CPU</span></p></div><pre class="nbcode"><code># On Google Colab, install the scikit-learn version the course was built with.
+# On your own computer, install requirements.txt instead; this cell then does nothing.
+import subprocess, sys
+if &quot;google.colab&quot; in sys.modules:
+    subprocess.run([sys.executable, &quot;-m&quot;, &quot;pip&quot;, &quot;install&quot;, &quot;-q&quot;, &quot;scikit-learn==1.9.0&quot;], check=True)</code></pre>
+<h1 id="lab-4-clustering-and-anomaly-detection-on-network-flows">Lab 4. Clustering and anomaly detection on network flows</h1>
+<p>This lab applies the unsupervised methods of Unit 4 to the course dataset. Labels are never used to fit anything; they are used only afterwards, to ask what the clusters and the anomaly scores correspond to. It runs in a few minutes on a laptop CPU.</p>
+<p>You will:</p>
+<ol>
+<li>prepare numeric features (log transform and standardization) and split the records by day;</li>
+<li>run k-means for several values of k and compare inertia and silhouette;</li>
+<li>compute the principal components, their explained variance and a 2-D projection;</li>
+<li>run DBSCAN on the projection;</li>
+<li>train an isolation forest, a local outlier factor model and a one-class SVM on days 0 to 9, once on normal records only and once on all records, and score days 10 to 13;</li>
+<li>measure average precision (AP) and precision at k, and look at which benign behaviors receive the highest scores;</li>
+<li>measure recall per attack family at a fixed alert budget.</li>
+</ol>
+<p>The data is synthetic (see <code>data/make_dataset.py</code> and Lesson 1.3).</p>
+<pre class="nbcode"><code>import os
+import warnings
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+from sklearn.cluster import DBSCAN, KMeans
+from sklearn.decomposition import PCA
+from sklearn.ensemble import IsolationForest
+from sklearn.metrics import average_precision_score, silhouette_score
+from sklearn.neighbors import LocalOutlierFactor, NearestNeighbors
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import OneClassSVM
+
+warnings.filterwarnings(&quot;ignore&quot;)
+rng = np.random.default_rng(4)
+
+LOCAL = &quot;../../data/flows.csv&quot;
+URL = &quot;https://raw.githubusercontent.com/aalbata/machine-learning-for-cybersecurity/main/data/flows.csv&quot;
+raw = pd.read_csv(LOCAL if os.path.exists(LOCAL) else URL)
+flows = raw.drop_duplicates().reset_index(drop=True)
+print(f&quot;records: {len(raw):,}; after removing exact duplicates: {len(flows):,}&quot;)</code></pre>
+<pre class="nbout">records: 37,873; after removing exact duplicates: 36,770
+</pre>
+<p>About 3% of the records are exact copies created by collector retransmissions (Lesson 1.3). They are removed first, because a duplicated attack would be counted twice in every metric and a duplicated point distorts density-based methods such as LOF.</p>
+<h2 id="1-features-and-split">1. Features and split</h2>
+<p>The detectors see eleven numeric features. Byte counts, durations and connection counts are heavy-tailed, so we take <code>log1p</code> of them; the rates and the failed-login count are used as they are. The columns <code>label</code>, <code>attack_type</code> and <code>ticket_opened</code> are never features. The first two are the answer, and <code>ticket_opened</code> is filled in after an analyst has looked at the record (target leakage, Lesson 2.2). Identifiers such as <code>src_host</code> and <code>timestamp</code> are also left out.</p>
+<p>Days 0 to 9 are the training period and days 10 to 13 the test period. The scaler is fitted on the training period only.</p>
+<pre class="nbcode"><code>LOG_COLS = [&quot;duration&quot;, &quot;src_bytes&quot;, &quot;dst_bytes&quot;, &quot;packets&quot;, &quot;count&quot;, &quot;srv_count&quot;, &quot;dst_host_count&quot;]
+PLAIN_COLS = [&quot;failed_logins&quot;, &quot;serror_rate&quot;, &quot;rerror_rate&quot;, &quot;same_srv_rate&quot;]
+FEATURES = LOG_COLS + PLAIN_COLS
+
+def features(df):
+    return np.column_stack([np.log1p(df[LOG_COLS].to_numpy(float)), df[PLAIN_COLS].to_numpy(float)])
+
+train_mask = (flows[&quot;day&quot;] &lt;= 9).to_numpy()
+test_mask = ~train_mask
+y = flows[&quot;label&quot;].to_numpy()
+scaler = StandardScaler().fit(features(flows[train_mask]))
+Z = scaler.transform(features(flows))
+Z_train, Z_test = Z[train_mask], Z[test_mask]
+y_train, y_test = y[train_mask], y[test_mask]
+test = flows[test_mask].reset_index(drop=True)
+print(f&quot;training period: {train_mask.sum():,} records, {y_train.sum()} attacks&quot;)
+print(f&quot;test period:     {test_mask.sum():,} records, {y_test.sum()} attacks&quot;)
+print(test.loc[test[&quot;label&quot;] == 1, &quot;attack_type&quot;].value_counts())</code></pre>
+<pre class="nbout">training period: 26,275 records, 608 attacks
+test period:     10,495 records, 432 attacks
+attack_type
+c2beacon      180
+scan           86
+bruteforce     83
+dos            50
+exfil          33
+Name: count, dtype: int64
+</pre>
+<p>The test period contains the <code>c2beacon</code> family, which never occurs in the training period.</p>
+<h2 id="2-k-means-and-the-choice-of-k">2. k-means and the choice of k</h2>
+<p>For each k from 2 to 10 we fit k-means (k-means++ initialization, ten restarts) on the training period and record the inertia (the within-cluster sum of squares) and the silhouette. The silhouette needs all pairwise distances, so it is computed on a random sample of 4,000 training records.</p>
+<pre class="nbcode"><code>ks = list(range(2, 11))
+inertia, silhouette = [], []
+sample = rng.choice(len(Z_train), 4000, replace=False)
+for k in ks:
+    km = KMeans(n_clusters=k, n_init=10, random_state=0).fit(Z_train)
+    inertia.append(float(km.inertia_))
+    silhouette.append(float(silhouette_score(Z_train[sample], km.predict(Z_train[sample]))))
+    print(f&quot;k={k:2d}  inertia {km.inertia_:10.0f}  silhouette {silhouette[-1]:.3f}&quot;)
+best_k = ks[int(np.argmax(silhouette))]
+print(&quot;k with the highest silhouette:&quot;, best_k)
+
+fig, ax = plt.subplots(1, 2, figsize=(9, 3))
+ax[0].plot(ks, inertia, &quot;o-&quot;); ax[0].set_xlabel(&quot;k&quot;); ax[0].set_ylabel(&quot;inertia&quot;)
+ax[1].plot(ks, silhouette, &quot;o-&quot;); ax[1].set_xlabel(&quot;k&quot;); ax[1].set_ylabel(&quot;mean silhouette&quot;)
+plt.tight_layout(); plt.show()</code></pre>
+<pre class="nbout">k= 2  inertia     224647  silhouette 0.349
+</pre>
+<pre class="nbout">k= 3  inertia     185200  silhouette 0.348
+</pre>
+<pre class="nbout">k= 4  inertia     146258  silhouette 0.363
+</pre>
+<pre class="nbout">k= 5  inertia     125542  silhouette 0.367
+</pre>
+<pre class="nbout">k= 6  inertia     107488  silhouette 0.378
+</pre>
+<pre class="nbout">k= 7  inertia      96794  silhouette 0.290
+</pre>
+<pre class="nbout">k= 8  inertia      87552  silhouette 0.306
+</pre>
+<pre class="nbout">k= 9  inertia      81124  silhouette 0.294
+</pre>
+<pre class="nbout">k=10  inertia      75140  silhouette 0.296
+k with the highest silhouette: 6
+</pre>
+<img class="nbimg" src="img/lab04-anomaly-1.png" alt="Plot produced by the cell above" loading="lazy">
+<p>Inertia always falls as k grows, so it cannot pick k by itself; you look for a bend (the elbow). The silhouette has a maximum. Do the clusters at that k correspond to attacks? The next cell describes each cluster by its size, its share of attacks and the most common service.</p>
+<pre class="nbcode"><code>km_best = KMeans(n_clusters=best_k, n_init=10, random_state=0).fit(Z_train)
+tr = flows[train_mask].reset_index(drop=True).assign(cluster=km_best.labels_)
+summary = tr.groupby(&quot;cluster&quot;).agg(records=(&quot;label&quot;, &quot;size&quot;), attack_share=(&quot;label&quot;, &quot;mean&quot;),
+                                     top_service=(&quot;service&quot;, lambda s: s.value_counts().index[0]))
+print(summary.round(3))
+print()
+print(pd.crosstab(tr[&quot;cluster&quot;], tr[&quot;attack_type&quot;]).to_string())
+max_cluster_attack_share = float(summary[&quot;attack_share&quot;].max())
+min_cluster_attack_share = float(summary[&quot;attack_share&quot;].min())
+high = summary.index[summary[&quot;attack_share&quot;] &gt; 0.10]
+in_high = tr[&quot;cluster&quot;].isin(high).to_numpy()
+high_attack_frac = float(tr.loc[in_high, &quot;label&quot;].sum() / tr[&quot;label&quot;].sum())
+high_record_frac = float(in_high.mean())
+print(f&quot;clusters with more than 10% attacks: {len(high)}; they hold {high_attack_frac:.1%} of the training attacks &quot;
+      f&quot;and {high_record_frac:.1%} of the training records&quot;)</code></pre>
+<pre class="nbout">         records  attack_share top_service
+cluster                                   
+0          14526         0.004       https
+1           5542         0.003         dns
+2            610         0.477       other
+3            399         0.188       https
+4            228         0.531         ssh
+5           4970         0.008        smtp
+
+attack_type  bruteforce  dos  exfil  normal  scan
+cluster                                          
+0                     1    0      0   14462    63
+1                    15    0      0    5527     0
+2                     0  110      0     319   181
+3                     0    0     75     324     0
+4                   121    0      0     107     0
+5                    40    0      2    4928     0
+clusters with more than 10% attacks: 3; they hold 80.1% of the training attacks and 4.7% of the training records
+</pre>
+<p>The large clusters follow services (web, DNS, mail and remote administration) and contain few attacks. Most attacks fall into a few small clusters, each dominated by one or two attack families, and none of these clusters is pure. k-means groups records that are close in feature space, so each attack family shares its cluster with the benign records that look most like it; section 8 shows which benign behaviors these are.</p>
+<h2 id="3-principal-components">3. Principal components</h2>
+<p>PCA on the standardized training features gives the share of variance explained by each component. We report the smallest number of components whose cumulative share reaches 90%.</p>
+<pre class="nbcode"><code>pca = PCA().fit(Z_train)
+evr = pca.explained_variance_ratio_
+cum = np.cumsum(evr)
+n90 = int(np.searchsorted(cum, 0.90) + 1)
+for i, (e, c) in enumerate(zip(evr, cum), 1):
+    print(f&quot;PC{i:&lt;2d} {e:.3f}  cumulative {c:.3f}&quot;)
+print(f&quot;smallest number of components reaching 90%: {n90} (cumulative {cum[n90 - 1]:.3f})&quot;)</code></pre>
+<pre class="nbout">PC1  0.340  cumulative 0.340
+PC2  0.188  cumulative 0.528
+PC3  0.135  cumulative 0.663
+PC4  0.091  cumulative 0.754
+PC5  0.081  cumulative 0.835
+PC6  0.044  cumulative 0.879
+PC7  0.043  cumulative 0.922
+PC8  0.038  cumulative 0.960
+PC9  0.030  cumulative 0.990
+PC10 0.009  cumulative 0.999
+PC11 0.001  cumulative 1.000
+smallest number of components reaching 90%: 7 (cumulative 0.922)
+</pre>
+<p>Two components are far from 90%, so the 2-D projection below is a picture of part of the data, not a faithful summary. We draw a random sample of 3,000 training records, colored by label.</p>
+<pre class="nbcode"><code>proj_idx = rng.choice(len(Z_train), 3000, replace=False)
+P2 = pca.transform(Z_train[proj_idx])[:, :2]
+lab2 = y_train[proj_idx]
+fig, ax = plt.subplots(figsize=(6, 4.5))
+ax.scatter(P2[lab2 == 0, 0], P2[lab2 == 0, 1], s=4, alpha=0.4, label=&quot;normal&quot;)
+ax.scatter(P2[lab2 == 1, 0], P2[lab2 == 1, 1], s=10, alpha=0.9, label=&quot;attack&quot;)
+ax.set_xlabel(&quot;PC1&quot;); ax.set_ylabel(&quot;PC2&quot;); ax.legend()
+plt.show()</code></pre>
+<img class="nbimg" src="img/lab04-anomaly-2.png" alt="Plot produced by the cell above" loading="lazy">
+<h2 id="4-dbscan-on-the-projection">4. DBSCAN on the projection</h2>
+<p>DBSCAN needs a radius <code>eps</code> and a minimum number of points <code>min_samples</code>. Following the k-distance heuristic of Ester et al. (1996), we set <code>min_samples=10</code>, compute each point's distance to its 10th nearest neighbor (counting the point itself, as scikit-learn does), and take a high quantile of those distances as <code>eps</code>.</p>
+<pre class="nbcode"><code>min_samples = 10
+nn = NearestNeighbors(n_neighbors=min_samples).fit(P2)
+kdist = np.sort(nn.kneighbors(P2)[0][:, -1])
+eps = float(np.quantile(kdist, 0.95))
+db = DBSCAN(eps=eps, min_samples=min_samples).fit(P2)
+db_labels = db.labels_
+n_db_clusters = int(len(set(db_labels)) - (1 if -1 in db_labels else 0))
+noise = db_labels == -1
+print(f&quot;eps = {eps:.3f}, clusters: {n_db_clusters}, noise points: {noise.sum()} of {len(P2)}&quot;)
+print(f&quot;share of noise among normal records: {noise[lab2 == 0].mean():.3f}&quot;)
+print(f&quot;share of noise among attack records: {noise[lab2 == 1].mean():.3f}&quot;)
+print(f&quot;noise points that are normal: {(noise &amp; (lab2 == 0)).sum()}, attacks: {(noise &amp; (lab2 == 1)).sum()}&quot;)
+dbscan_noise_normal = float(noise[lab2 == 0].mean())
+dbscan_noise_attack = float(noise[lab2 == 1].mean())</code></pre>
+<pre class="nbout">eps = 0.448, clusters: 3, noise points: 92 of 3000
+share of noise among normal records: 0.017
+</pre>
+<pre class="nbout">share of noise among attack records: 0.612
+noise points that are normal: 51, attacks: 41
+</pre>
+<p>Attacks are more likely than normal records to be labeled noise, but most noise points are still normal, because normal records are far more numerous. This pattern returns in every detector below.</p>
+<h2 id="5-three-anomaly-detectors-in-two-training-settings">5. Three anomaly detectors in two training settings</h2>
+<p>In the novelty setting each detector is trained on the normal records of days 0 to 9 only. This assumes someone has labeled the training period, which in practice means it has been reviewed. In the contaminated setting it is trained on all records of days 0 to 9, attacks included, as happens when nobody has reviewed the data. Both are scored on days 10 to 13. For every detector a higher score means more anomalous; we use the negative of scikit-learn's <code>score_samples</code>.</p>
+<p>The training time of the one-class SVM grows at least quadratically with the number of training records, so it is trained on a random sample of 5,000 records in each setting.</p>
+<pre class="nbcode"><code>settings = {&quot;novelty&quot;: train_mask &amp; (y == 0), &quot;contaminated&quot;: train_mask}
+
+def fit_detectors(fit_mask, seed=0):
+    X_fit = Z[fit_mask]
+    local = np.random.default_rng(seed)
+    sub = local.choice(len(X_fit), min(5000, len(X_fit)), replace=False)
+    iso = IsolationForest(n_estimators=200, random_state=seed).fit(X_fit)
+    lof = LocalOutlierFactor(n_neighbors=20, novelty=True).fit(X_fit)
+    ocsvm = OneClassSVM(kernel=&quot;rbf&quot;, gamma=&quot;scale&quot;, nu=0.05).fit(X_fit[sub])
+    return {&quot;isolation forest&quot;: iso, &quot;LOF&quot;: lof, &quot;one-class SVM&quot;: ocsvm}
+
+scores, models = {}, {}
+for setting, mask in settings.items():
+    models[setting] = fit_detectors(mask)
+    for name, m in models[setting].items():
+        scores[(setting, name)] = -m.score_samples(Z_test)
+
+ap = {key: average_precision_score(y_test, s) for key, s in scores.items()}
+table = pd.Series(ap).unstack(0)[[&quot;novelty&quot;, &quot;contaminated&quot;]]
+print(table.round(3))
+print(f&quot;AP of a random ranking (the test base rate): {y_test.mean():.3f}&quot;)</code></pre>
+<pre class="nbout">                  novelty  contaminated
+LOF                 0.471         0.149
+isolation forest    0.384         0.406
+one-class SVM       0.479         0.350
+AP of a random ranking (the test base rate): 0.041
+</pre>
+<p>Compare each row. Contamination of the training data costs some detectors much more than others. LOF compares the density around a point with the density around its training neighbors. When the training data contains attacks of the same kind, a test attack finds those attacks among its neighbors and no longer looks locally sparse; section 9 shows this most clearly for denial of service.</p>
+<h2 id="6-the-contamination-parameter-moves-the-threshold-only">6. The contamination parameter moves the threshold only</h2>
+<p><code>IsolationForest</code> and <code>LocalOutlierFactor</code> take a <code>contamination</code> argument. It does not change the scores; it only sets <code>offset_</code>, the threshold used by <code>predict</code>, so that the given fraction of training records falls below it. The next cell fits the same forest twice with different values.</p>
+<pre class="nbcode"><code>fit_x = Z[settings[&quot;novelty&quot;]]
+iso_auto = IsolationForest(n_estimators=200, random_state=0, contamination=&quot;auto&quot;).fit(fit_x)
+iso_10 = IsolationForest(n_estimators=200, random_state=0, contamination=0.10).fit(fit_x)
+same_scores = bool(np.array_equal(iso_auto.score_samples(Z_test), iso_10.score_samples(Z_test)))
+alerts_auto = int((iso_auto.predict(Z_test) == -1).sum())
+alerts_10 = int((iso_10.predict(Z_test) == -1).sum())
+print(&quot;identical score_samples:&quot;, same_scores)
+print(f&quot;offset_: auto {iso_auto.offset_:.4f}, contamination=0.10 {iso_10.offset_:.4f}&quot;)
+print(f&quot;alerts on the test days: auto {alerts_auto:,}, contamination=0.10 {alerts_10:,}&quot;)</code></pre>
+<pre class="nbout">identical score_samples: True
+offset_: auto -0.5000, contamination=0.10 -0.4890
+alerts on the test days: auto 995, contamination=0.10 1,205
+</pre>
+<p>The ranking, and therefore AP and precision at k, is the same for any value of <code>contamination</code>. Only the number of alerts changes, and it is better chosen from the alert budget than from a guess at the attack rate.</p>
+<h2 id="7-precision-at-k">7. Precision at k</h2>
+<p>An analyst works down the ranked list. Precision at k is the share of attacks among the k highest-scored test records. We compute it for every k from 10 to the number of test attacks; beyond that point it cannot reach 1, because there are not enough attacks to fill the list.</p>
+<pre class="nbcode"><code>n_attacks_test = int(y_test.sum())
+k_grid = np.arange(10, n_attacks_test + 1)
+
+def precision_at_k(score, labels, k_values):
+    hits = np.cumsum(labels[np.argsort(-score, kind=&quot;stable&quot;)])
+    return hits[k_values - 1] / k_values
+
+prec_k = {key: precision_at_k(s, y_test, k_grid) for key, s in scores.items()}
+fig, ax = plt.subplots(figsize=(7, 3.5))
+for (setting, name), p in prec_k.items():
+    if setting == &quot;novelty&quot;:
+        ax.plot(k_grid, p, label=name)
+ax.axhline(y_test.mean(), color=&quot;gray&quot;, ls=&quot;:&quot;, label=&quot;random ranking&quot;)
+ax.set_xlabel(&quot;k (alerts reviewed)&quot;); ax.set_ylabel(&quot;precision at k&quot;); ax.legend()
+plt.show()
+for key, p in prec_k.items():
+    print(f&quot;{key[0]:&lt;13} {key[1]:&lt;17} P@50 {p[50 - 10]:.2f}  P@100 {p[100 - 10]:.2f}  P@{n_attacks_test} {p[-1]:.2f}&quot;)</code></pre>
+<img class="nbimg" src="img/lab04-anomaly-3.png" alt="Plot produced by the cell above" loading="lazy">
+<pre class="nbout">novelty       isolation forest  P@50 0.94  P@100 0.72  P@432 0.43
+novelty       LOF               P@50 1.00  P@100 0.94  P@432 0.45
+novelty       one-class SVM     P@50 1.00  P@100 0.94  P@432 0.49
+contaminated  isolation forest  P@50 0.98  P@100 0.88  P@432 0.44
+contaminated  LOF               P@50 0.46  P@100 0.33  P@432 0.21
+contaminated  one-class SVM     P@50 0.76  P@100 0.68  P@432 0.41
+</pre>
+<h2 id="8-which-benign-behaviors-receive-the-highest-scores">8. Which benign behaviors receive the highest scores?</h2>
+<p>The generator in <code>data/make_dataset.py</code> gives each benign behavior a recognizable signature. Backups run at night from the first six hosts of each site and upload large volumes; the misconfigured service runs on hosts 7 to 9 of each site and never receives bytes back; the IT scanner is host A010 on days 3 and 9; administrators use ssh or rdp. The function below recovers the behavior of each normal record from these columns (labels are used only to restrict it to normal records).</p>
+<pre class="nbcode"><code>def benign_behavior(df):
+    host = df[&quot;src_host&quot;].str[1:].astype(int).to_numpy()
+    svc = df[&quot;service&quot;].to_numpy()
+    night = df[&quot;hour&quot;].isin([0, 1, 2, 3, 4, 23]).to_numpy()
+    out = np.full(len(df), &quot;other&quot;, dtype=object)
+    out[np.isin(svc, [&quot;http&quot;, &quot;https&quot;])] = &quot;web&quot;
+    out[svc == &quot;dns&quot;] = &quot;dns&quot;
+    out[svc == &quot;smtp&quot;] = &quot;mail&quot;
+    out[np.isin(svc, [&quot;ssh&quot;, &quot;rdp&quot;])] = &quot;admin&quot;
+    out[(host &lt;= 6) &amp; night &amp; (df[&quot;src_bytes&quot;].to_numpy() &gt; 1e5)] = &quot;backup&quot;
+    out[(host &gt;= 7) &amp; (host &lt;= 9) &amp; (df[&quot;dst_bytes&quot;].to_numpy() == 0)] = &quot;misconfigured service&quot;
+    scanner = ((df[&quot;src_host&quot;] == &quot;A010&quot;).to_numpy() &amp; df[&quot;day&quot;].isin([3, 9]).to_numpy()
+               &amp; df[&quot;hour&quot;].isin([10, 11, 14]).to_numpy() &amp; (df[&quot;dst_host_count&quot;].to_numpy() &gt;= 100)
+               &amp; (df[&quot;serror_rate&quot;].to_numpy() + df[&quot;rerror_rate&quot;].to_numpy() &gt; 0.3))
+    out[scanner] = &quot;IT scanner&quot;
+    return out
+
+normal_all = flows[flows[&quot;label&quot;] == 0]
+print(pd.Series(benign_behavior(normal_all)).value_counts())
+print()
+print(&quot;IT scanner records by day:&quot;, normal_all[benign_behavior(normal_all) == &quot;IT scanner&quot;][&quot;day&quot;].value_counts().sort_index().to_dict())
+print()
+print(&quot;k-means clusters of section 2 against behavior (training period; attacks by family):&quot;)
+tr_behavior = np.where(tr[&quot;label&quot;] == 1, tr[&quot;attack_type&quot;], benign_behavior(tr))
+print(pd.crosstab(tr[&quot;cluster&quot;], tr_behavior).to_string())</code></pre>
+<pre class="nbout">web                      20735
+dns                       7540
+mail                      4524
+admin                     2093
+backup                     452
+misconfigured service      226
+IT scanner                 160
+Name: count, dtype: int64
+
+IT scanner records by day: {3: 86, 9: 74}
+
+k-means clusters of section 2 against behavior (training period; attacks by family):
+col_0    IT scanner  admin  backup  bruteforce   dns  dos  exfil  mail  misconfigured service  scan    web
+cluster                                                                                                   
+0                 0      0       0           1     0    0      0     0                      0    63  14462
+1                 0      0       0          15  5378    0      0    72                      1     0     76
+2               160      0       0           0     0  110      0     0                    159   181      0
+3                 0      0     324           0     0    0     75     0                      0     0      0
+4                 0    107       0         121     0    0      0     0                      0     0      0
+5                 0   1369       0          40    12    0      2  3194                      0     0    353
+</pre>
+<p>The scanner ran only on days 3 and 9, so it is part of the training period and never appears among the test records. In the novelty setting it is part of what the detectors learn as normal.</p>
+<p>The cross-tabulation shows what the attack-heavy k-means clusters of section 2 contain. Each attack family sits next to the benign behavior it resembles, for example exfiltration next to the nightly backups.</p>
+<p>An analyst who reviews the ranked test records from the top meets the false alarms in order. We look at as many of the first records of each ranking as there are attacks in the test period and count the behaviors behind the false alarms among them. The last column compares each behavior's share of these false alarms with its share of all normal test records; a ratio above 1 means the detector ranks that behavior higher than its frequency alone would explain.</p>
+<pre class="nbcode"><code>test_behavior = np.where(y_test == 1, &quot;attack&quot;, benign_behavior(test))
+normal_share = pd.Series(test_behavior[y_test == 0]).value_counts(normalize=True)
+print(&quot;share of each behavior among normal test records:&quot;)
+print(normal_share.round(4).to_dict())
+print()
+TOP = n_attacks_test
+fa_counts = {}
+for key, s in scores.items():
+    top = np.argsort(-s, kind=&quot;stable&quot;)[:TOP]
+    fa = pd.Series(test_behavior[top][y_test[top] == 0]).value_counts()
+    fa_counts[key] = fa.to_dict()
+    ratio = (fa / fa.sum() / normal_share.reindex(fa.index)).round(1)
+    print(f&quot;{key[0]} / {key[1]}: {int(fa.sum())} false alarms in the top {TOP}&quot;)
+    print(pd.DataFrame({&quot;count&quot;: fa, &quot;ratio to normal share&quot;: ratio}).to_string())
+    print()</code></pre>
+<pre class="nbout">share of each behavior among normal test records:
+{&#x27;web&#x27;: 0.5807, &#x27;dns&#x27;: 0.2137, &#x27;mail&#x27;: 0.125, &#x27;admin&#x27;: 0.0613, &#x27;backup&#x27;: 0.0127, &#x27;misconfigured service&#x27;: 0.0066}
+
+</pre>
+<pre class="nbout">novelty / isolation forest: 245 false alarms in the top 432
+                       count  ratio to normal share
+backup                   124                   39.8
+misconfigured service     66                   41.1
+admin                     49                    3.3
+web                        6                    0.0
+
+novelty / LOF: 239 false alarms in the top 432
+                       count  ratio to normal share
+web                      138                    1.0
+mail                      35                    1.2
+dns                       30                    0.6
+admin                     25                    1.7
+backup                     8                    2.6
+misconfigured service      3                    1.9
+
+novelty / one-class SVM: 219 false alarms in the top 432
+                       count  ratio to normal share
+admin                     87                    6.5
+web                       50                    0.4
+misconfigured service     44                   30.6
+backup                    23                    8.3
+dns                       11                    0.2
+mail                       4                    0.1
+
+contaminated / isolation forest: 243 false alarms in the top 432
+                       count  ratio to normal share
+backup                   125                   40.4
+misconfigured service     66                   41.4
+admin                     45                    3.0
+web                        7                    0.0
+
+contaminated / LOF: 342 false alarms in the top 432
+                       count  ratio to normal share
+web                      200                    1.0
+mail                      46                    1.1
+dns                       41                    0.6
+admin                     40                    1.9
+backup                    12                    2.8
+misconfigured service      3                    1.3
+
+contaminated / one-class SVM: 253 false alarms in the top 432
+                       count  ratio to normal share
+admin                     79                    5.1
+web                       62                    0.4
+misconfigured service     38                   22.9
+mail                      26                    0.8
+backup                    25                    7.8
+dns                       23                    0.4
+
+</pre>
+<p>The false alarms are not a random sample of normal traffic, and each detector has its own preferences. The isolation forest places almost every backup and misconfigured-service record of the test period among its first records, dozens of times more often than their share of normal traffic would suggest (the ratio column). Administrator connections are the largest group among the one-class SVM's false alarms, and it too ranks the misconfigured service far above its share. LOF behaves differently. Its false alarms follow the ordinary mix of web, mail and DNS traffic, probably because the backups form a dense group of their own and are therefore not locally sparse. Each of these behaviors is unusual in some sense, and an anomaly detector measures only how unusual a record is.</p>
+<p>The IT scanner does not appear because it never ran in the test period. It did run in the training period, so in both settings the detectors learned its port-scan-like records as normal.</p>
+<h2 id="9-recall-per-attack-family-at-an-alert-budget">9. Recall per attack family at an alert budget</h2>
+<p>Now fix an alert budget of 25 alerts per day, 100 over the four test days. Which attacks do the 100 highest-scored records contain?</p>
+<pre class="nbcode"><code>BUDGET = 100
+families = sorted(test.loc[test[&quot;label&quot;] == 1, &quot;attack_type&quot;].unique())
+recall_family = {}
+for key, s in scores.items():
+    top = np.zeros(len(s), bool)
+    top[np.argsort(-s, kind=&quot;stable&quot;)[:BUDGET]] = True
+    recall_family[key] = {f: float(top[(test[&quot;attack_type&quot;] == f).to_numpy()].mean()) for f in families}
+rf = pd.DataFrame(recall_family).T
+print(rf.round(2))</code></pre>
+<pre class="nbout">                               bruteforce  c2beacon   dos  exfil  scan
+novelty      isolation forest        0.00      0.00  0.42   0.00  0.59
+             LOF                     0.48      0.06  0.74   0.03  0.07
+             one-class SVM           0.48      0.00  0.72   0.00  0.21
+contaminated isolation forest        0.00      0.00  0.84   0.00  0.53
+             LOF                     0.08      0.13  0.04   0.03  0.00
+             one-class SVM           0.52      0.00  0.22   0.00  0.16
+</pre>
+<p>Recall differs sharply by family and by detector. Denial of service, with its floods of half-open connections, is found by every detector trained on clean data. The <code>c2beacon</code> family is new in the test period, the situation anomaly detection is often said to be made for, yet its small, regular connections resemble ordinary web traffic, and the cell above shows how few of them reach the top 100 of any ranking. Being new in the test period did not make these records unusual in feature space.</p>
+<h2 id="try-this">Try this</h2>
+<ul>
+<li>Add <code>hour</code> as a feature and predict what happens to the backup false alarms. Then run it.</li>
+<li>Remove the IT scanner records from the novelty training set and refit. Does recall on the <code>scan</code> family rise for any detector?</li>
+<li>Change <code>n_neighbors</code> of LOF from 20 to 100 in the contaminated setting. Does the larger neighborhood dilute the training attacks enough to recover AP?</li>
+<li>Set the budget to 25 alerts in total and recompute the per-family recall.</li>
+<li>Fit k-means with k equal to the number of attack families plus one and cross-tabulate the clusters against <code>attack_type</code>.</li>
+</ul>
+<h2 id="results-summary">Results summary</h2>
+<p>These are the numbers quoted in the lesson text, and the data used by the figures.</p>
+<pre class="nbcode"><code>def key_name(setting, name):
+    short = {&quot;isolation forest&quot;: &quot;iforest&quot;, &quot;LOF&quot;: &quot;lof&quot;, &quot;one-class SVM&quot;: &quot;ocsvm&quot;}[name]
+    return f&quot;{short}_{setting}&quot;
+
+results = {
+    &quot;n_records_raw&quot;: int(len(raw)),
+    &quot;n_records&quot;: int(len(flows)),
+    &quot;n_duplicates&quot;: int(len(raw) - len(flows)),
+    &quot;n_train&quot;: int(train_mask.sum()),
+    &quot;n_train_attacks&quot;: int(y_train.sum()),
+    &quot;n_test&quot;: int(test_mask.sum()),
+    &quot;n_test_attacks&quot;: n_attacks_test,
+    &quot;n_test_c2beacon&quot;: int((test[&quot;attack_type&quot;] == &quot;c2beacon&quot;).sum()),
+    &quot;n_test_dos&quot;: int((test[&quot;attack_type&quot;] == &quot;dos&quot;).sum()),
+    &quot;n_test_scan&quot;: int((test[&quot;attack_type&quot;] == &quot;scan&quot;).sum()),
+    &quot;n_test_bruteforce&quot;: int((test[&quot;attack_type&quot;] == &quot;bruteforce&quot;).sum()),
+    &quot;n_test_exfil&quot;: int((test[&quot;attack_type&quot;] == &quot;exfil&quot;).sum()),
+    &quot;test_base_rate&quot;: float(y_test.mean()),
+    &quot;best_k&quot;: int(best_k),
+    &quot;best_silhouette&quot;: float(max(silhouette)),
+    &quot;silhouette_k2&quot;: float(silhouette[0]),
+    &quot;max_cluster_attack_share&quot;: max_cluster_attack_share,
+    &quot;min_cluster_attack_share&quot;: min_cluster_attack_share,
+    &quot;kmeans_high_clusters&quot;: int(len(high)),
+    &quot;kmeans_high_attack_frac&quot;: high_attack_frac,
+    &quot;kmeans_high_record_frac&quot;: high_record_frac,
+    &quot;pca_n90&quot;: n90,
+    &quot;pca_cum_at_n90&quot;: float(cum[n90 - 1]),
+    &quot;pca_cum_at_n90_minus1&quot;: float(cum[n90 - 2]),
+    &quot;pca_evr1&quot;: float(evr[0]),
+    &quot;pca_evr2&quot;: float(evr[1]),
+    &quot;pca_cum2&quot;: float(cum[1]),
+    &quot;dbscan_eps&quot;: eps,
+    &quot;dbscan_min_samples&quot;: min_samples,
+    &quot;dbscan_clusters&quot;: n_db_clusters,
+    &quot;dbscan_noise_normal&quot;: dbscan_noise_normal,
+    &quot;dbscan_noise_attack&quot;: dbscan_noise_attack,
+    &quot;dbscan_noise_points&quot;: int(noise.sum()),
+    &quot;dbscan_noise_normal_n&quot;: int((noise &amp; (lab2 == 0)).sum()),
+    &quot;dbscan_noise_attack_n&quot;: int((noise &amp; (lab2 == 1)).sum()),
+    &quot;proj_n_attacks&quot;: int(lab2.sum()),
+    &quot;if_same_scores&quot;: str(same_scores),
+    &quot;if_offset_auto&quot;: float(iso_auto.offset_),
+    &quot;if_offset_10&quot;: float(iso_10.offset_),
+    &quot;if_alerts_auto&quot;: alerts_auto,
+    &quot;if_alerts_10&quot;: alerts_10,
+    &quot;budget&quot;: BUDGET,
+    &quot;top_reviewed&quot;: TOP,
+    &quot;normal_share_backup&quot;: float(normal_share.get(&quot;backup&quot;, 0)),
+    &quot;n_test_backup&quot;: int((test_behavior == &quot;backup&quot;).sum()),
+    &quot;n_test_misconfig&quot;: int((test_behavior == &quot;misconfigured service&quot;).sum()),
+    &quot;n_test_normal&quot;: int((y_test == 0).sum()),
+    &quot;normal_share_misconfig&quot;: float(normal_share.get(&quot;misconfigured service&quot;, 0)),
+    &quot;normal_share_admin&quot;: float(normal_share.get(&quot;admin&quot;, 0)),
+}
+for (setting, name), v in ap.items():
+    results[&quot;ap_&quot; + key_name(setting, name)] = float(v)
+for (setting, name), p in prec_k.items():
+    kn = key_name(setting, name)
+    results[f&quot;p50_{kn}&quot;] = float(p[50 - 10])
+    results[f&quot;p100_{kn}&quot;] = float(p[100 - 10])
+    results[f&quot;pall_{kn}&quot;] = float(p[-1])
+    fa = fa_counts[(setting, name)]
+    results[f&quot;fa_{kn}&quot;] = int(sum(fa.values()))
+    results[f&quot;fa_backup_{kn}&quot;] = int(fa.get(&quot;backup&quot;, 0))
+    results[f&quot;fa_misconfig_{kn}&quot;] = int(fa.get(&quot;misconfigured service&quot;, 0))
+    results[f&quot;fa_admin_{kn}&quot;] = int(fa.get(&quot;admin&quot;, 0))
+    for f in families:
+        results[f&quot;recall_{f}_{kn}&quot;] = recall_family[(setting, name)][f]
+for k, v in results.items():
+    print(f&quot;{k:&lt;34} {v}&quot;)
+
+export = {
+    &quot;ks&quot;: ks, &quot;inertia&quot;: inertia, &quot;silhouette&quot;: silhouette,
+    &quot;evr&quot;: [float(v) for v in evr], &quot;n90&quot;: n90,
+    &quot;proj&quot;: np.round(P2, 4).tolist(), &quot;proj_label&quot;: [int(v) for v in lab2],
+    &quot;dbscan_label&quot;: [int(v) for v in db_labels],
+    &quot;k_grid&quot;: [int(v) for v in k_grid],
+    &quot;prec_k&quot;: {key_name(*key): [round(float(v), 5) for v in p] for key, p in prec_k.items()},
+    &quot;ap&quot;: {key_name(*key): float(v) for key, v in ap.items()},
+    &quot;false_alarms&quot;: {key_name(*key): {k: int(v) for k, v in d.items()} for key, d in fa_counts.items()},
+    &quot;recall_family&quot;: {key_name(*key): d for key, d in recall_family.items()},
+    &quot;families&quot;: families,
+    &quot;normal_share&quot;: {k: float(v) for k, v in normal_share.items()},
+}
+
+# When the course build runs this notebook, it saves the numbers for the lesson pages.
+if os.environ.get(&quot;COURSE_RESULTS&quot;):
+    import json
+    with open(os.environ[&quot;COURSE_RESULTS&quot;], &quot;w&quot;) as f:
+        json.dump({&quot;results&quot;: results, &quot;data&quot;: export}, f)</code></pre>
+<pre class="nbout">n_records_raw                      37873
+n_records                          36770
+n_duplicates                       1103
+n_train                            26275
+n_train_attacks                    608
+n_test                             10495
+n_test_attacks                     432
+n_test_c2beacon                    180
+n_test_dos                         50
+n_test_scan                        86
+n_test_bruteforce                  83
+n_test_exfil                       33
+test_base_rate                     0.041162458313482614
+best_k                             6
+best_silhouette                    0.37805634904788266
+silhouette_k2                      0.3486594787358801
+max_cluster_attack_share           0.5307017543859649
+min_cluster_attack_share           0.0027066041140382533
+kmeans_high_clusters               3
+kmeans_high_attack_frac            0.8009868421052632
+kmeans_high_record_frac            0.04707897240723121
+pca_n90                            7
+pca_cum_at_n90                     0.9219042050222169
+pca_cum_at_n90_minus1              0.8790457135825618
+pca_evr1                           0.34037847593682063
+pca_evr2                           0.18751117505108986
+pca_cum2                           0.5278896509879105
+dbscan_eps                         0.4483907048277632
+dbscan_min_samples                 10
+dbscan_clusters                    3
+dbscan_noise_normal                0.017388339584043642
+dbscan_noise_attack                0.6119402985074627
+dbscan_noise_points                92
+dbscan_noise_normal_n              51
+dbscan_noise_attack_n              41
+proj_n_attacks                     67
+if_same_scores                     True
+if_offset_auto                     -0.5
+if_offset_10                       -0.48904789825991857
+if_alerts_auto                     995
+if_alerts_10                       1205
+budget                             100
+top_reviewed                       432
+normal_share_backup                0.012719864851435954
+n_test_backup                      128
+n_test_misconfig                   66
+n_test_normal                      10063
+normal_share_misconfig             0.006558680314021664
+normal_share_admin                 0.06131372354168737
+ap_iforest_novelty                 0.3837173539107467
+ap_lof_novelty                     0.4710041558065307
+ap_ocsvm_novelty                   0.47942762051892707
+ap_iforest_contaminated            0.4062713085949329
+ap_lof_contaminated                0.14917305823929491
+ap_ocsvm_contaminated              0.3497234974965128
+p50_iforest_novelty                0.94
+p100_iforest_novelty               0.72
+pall_iforest_novelty               0.43287037037037035
+fa_iforest_novelty                 245
+fa_backup_iforest_novelty          124
+fa_misconfig_iforest_novelty       66
+fa_admin_iforest_novelty           49
+recall_bruteforce_iforest_novelty  0.0
+recall_c2beacon_iforest_novelty    0.0
+recall_dos_iforest_novelty         0.42
+recall_exfil_iforest_novelty       0.0
+recall_scan_iforest_novelty        0.5930232558139535
+p50_lof_novelty                    1.0
+p100_lof_novelty                   0.94
+pall_lof_novelty                   0.44675925925925924
+fa_lof_novelty                     239
+fa_backup_lof_novelty              8
+fa_misconfig_lof_novelty           3
+fa_admin_lof_novelty               25
+recall_bruteforce_lof_novelty      0.4819277108433735
+recall_c2beacon_lof_novelty        0.05555555555555555
+recall_dos_lof_novelty             0.74
+recall_exfil_lof_novelty           0.030303030303030304
+recall_scan_lof_novelty            0.06976744186046512
+p50_ocsvm_novelty                  1.0
+p100_ocsvm_novelty                 0.94
+pall_ocsvm_novelty                 0.4930555555555556
+fa_ocsvm_novelty                   219
+fa_backup_ocsvm_novelty            23
+fa_misconfig_ocsvm_novelty         44
+fa_admin_ocsvm_novelty             87
+recall_bruteforce_ocsvm_novelty    0.4819277108433735
+recall_c2beacon_ocsvm_novelty      0.0
+recall_dos_ocsvm_novelty           0.72
+recall_exfil_ocsvm_novelty         0.0
+recall_scan_ocsvm_novelty          0.20930232558139536
+p50_iforest_contaminated           0.98
+p100_iforest_contaminated          0.88
+pall_iforest_contaminated          0.4375
+fa_iforest_contaminated            243
+fa_backup_iforest_contaminated     125
+fa_misconfig_iforest_contaminated  66
+fa_admin_iforest_contaminated      45
+recall_bruteforce_iforest_contaminated 0.0
+recall_c2beacon_iforest_contaminated 0.0
+recall_dos_iforest_contaminated    0.84
+recall_exfil_iforest_contaminated  0.0
+recall_scan_iforest_contaminated   0.5348837209302325
+p50_lof_contaminated               0.46
+p100_lof_contaminated              0.33
+pall_lof_contaminated              0.20833333333333334
+fa_lof_contaminated                342
+fa_backup_lof_contaminated         12
+fa_misconfig_lof_contaminated      3
+fa_admin_lof_contaminated          40
+recall_bruteforce_lof_contaminated 0.08433734939759036
+recall_c2beacon_lof_contaminated   0.12777777777777777
+recall_dos_lof_contaminated        0.04
+recall_exfil_lof_contaminated      0.030303030303030304
+recall_scan_lof_contaminated       0.0
+p50_ocsvm_contaminated             0.76
+p100_ocsvm_contaminated            0.68
+pall_ocsvm_contaminated            0.41435185185185186
+fa_ocsvm_contaminated              253
+fa_backup_ocsvm_contaminated       25
+fa_misconfig_ocsvm_contaminated    38
+fa_admin_ocsvm_contaminated        79
+recall_bruteforce_ocsvm_contaminated 0.5180722891566265
+recall_c2beacon_ocsvm_contaminated 0.0
+recall_dos_ocsvm_contaminated      0.22
+recall_exfil_ocsvm_contaminated    0.0
+recall_scan_ocsvm_contaminated     0.16279069767441862
+</pre>
+
+<nav class="pager" aria-label="Course pages"><a href="../index.html">Contents</a>
+<a href="../unit-04/03-anomaly-detection.html" rel="prev">Previous: Anomaly detection and the alert budget</a>
+<a href="../unit-04/exercises.html" rel="next">Next: Unit 4 exercises</a></nav>
+<footer><p>Text and figures under <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/CONTENT-LICENSE.md">CC BY 4.0</a>, code under the <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/LICENSE">MIT License</a>. To cite this course, see <a href="https://github.com/aalbata/machine-learning-for-cybersecurity#how-to-cite">How to cite</a>.</p></footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,213 @@
+axelsson2000:
+  type: article
+  authors: ["Axelsson, Stefan"]
+  year: 2000
+  title: "The base-rate fallacy and the difficulty of intrusion detection"
+  venue: "ACM Transactions on Information and System Security"
+  volume: 3
+  issue: 3
+  pages: "186-205"
+  doi: "10.1145/357830.357849"
+
+sommer2010:
+  type: inproceedings
+  authors: ["Sommer, Robin", "Paxson, Vern"]
+  year: 2010
+  title: "Outside the closed world: On using machine learning for network intrusion detection"
+  venue: "2010 IEEE Symposium on Security and Privacy"
+  pages: "305-316"
+  doi: "10.1109/SP.2010.25"
+
+arp2022:
+  type: inproceedings
+  authors: ["Arp, Daniel", "Quiring, Erwin", "Pendlebury, Feargus", "Warnecke, Alexander", "Pierazzi, Fabio", "Wressnegger, Christian", "Cavallaro, Lorenzo", "Rieck, Konrad"]
+  year: 2022
+  title: "Dos and don'ts of machine learning in computer security"
+  venue: "Proceedings of the 31st USENIX Security Symposium"
+  pages: "3971-3988"
+  url: "https://www.usenix.org/conference/usenixsecurity22/presentation/arp"
+
+elkan2001:
+  type: inproceedings
+  authors: ["Elkan, Charles"]
+  year: 2001
+  title: "The foundations of cost-sensitive learning"
+  venue: "Proceedings of the Seventeenth International Joint Conference on Artificial Intelligence (IJCAI)"
+  pages: "973-978"
+  url: "https://www.ijcai.org/Proceedings/01/IJCAI-2001-k.pdf"
+
+mitchell1997:
+  type: book
+  authors: ["Mitchell, Tom M."]
+  year: 1997
+  title: "Machine learning"
+  publisher: "McGraw-Hill"
+
+sahami1998:
+  type: inproceedings
+  authors: ["Sahami, Mehran", "Dumais, Susan", "Heckerman, David", "Horvitz, Eric"]
+  year: 1998
+  title: "A Bayesian approach to filtering junk e-mail"
+  venue: "Learning for Text Categorization: Papers from the 1998 Workshop, AAAI Technical Report WS-98-05"
+  pages: "55-62"
+  url: "https://cdn.aaai.org/Workshops/1998/WS-98-05/WS98-05-009.pdf"
+
+ma2009:
+  type: inproceedings
+  authors: ["Ma, Justin", "Saul, Lawrence K.", "Savage, Stefan", "Voelker, Geoffrey M."]
+  year: 2009
+  title: "Beyond blacklists: Learning to detect malicious web sites from suspicious URLs"
+  venue: "Proceedings of the 15th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining"
+  pages: "1245-1254"
+  doi: "10.1145/1557019.1557153"
+
+kolter2006:
+  type: article
+  authors: ["Kolter, J. Zico", "Maloof, Marcus A."]
+  year: 2006
+  title: "Learning to detect and classify malicious executables in the wild"
+  venue: "Journal of Machine Learning Research"
+  volume: 7
+  pages: "2721-2744"
+  url: "https://www.jmlr.org/papers/v7/kolter06a.html"
+
+bolton2002:
+  type: article
+  authors: ["Bolton, Richard J.", "Hand, David J."]
+  year: 2002
+  title: "Statistical fraud detection: A review"
+  venue: "Statistical Science"
+  volume: 17
+  issue: 3
+  pages: "235-255"
+  doi: "10.1214/ss/1042727940"
+
+tuor2017:
+  type: inproceedings
+  authors: ["Tuor, Aaron", "Kaplan, Samuel", "Hutchinson, Brian", "Nichols, Nicole", "Robinson, Sean"]
+  year: 2017
+  title: "Deep learning for unsupervised insider threat detection in structured cybersecurity data streams"
+  venue: "The AAAI Workshop on Artificial Intelligence for Cyber Security (WS-17-04)"
+  pages: "224-231"
+  publisher: "Association for the Advancement of Artificial Intelligence"
+  note: "Also available as arXiv:1710.00811"
+  url: "https://arxiv.org/abs/1710.00811"
+
+li2018:
+  type: inproceedings
+  authors: ["Li, Zhen", "Zou, Deqing", "Xu, Shouhuai", "Ou, Xinyu", "Jin, Hai", "Wang, Sujuan", "Deng, Zhijun", "Zhong, Yuyi"]
+  year: 2018
+  title: "VulDeePecker: A deep learning-based system for vulnerability detection"
+  venue: "Proceedings of the 2018 Network and Distributed System Security Symposium (NDSS)"
+  doi: "10.14722/ndss.2018.23158"
+
+chakraborty2022:
+  type: article
+  authors: ["Chakraborty, Saikat", "Krishna, Rahul", "Ding, Yangruibo", "Ray, Baishakhi"]
+  year: 2022
+  title: "Deep learning based vulnerability detection: Are we there yet?"
+  venue: "IEEE Transactions on Software Engineering"
+  volume: 48
+  issue: 9
+  pages: "3280-3296"
+  doi: "10.1109/TSE.2021.3087402"
+
+satvat2021:
+  type: inproceedings
+  authors: ["Satvat, Kiavash", "Gjomemo, Rigel", "Venkatakrishnan, V. N."]
+  year: 2021
+  title: "Extractor: Extracting attack behavior from threat reports"
+  venue: "2021 IEEE European Symposium on Security and Privacy (EuroS&P)"
+  pages: "598-615"
+  doi: "10.1109/EuroSP51992.2021.00046"
+
+roesch1999:
+  type: inproceedings
+  authors: ["Roesch, Martin"]
+  year: 1999
+  title: "Snort: Lightweight intrusion detection for networks"
+  venue: "Proceedings of LISA '99, the 13th Systems Administration Conference"
+  pages: "229-238"
+  url: "https://www.usenix.org/legacy/event/lisa99/full_papers/roesch/roesch.pdf"
+
+biggio2018:
+  type: article
+  authors: ["Biggio, Battista", "Roli, Fabio"]
+  year: 2018
+  title: "Wild patterns: Ten years after the rise of adversarial machine learning"
+  venue: "Pattern Recognition"
+  volume: 84
+  pages: "317-331"
+  doi: "10.1016/j.patcog.2018.07.023"
+
+vassilev2025:
+  type: report
+  authors: ["Vassilev, Apostol", "Oprea, Alina", "Fordyce, Alie", "Anderson, Hyrum", "Davies, Xander", "Hamin, Maia"]
+  year: 2025
+  title: "Adversarial machine learning: A taxonomy and terminology of attacks and mitigations"
+  publisher: "National Institute of Standards and Technology"
+  note: "NIST AI 100-2e2025, March 2025"
+  doi: "10.6028/NIST.AI.100-2e2025"
+
+pendlebury2019:
+  type: inproceedings
+  authors: ["Pendlebury, Feargus", "Pierazzi, Fabio", "Jordaney, Roberto", "Kinder, Johannes", "Cavallaro, Lorenzo"]
+  year: 2019
+  title: "TESSERACT: Eliminating experimental bias in malware classification across space and time"
+  venue: "Proceedings of the 28th USENIX Security Symposium"
+  pages: "729-746"
+  url: "https://www.usenix.org/conference/usenixsecurity19/presentation/pendlebury"
+
+tavallaee2009:
+  type: inproceedings
+  authors: ["Tavallaee, Mahbod", "Bagheri, Ebrahim", "Lu, Wei", "Ghorbani, Ali A."]
+  year: 2009
+  title: "A detailed analysis of the KDD CUP 99 data set"
+  venue: "2009 IEEE Symposium on Computational Intelligence for Security and Defense Applications"
+  pages: "1-6"
+  doi: "10.1109/CISDA.2009.5356528"
+
+mchugh2000:
+  type: article
+  authors: ["McHugh, John"]
+  year: 2000
+  title: "Testing intrusion detection systems: A critique of the 1998 and 1999 DARPA intrusion detection system evaluations as performed by Lincoln Laboratory"
+  venue: "ACM Transactions on Information and System Security"
+  volume: 3
+  issue: 4
+  pages: "262-294"
+  doi: "10.1145/382912.382923"
+
+sharafaldin2018:
+  type: inproceedings
+  authors: ["Sharafaldin, Iman", "Habibi Lashkari, Arash", "Ghorbani, Ali A."]
+  year: 2018
+  title: "Toward generating a new intrusion detection dataset and intrusion traffic characterization"
+  venue: "Proceedings of the 4th International Conference on Information Systems Security and Privacy (ICISSP)"
+  pages: "108-116"
+  doi: "10.5220/0006639801080116"
+
+engelen2021:
+  type: inproceedings
+  authors: ["Engelen, Gints", "Rimmer, Vera", "Joosen, Wouter"]
+  year: 2021
+  title: "Troubleshooting an intrusion detection dataset: The CICIDS2017 case study"
+  venue: "2021 IEEE Security and Privacy Workshops (SPW)"
+  pages: "7-12"
+  doi: "10.1109/SPW53761.2021.00009"
+
+anderson2018:
+  type: article
+  authors: ["Anderson, Hyrum S.", "Roth, Phil"]
+  year: 2018
+  title: "EMBER: An open dataset for training static PE malware machine learning models"
+  venue: "arXiv preprint arXiv:1804.04637"
+  url: "https://arxiv.org/abs/1804.04637"
+
+unswnb15:
+  type: web
+  authors: ["{UNSW Canberra}"]
+  year: "n.d."
+  title: "The UNSW-NB15 dataset"
+  note: "Dataset page of the Cyber Range Lab, UNSW Canberra at ADFA, accessed 15 October 2026"
+  url: "https://research.unsw.edu.au/projects/unsw-nb15-dataset"

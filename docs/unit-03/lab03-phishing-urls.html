@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 3b. Detecting phishing URLs from their text | Machine Learning for Cybersecurity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+MathJax = {
+  tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  svg: { fontCache: "global" }
+};
+</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<div class="topbar"><a href="../index.html">Machine Learning for Cybersecurity</a><a class="gh" href="https://github.com/aalbata/machine-learning-for-cybersecurity">Source on GitHub</a></div>
+<main id="content">
+<header>
+  <p class="kicker"><a href="index.html">Unit 3</a> &middot; Lab 3b</p>
+  <h1>Detecting phishing URLs from their text</h1>
+  <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
+</header>
+<div class="labcard"><p class="labcard-kind">Lab 3b</p><p class="labcard-title"><a href="../unit-03/lab03-phishing-urls.html">Detecting phishing URLs from their text</a></p><p class="labcard-links"><a href="https://colab.research.google.com/github/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-03/lab03-phishing-urls.ipynb">Open in Colab</a><a href="../unit-03/lab03-phishing-urls.html">Read with outputs</a><a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-03/lab03-phishing-urls.ipynb">Notebook on GitHub</a><span>About 1 minute to run on a laptop CPU</span></p></div><pre class="nbcode"><code># On Google Colab, install the scikit-learn version the course was built with.
+# On your own computer, install requirements.txt instead; this cell then does nothing.
+import subprocess, sys
+if &quot;google.colab&quot; in sys.modules:
+    subprocess.run([sys.executable, &quot;-m&quot;, &quot;pip&quot;, &quot;install&quot;, &quot;-q&quot;, &quot;scikit-learn==1.9.0&quot;], check=True)</code></pre>
+<h1 id="lab-3b-detecting-phishing-urls-from-their-text">Lab 3b. Detecting phishing URLs from their text</h1>
+<p>This lab classifies URLs as phishing or legitimate using only the characters of the URL. It compares two text models from Unit 3, logistic regression on character n-gram TF-IDF features and multinomial naive Bayes on token counts, shows which n-grams carry the most weight, and examines the URLs that each model gets wrong or nearly wrong. It runs in under a minute on a laptop CPU.</p>
+<p>You will:</p>
+<ol>
+<li>load the URLs and remove exact duplicates;</li>
+<li>build word-token and character n-gram features;</li>
+<li>train and compare the models over five random splits;</li>
+<li>list the n-grams with the largest weights;</li>
+<li>inspect the legitimate URLs with the highest scores and the phishing URLs with the lowest;</li>
+<li>test on a brand that never appears in the training phishing URLs.</li>
+</ol>
+<p>The data is synthetic. <code>data/make_dataset.py</code> builds every URL from templates. Legitimate URLs combine ordinary words and top-level domains, and phishing URLs imitate ten brands with lookalike hosts, hyphenated names, raw IP addresses and login paths. Some legitimate URLs also have login or account pages. Real phishing URLs are far more varied, so the scores here are much higher than you should expect on live data; the point of the lab is the method and the error analysis.</p>
+<pre class="nbcode"><code>import os
+import warnings
+
+import numpy as np
+import pandas as pd
+
+from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import average_precision_score, confusion_matrix
+from sklearn.model_selection import train_test_split
+from sklearn.naive_bayes import MultinomialNB
+from sklearn.pipeline import make_pipeline
+
+warnings.filterwarnings(&quot;ignore&quot;)
+pd.set_option(&quot;display.max_colwidth&quot;, 80)
+
+LOCAL = &quot;../../data/urls.csv&quot;
+URL = &quot;https://raw.githubusercontent.com/aalbata/machine-learning-for-cybersecurity/main/data/urls.csv&quot;
+urls = pd.read_csv(LOCAL if os.path.exists(LOCAL) else URL)
+n_raw = len(urls)
+urls = urls.drop_duplicates(&quot;url&quot;).reset_index(drop=True)
+print(f&quot;{n_raw:,} URLs, {n_raw - len(urls)} exact duplicates removed, {len(urls):,} left&quot;)
+print(f&quot;phishing share: {urls[&#x27;label&#x27;].mean():.2%}&quot;)
+urls.sample(8, random_state=3)</code></pre>
+<pre class="nbout">6,000 URLs, 33 exact duplicates removed, 5,967 left
+phishing share: 9.33%
+</pre>
+<div class="nbtable"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>url</th>
+      <th>label</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>5036</th>
+      <td>https://www.recipes-maps.edu/contact</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>885</th>
+      <td>http://4pple.xyz/account/update</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <th>3019</th>
+      <td>http://health-blog.io/account</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>1094</th>
+      <td>https://www.schoolblog.org/account/1342</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>3543</th>
+      <td>https://www.books-books.edu/help/2510</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>3281</th>
+      <td>https://www.music-blog.edu/login</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>2919</th>
+      <td>https://jobsmarket.net/products</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>2008</th>
+      <td>https://learnmarket.ae/account</td>
+      <td>0</td>
+    </tr>
+  </tbody>
+</table>
+</div></div>
+<h2 id="1-two-ways-to-turn-a-url-into-features">1. Two ways to turn a URL into features</h2>
+<p>A word tokenizer splits the URL at punctuation. Scikit-learn's default token pattern keeps runs of two or more letters, digits or underscores, so it splits <code>paypal-verify.xyz</code> into <code>paypal</code>, <code>verify</code> and <code>xyz</code>, and it drops single characters. Character n-grams instead slide a window of <span class="arithmatex">\(n\)</span> characters along the string, so they also see fragments such as <code>l-ve</code>, <code>.com.</code> or <code>0.1</code>, and they still work when an attacker replaces a letter with a digit.</p>
+<pre class="nbcode"><code>example = [&quot;http://paypa1-verify.xyz/secure/signin?id=482913&quot;]
+words = CountVectorizer().fit(example)
+chars = CountVectorizer(analyzer=&quot;char&quot;, ngram_range=(3, 3)).fit(example)
+print(&quot;word tokens:&quot;, list(words.get_feature_names_out()))
+print(&quot;first character 3-grams:&quot;, list(chars.get_feature_names_out())[:15])
+print(&quot;number of distinct character 3-grams:&quot;, len(chars.get_feature_names_out()))</code></pre>
+<pre class="nbout">word tokens: [&#x27;482913&#x27;, &#x27;http&#x27;, &#x27;id&#x27;, &#x27;paypa1&#x27;, &#x27;secure&#x27;, &#x27;signin&#x27;, &#x27;verify&#x27;, &#x27;xyz&#x27;]
+first character 3-grams: [&#x27;-ve&#x27;, &#x27;.xy&#x27;, &#x27;//p&#x27;, &#x27;/pa&#x27;, &#x27;/se&#x27;, &#x27;/si&#x27;, &#x27;1-v&#x27;, &#x27;291&#x27;, &#x27;482&#x27;, &#x27;829&#x27;, &#x27;913&#x27;, &#x27;://&#x27;, &#x27;=48&#x27;, &#x27;?id&#x27;, &#x27;a1-&#x27;]
+number of distinct character 3-grams: 46
+</pre>
+<h2 id="2-comparing-the-models">2. Comparing the models</h2>
+<p>Four pipelines, each scored over five stratified 70/30 splits:</p>
+<ul>
+<li>logistic regression on TF-IDF weights of character 3- to 5-grams;</li>
+<li>logistic regression on TF-IDF weights of word tokens;</li>
+<li>multinomial naive Bayes on counts of word tokens;</li>
+<li>multinomial naive Bayes on counts of character 3- to 5-grams.</li>
+</ul>
+<p>The vectorizers are inside the pipelines, so the vocabulary and the IDF weights are learned from the training URLs only.</p>
+<pre class="nbcode"><code>def char_tfidf_lr():
+    return make_pipeline(TfidfVectorizer(analyzer=&quot;char&quot;, ngram_range=(3, 5), sublinear_tf=True, min_df=2),
+                         LogisticRegression(C=10, max_iter=3000))
+
+
+PIPES = {
+    &quot;char TF-IDF + logistic regression&quot;: char_tfidf_lr,
+    &quot;word TF-IDF + logistic regression&quot;: lambda: make_pipeline(TfidfVectorizer(), LogisticRegression(C=10, max_iter=3000)),
+    &quot;word counts + multinomial NB&quot;: lambda: make_pipeline(CountVectorizer(), MultinomialNB(alpha=1.0)),
+    &quot;char counts + multinomial NB&quot;: lambda: make_pipeline(CountVectorizer(analyzer=&quot;char&quot;, ngram_range=(3, 5), min_df=2),
+                                                         MultinomialNB(alpha=1.0)),
+}
+rows = []
+for s in range(5):
+    tr, te = train_test_split(urls, test_size=0.3, stratify=urls[&quot;label&quot;], random_state=s)
+    for name, make in PIPES.items():
+        p = make().fit(tr[&quot;url&quot;], tr[&quot;label&quot;]).predict_proba(te[&quot;url&quot;])[:, 1]
+        tn, fp, fn, tp = confusion_matrix(te[&quot;label&quot;], p &gt;= 0.5).ravel()
+        rows.append(dict(model=name, seed=s, ap=average_precision_score(te[&quot;label&quot;], p),
+                         recall=tp / (tp + fn), precision=tp / max(tp + fp, 1), fp=fp, fn=fn))
+runs = pd.DataFrame(rows)
+table = runs.groupby(&quot;model&quot;, sort=False).agg([&quot;mean&quot;, &quot;std&quot;]).drop(columns=&quot;seed&quot;)
+print(table.round(4).to_string())</code></pre>
+<pre class="nbout">                                       ap          recall         precision        fp        fn        
+                                     mean     std    mean     std      mean  std mean  std mean     std
+model                                                                                                  
+char TF-IDF + logistic regression  0.9977  0.0014  0.9641  0.0060       1.0  0.0  0.0  0.0  6.0  1.0000
+word TF-IDF + logistic regression  0.9981  0.0008  0.9641  0.0164       1.0  0.0  0.0  0.0  6.0  2.7386
+word counts + multinomial NB       0.9962  0.0017  0.9593  0.0107       1.0  0.0  0.0  0.0  6.8  1.7889
+char counts + multinomial NB       0.9972  0.0017  0.9808  0.0066       1.0  0.0  0.0  0.0  3.2  1.0954
+</pre>
+<p>All four models separate the classes almost perfectly on this synthetic data, and at the default threshold of 0.5 none of them raises a false alert. Their differences are in recall, and the cell above shows how many phishing URLs each misses.</p>
+<h2 id="3-which-n-grams-carry-the-weight">3. Which n-grams carry the weight?</h2>
+<p>For the character model trained on the first split, the largest positive coefficients point toward phishing and the largest negative ones toward legitimate URLs.</p>
+<pre class="nbcode"><code>tr, te = train_test_split(urls, test_size=0.3, stratify=urls[&quot;label&quot;], random_state=0)
+model = char_tfidf_lr().fit(tr[&quot;url&quot;], tr[&quot;label&quot;])
+vec, clf = model[0], model[-1]
+names = vec.get_feature_names_out()
+w = clf.coef_[0]
+order = np.argsort(w)
+top_phish = [(names[i], float(w[i])) for i in order[::-1][:15]]
+top_legit = [(names[i], float(w[i])) for i in order[:15]]
+print(&quot;toward phishing:  &quot;, &quot;, &quot;.join(f&quot;&#x27;{n}&#x27; {v:.2f}&quot; for n, v in top_phish))
+print(&quot;toward legitimate:&quot;, &quot;, &quot;.join(f&quot;&#x27;{n}&#x27; {v:.2f}&quot; for n, v in top_legit))
+print(&quot;vocabulary size:&quot;, len(names))</code></pre>
+<pre class="nbout">toward phishing:   &#x27;?id=&#x27; 2.81, &#x27;?id&#x27; 2.81, &#x27;id=&#x27; 2.81, &#x27;eri&#x27; 2.75, &#x27;ify&#x27; 2.75, &#x27;veri&#x27; 2.75, &#x27;erify&#x27; 2.75, &#x27;erif&#x27; 2.75, &#x27;rif&#x27; 2.75, &#x27;ver&#x27; 2.75, &#x27;verif&#x27; 2.75, &#x27;rify&#x27; 2.75, &#x27;ex.ph&#x27; 2.62, &#x27;ex.p&#x27; 2.62, &#x27;x.ph&#x27; 2.62
+toward legitimate: &#x27;www.&#x27; -2.84, &#x27;www&#x27; -2.84, &#x27;/ww&#x27; -2.84, &#x27;ww.&#x27; -2.84, &#x27;/www.&#x27; -2.84, &#x27;/www&#x27; -2.84, &#x27;://ww&#x27; -2.84, &#x27;//ww&#x27; -2.84, &#x27;//www&#x27; -2.84, &#x27;//w&#x27; -2.72, &#x27;://w&#x27; -2.72, &#x27;s://w&#x27; -2.53, &#x27;ear&#x27; -1.58, &#x27;.ae/&#x27; -1.57, &#x27;.ae&#x27; -1.57
+vocabulary size: 10572
+</pre>
+<p>N-grams that always occur together, such as the overlapping pieces of <code>verify</code>, receive identical weights, so read the list as a few distinct patterns rather than fifteen. Several of the strongest patterns are artifacts of how the templates were written, for example the <code>?id=</code> query string that only phishing URLs carry and the <code>www.</code> prefix that only legitimate URLs carry. A model trained on real data can learn the same kind of shortcut from the way the data was collected (Arp et al., 2022, call this a spurious correlation), and an attacker who drops the query string or adds <code>www.</code> evades it at no cost. That is why the error analysis below matters.</p>
+<h2 id="4-error-analysis">4. Error analysis</h2>
+<p>Instead of looking only at errors at one threshold, we look at the legitimate URLs with the highest phishing scores (the false alerts you would get first as the threshold is lowered) and the phishing URLs with the lowest scores (the first to be missed as it is raised).</p>
+<pre class="nbcode"><code>te = te.assign(score=model.predict_proba(te[&quot;url&quot;])[:, 1])
+legit_top = te[te[&quot;label&quot;] == 0].sort_values(&quot;score&quot;, ascending=False).head(10)
+phish_low = te[te[&quot;label&quot;] == 1].sort_values(&quot;score&quot;).head(10)
+print(&quot;legitimate URLs with the highest scores&quot;)
+print(legit_top[[&quot;url&quot;, &quot;score&quot;]].to_string(index=False))
+print()
+print(&quot;phishing URLs with the lowest scores&quot;)
+print(phish_low[[&quot;url&quot;, &quot;score&quot;]].to_string(index=False))
+login_words = r&quot;/(login|account|signin)&quot;
+share_login_top = float(legit_top[&quot;url&quot;].str.contains(login_words).mean())
+share_login_all = float(te.loc[te[&quot;label&quot;] == 0, &quot;url&quot;].str.contains(login_words).mean())
+print(f&quot;\nshare with a login, account or signin path: {share_login_top:.0%} of these ten, {share_login_all:.1%} of all legitimate test URLs&quot;)
+tn, fp, fn, tp = confusion_matrix(te[&quot;label&quot;], te[&quot;score&quot;] &gt;= 0.5).ravel()
+print(f&quot;at threshold 0.5 on this split: {fp} false positives, {fn} false negatives out of {tp + fn} phishing URLs&quot;)</code></pre>
+<pre class="nbout">legitimate URLs with the highest scores
+                              url    score
+       http://booksshop.net/login 0.164278
+ https://recipesweather.edu/login 0.125246
+    http://schoolhealth.com/login 0.100814
+        https://jobsshop.io/login 0.098499
+  https://photo-recipes.edu/login 0.084556
+ http://gardennews.com/login/5771 0.083994
+    https://recipesmaps.edu/login 0.080613
+  https://recipestravel.edu/login 0.079348
+http://sports-maps.com/login/4515 0.077251
+  https://photomaps.net/login/603 0.075883
+
+phishing URLs with the lowest scores
+                                      url    score
+            https://sportsschool.ru/login 0.162952
+https://markethealth.edu/chase/login.html 0.301911
+              https://bloglearn.ae/verify 0.350916
+              https://76.87.173.209/login 0.370207
+ https://healthsports.net/login?id=116371 0.401369
+          https://travelcity.online/login 0.483407
+           http://booksbooks.io/index.php 0.506992
+           http://booksblog.edu/index.php 0.537911
+                 https://cut33.com/@login 0.576374
+               http://blognews.live/login 0.615209
+
+share with a login, account or signin path: 100% of these ten, 28.8% of all legitimate test URLs
+at threshold 0.5 on this split: 0 false positives, 6 false negatives out of 167 phishing URLs
+</pre>
+<p>The legitimate URLs that come closest to an alert are pages with login, account or signin paths (the cell prints their share among these ten and among all legitimate test URLs), which the phishing templates also use. The phishing URLs that score lowest are those whose host looks ordinary, such as a host made of two common words with a brand only in the path, or a raw IP address. Lowering the threshold to catch them would first produce false alerts on legitimate login pages.</p>
+<h2 id="5-a-brand-the-model-has-not-seen">5. A brand the model has not seen</h2>
+<p>A detector meets new targets all the time. Here we remove every phishing URL that mentions one brand from the training data and test on those URLs alone, alongside the usual legitimate test URLs.</p>
+<pre class="nbcode"><code>brand = &quot;paypal&quot;
+mentions = urls[&quot;url&quot;].str.contains(brand)
+tr, te = train_test_split(urls, test_size=0.3, stratify=urls[&quot;label&quot;], random_state=0)
+tr_nb = tr[~(mentions.loc[tr.index] &amp; (tr[&quot;label&quot;] == 1))]
+te_brand = te[(te[&quot;label&quot;] == 0) | mentions.loc[te.index]]
+unseen = {}
+for name in [&quot;char TF-IDF + logistic regression&quot;, &quot;word counts + multinomial NB&quot;]:
+    p = PIPES[name]().fit(tr_nb[&quot;url&quot;], tr_nb[&quot;label&quot;]).predict_proba(te_brand[&quot;url&quot;])[:, 1]
+    y = te_brand[&quot;label&quot;].to_numpy()
+    unseen[name] = dict(ap=average_precision_score(y, p), recall=float((p[y == 1] &gt;= 0.5).mean()), n=int(y.sum()))
+    print(f&quot;{name:&lt;36} AP {unseen[name][&#x27;ap&#x27;]:.3f}, recall at 0.5 {unseen[name][&#x27;recall&#x27;]:.3f} on {unseen[name][&#x27;n&#x27;]} unseen-brand phishing URLs&quot;)</code></pre>
+<pre class="nbout">char TF-IDF + logistic regression    AP 1.000, recall at 0.5 1.000 on 8 unseen-brand phishing URLs
+word counts + multinomial NB         AP 1.000, recall at 0.5 1.000 on 8 unseen-brand phishing URLs
+</pre>
+<p>The test set contains only a few phishing URLs for the held-out brand (the cell prints how many), so this is a small test. The models score them well because the templates reuse the same hosting patterns and paths for every brand. Real campaigns change those patterns too, so this is an optimistic test.</p>
+<h2 id="try-this">Try this</h2>
+<ul>
+<li>Change <code>ngram_range</code> to <code>(1, 2)</code> for the character model. Which kinds of URL does it start to miss?</li>
+<li>Set <code>alpha=0.01</code> in the naive Bayes models. What happens to the scores of URLs that contain n-grams never seen in training?</li>
+<li>Hold out a different brand, for example <code>"dhl"</code>, and compare.</li>
+</ul>
+<h2 id="results-summary">Results summary</h2>
+<p>These are the numbers quoted in the lesson text and the data used for the figures.</p>
+<pre class="nbcode"><code>short = {&quot;char TF-IDF + logistic regression&quot;: &quot;char_lr&quot;, &quot;word TF-IDF + logistic regression&quot;: &quot;word_lr&quot;,
+         &quot;word counts + multinomial NB&quot;: &quot;word_nb&quot;, &quot;char counts + multinomial NB&quot;: &quot;char_nb&quot;}
+results = {&quot;n_urls_raw&quot;: int(n_raw), &quot;n_urls&quot;: int(len(urls)), &quot;n_url_duplicates&quot;: int(n_raw - len(urls)),
+           &quot;phish_share&quot;: float(urls[&quot;label&quot;].mean()), &quot;vocab_char&quot;: int(len(names)),
+           &quot;share_login_top10&quot;: share_login_top, &quot;share_login_all&quot;: share_login_all,
+           &quot;fp_split0&quot;: int(fp), &quot;fn_split0&quot;: int(fn), &quot;n_phish_test0&quot;: int(tp + fn)}
+for name, s in short.items():
+    for col in [&quot;ap&quot;, &quot;recall&quot;, &quot;precision&quot;, &quot;fp&quot;, &quot;fn&quot;]:
+        results[f&quot;{col}_{s}&quot;] = float(table.loc[name, (col, &quot;mean&quot;)])
+        results[f&quot;{col}_{s}_sd&quot;] = float(table.loc[name, (col, &quot;std&quot;)])
+for name, s in [(&quot;char TF-IDF + logistic regression&quot;, &quot;char_lr&quot;), (&quot;word counts + multinomial NB&quot;, &quot;word_nb&quot;)]:
+    results[f&quot;unseen_ap_{s}&quot;] = float(unseen[name][&quot;ap&quot;])
+    results[f&quot;unseen_recall_{s}&quot;] = float(unseen[name][&quot;recall&quot;])
+results[&quot;unseen_n&quot;] = int(unseen[&quot;word counts + multinomial NB&quot;][&quot;n&quot;])
+for k_, v in results.items():
+    print(f&quot;{k_:&lt;24} {v}&quot;)
+
+export = {&quot;top_phish&quot;: top_phish, &quot;top_legit&quot;: top_legit,
+          &quot;legit_top&quot;: [[u, float(s)] for u, s in zip(legit_top[&quot;url&quot;], legit_top[&quot;score&quot;])],
+          &quot;phish_low&quot;: [[u, float(s)] for u, s in zip(phish_low[&quot;url&quot;], phish_low[&quot;score&quot;])]}
+
+# When the course build runs this notebook, it saves the numbers for the lesson pages.
+if os.environ.get(&quot;COURSE_RESULTS&quot;):
+    import json
+    with open(os.environ[&quot;COURSE_RESULTS&quot;], &quot;w&quot;) as f:
+        json.dump({&quot;results&quot;: results, &quot;data&quot;: export}, f)</code></pre>
+<pre class="nbout">n_urls_raw               6000
+n_urls                   5967
+n_url_duplicates         33
+phish_share              0.09334674040556394
+vocab_char               10572
+share_login_top10        1.0
+share_login_all          0.2875615763546798
+fp_split0                0
+fn_split0                6
+n_phish_test0            167
+ap_char_lr               0.9977220550067234
+ap_char_lr_sd            0.0014478973079731067
+recall_char_lr           0.9640718562874252
+recall_char_lr_sd        0.0059880239520958105
+precision_char_lr        1.0
+precision_char_lr_sd     0.0
+fp_char_lr               0.0
+fp_char_lr_sd            0.0
+fn_char_lr               6.0
+fn_char_lr_sd            1.0
+ap_word_lr               0.9981194999660259
+ap_word_lr_sd            0.0008065485150803181
+recall_word_lr           0.9640718562874252
+recall_word_lr_sd        0.016398878967220566
+precision_word_lr        1.0
+precision_word_lr_sd     0.0
+fp_word_lr               0.0
+fp_word_lr_sd            0.0
+fn_word_lr               6.0
+fn_word_lr_sd            2.7386127875258306
+ap_word_nb               0.9961883569425798
+ap_word_nb_sd            0.0017491109573900742
+recall_word_nb           0.9592814371257485
+recall_word_nb_sd        0.01071170288622651
+precision_word_nb        1.0
+precision_word_nb_sd     0.0
+fp_word_nb               0.0
+fp_word_nb_sd            0.0
+fn_word_nb               6.8
+fn_word_nb_sd            1.7888543819998317
+ap_char_nb               0.9972218998552753
+ap_char_nb_sd            0.0016739887475073884
+recall_char_nb           0.9808383233532935
+recall_char_nb_sd        0.0065595515868881885
+precision_char_nb        1.0
+precision_char_nb_sd     0.0
+fp_char_nb               0.0
+fp_char_nb_sd            0.0
+fn_char_nb               3.2
+fn_char_nb_sd            1.0954451150103321
+unseen_ap_char_lr        1.0
+unseen_recall_char_lr    1.0
+unseen_ap_word_nb        1.0
+unseen_recall_word_nb    1.0
+unseen_n                 8
+</pre>
+
+<nav class="pager" aria-label="Course pages"><a href="../index.html">Contents</a>
+<a href="../unit-03/lab03-models.html" rel="prev">Previous: Lab 3a. Comparing classifiers on a time-ordered split</a>
+<a href="../unit-03/exercises.html" rel="next">Next: Unit 3 exercises</a></nav>
+<footer><p>Text and figures under <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/CONTENT-LICENSE.md">CC BY 4.0</a>, code under the <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/LICENSE">MIT License</a>. To cite this course, see <a href="https://github.com/aalbata/machine-learning-for-cybersecurity#how-to-cite">How to cite</a>.</p></footer>
+</main>
+</body>
+</html>

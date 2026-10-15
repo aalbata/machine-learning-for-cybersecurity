@@ -1,0 +1,89 @@
+- q: "Which of these preparation steps may be applied to the whole dataset before it is split into training and test sets?"
+  options:
+    - "Replacing missing byte counts with the median of the column"
+    - "Removing rows that are exact duplicates of another row"
+    - "Standardizing every numeric column to mean 0 and standard deviation 1"
+    - "Removing outliers more than three standard deviations from the column mean"
+  answer: 1
+  explain: "Deduplication decides about each row without estimating any statistic, so it cannot let the test set shape the training data, and doing it first keeps copies of test rows out of training. The median, the scaling constants and the outlier rule all learn statistics from the data, so they must be fitted on the training set only. The outlier rule is tempting because it looks like cleaning, but Arp et al. (2022) give exactly this case as an example of selective snooping."
+
+- q: "A colleague says frequency encoding of a categorical feature (replacing each category by its share of training rows) leaks the label. Is that right?"
+  options:
+    - "Yes, because rare categories are more often attacks"
+    - "Yes, unless the encoding is cross-fitted"
+    - "No, frequency encoding uses no labels, although the shares should still be computed on training data"
+    - "No, and the shares may be computed on all data because they do not use labels"
+  answer: 2
+  explain: "Frequency encoding counts categories and never looks at the label, so it cannot leak the label. It is still a statistic learned from data, so the shares belong to the fitted pipeline and are computed on the training data. Rare categories may well be more often attacks, but that is a real signal the encoding captures, not leakage; target encoding, which does use labels, is the one that needs cross-fitting."
+
+- q: "A detector ranks 4 attacks and 6 normal records. The attacks are at ranks 1, 2, 4 and 8. What is its AUC?"
+  options:
+    - "0.75"
+    - "0.81"
+    - "0.79"
+    - "0.67"
+  answer: 2
+  explain: "The numbers of normal records ranked below the four attacks are 6, 6, 5 and 2, a total of 19 of the 24 attack-normal pairs, so AUC = 19/24 ≈ 0.79. The value 0.81 is the average precision of the same ranking, (1 + 1 + 3/4 + 4/8)/4 = 0.8125, which is easy to confuse with the AUC."
+
+- q: "Precision at the ranks of the three attacks in a ranked test set is 1, 2/3 and 1/2. What is the average precision as scikit-learn computes it?"
+  options:
+    - "0.722"
+    - "0.667"
+    - "0.678"
+    - "0.500"
+  answer: 0
+  explain: "With distinct scores, AP is the mean of the precision values at the ranks of the attacks, (1 + 2/3 + 1/2)/3 = 0.722, which is the step-wise sum that defines AP in Lesson 2.3. A trapezoidal area under the precision-recall points gives a different number (0.678 for the worked example of Lesson 2.3), and Davis and Goadrich (2006) show that linear interpolation in precision-recall space is incorrect."
+
+- q: "Two papers report AP for intrusion detectors on different datasets, 0.45 on a dataset with 30% attacks and 0.25 on a dataset with 0.5% attacks. What can you conclude?"
+  options:
+    - "The first detector ranks attacks better, because its AP is higher"
+    - "Nothing about relative ranking quality from AP alone, because AP depends on the base rate"
+    - "The second detector is better, because AP rises when attacks are rare"
+    - "Both are poor, because AP below 0.5 is worse than random"
+  answer: 1
+  explain: "A random ranking has AP about equal to the base rate, so 0.45 at 30% attacks is modest while 0.25 at 0.5% attacks is fifty times the random baseline. AP values computed at different base rates cannot be compared; ROC curves, which do not depend on the base rate, or AP recomputed at a common base rate, can. AP is not compared with 0.5, because the random baseline of AP is the base rate, not one half."
+
+- q: "Which statement about ROC and precision-recall curves is correct?"
+  options:
+    - "The ROC curve is untrustworthy when attacks are rare and should not be reported"
+    - "If one detector's ROC curve lies above another's everywhere, its precision-recall curve can still lie below"
+    - "The ROC curve does not change with the base rate, while the precision-recall curve does, which makes the latter more informative about analyst workload under imbalance"
+    - "AP is the area under the ROC curve weighted by the base rate"
+  answer: 2
+  explain: "True and false positive rates are computed within each class, so the ROC curve is invariant to the class mix (Fawcett, 2006), while precision mixes the classes. Davis and Goadrich (2006) proved that one curve dominates in ROC space if and only if it dominates in precision-recall space, so the second option is false, and the ROC curve is not untrustworthy; it simply hides the effect of the base rate on the share of real alerts."
+
+- q: "Analysts can investigate 25 alerts per day. A detector is evaluated on 6 test days. Which threshold meets the budget exactly on those days?"
+  options:
+    - "The score of the 25th highest record on each day separately, averaged"
+    - "The score of the 150th highest record over the six days"
+    - "The threshold at which the false positive rate equals 25 divided by the number of normal records"
+    - "0.5, as long as the model is calibrated"
+  answer: 1
+  explain: "A budget of 25 per day over 6 days is k = 150 alerts, so the threshold is the score of the 150th highest record. Setting it on the test days shows what the ranking can do within the budget; in deployment the threshold must be set on earlier data and the daily count monitored. The false-positive-rate option ignores the true alerts, which also consume the budget."
+
+- q: "A logistic regression trained with class_weight='balanced' outputs 0.8 for a connection. The real base rate is 1%. Using Elkan's Theorem 2 with b = 0.5, what is the corrected probability, approximately?"
+  options:
+    - "0.80"
+    - "0.008"
+    - "0.20"
+    - "0.039"
+  answer: 3
+  explain: "In odds form, p'/(1-p') = (p/(1-p)) · (b'/(1-b')) / (b/(1-b)) = 4 · (0.01/0.99) / 1 ≈ 0.0404, so p' ≈ 0.039. Leaving the output at 0.8 ignores that the balanced model was fitted as if half of all records were attacks. Multiplying 0.8 by the base rate (giving 0.008) is not Bayes' rule, because it ignores how the normal class's share changes too."
+
+- q: "In Lab 2, fitting the scaler on all fourteen days instead of on the training days changed the logistic regression's AP by {{res:lab02-leakage.ap_scaler_diff:+.4f}}, while target-encoding a random identifier on all days raised the gradient boosting detector's AP substantially. Why the difference?"
+  options:
+    - "The scaler learns only a mean and a standard deviation per column, while the target encoder copies part of the test labels into the features"
+    - "Logistic regression is immune to leakage, while gradient boosting is not"
+    - "The scaler was fitted with cross-fitting, while the encoder was not"
+    - "The test days have no missing values, so the scaler cannot leak"
+  answer: 0
+  explain: "A mean and a standard deviation summarize the test rows weakly and barely move when they are added, and a rescaling affects a logistic regression only through its penalty. A target encoding computed on all days stores, for each identifier, the average label of rows that include the test rows themselves, so the test features contain test labels. Logistic regression is not immune to leakage, as the ticket_opened experiment in the same lab shows."
+
+- q: "Which split best estimates how a network detector will perform after deployment when new attack tools keep appearing?"
+  options:
+    - "Stratified ten-fold cross-validation over all records"
+    - "A random 70/30 split after removing duplicates"
+    - "Training on earlier days and testing on later days, with hyperparameters chosen on a validation period at the end of the training days"
+    - "Training on later days and testing on earlier days, so the model sees the newest attacks"
+  answer: 2
+  explain: "Deployment means learning from the past and being judged on the future, including families absent from training, as c2beacon is in the course data. Temporal training consistency is the first constraint of Pendlebury et al. (2019). Random splits and ordinary cross-validation mix past and future and let near-copies of test attacks into training, which inflates the score; training on later data and testing on earlier data uses future knowledge."

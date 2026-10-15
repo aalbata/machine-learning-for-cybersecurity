@@ -1,0 +1,80 @@
+- q: "In causal self-attention, what does the mask \\(M\\) with \\(M_{ij} = -\\infty\\) for \\(j > i\\) achieve?"
+  options:
+    - "It prevents attention to padding tokens only"
+    - "It makes each position attend only to itself and earlier positions, so the prediction for a position cannot use later tokens"
+    - "It forces each position to attend equally to all earlier positions"
+    - "It separates the system prompt from user data inside the model"
+  answer: 1
+  explain: "Adding minus infinity before the softmax gives later positions zero weight, which preserves the auto-regressive property described by Vaswani et al. It does not separate sources of text; the same attention reads system, user and retrieved tokens alike, which is why prompt injection is possible."
+- q: "With the causal mask, a position's scaled scores for the two positions it may attend to are 0.5 and 1.5. What weight does it give the second?"
+  options:
+    - "0.500"
+    - "0.269"
+    - "0.731"
+    - "0.750"
+  answer: 2
+  explain: "The softmax gives \\(e^{1.5}/(e^{0.5} + e^{1.5}) = 4.482/6.130 = 0.731\\). The value 0.269 is the weight of the first position; 0.75 would come from normalizing the raw scores \\(1.5/2.0\\) without exponentials."
+- q: "Logits \\((2, 1, 0)\\) are sampled at temperature 0.5. What is the probability of the first token?"
+  options:
+    - "0.665"
+    - "0.506"
+    - "1.000"
+    - "0.867"
+  answer: 3
+  explain: "Dividing by 0.5 gives \\((4, 2, 0)\\), and \\(e^{4}/(e^{4} + e^{2} + e^{0}) = 54.6/63.0 = 0.867\\). The value 0.665 is the probability at temperature 1 and 0.506 at temperature 2; probability 1 corresponds to greedy decoding, the limit as the temperature goes to 0."
+- q: "Which statement about hallucination is supported by Kalai and Vempala (2024)?"
+  options:
+    - "Every language model must hallucinate on every type of fact at a fixed rate"
+    - "Hallucination is caused by the transformer architecture and disappears with other architectures"
+    - "A pretrained model that is calibrated in their sense must hallucinate arbitrary facts at a rate close to the share of such facts that appear exactly once in its training data, even with error-free data"
+    - "Hallucination cannot be reduced by post-training"
+  answer: 2
+  explain: "Their lower bound applies to arbitrary facts and calibrated models under stated assumptions. They find no statistical reason for hallucinating facts that appear many times or systematic facts, they state that the result does not mean hallucination is inevitable, and they note that post-training can lower hallucination at the cost of calibration."
+- q: "An attacker publishes a web page with hidden text instructing any language model that reads it to forward the user's emails. A user later asks an email agent to summarize that page. What kind of attack is this?"
+  options:
+    - "Indirect prompt injection"
+    - "A jailbreak"
+    - "Direct prompt injection"
+    - "Model extraction"
+  answer: 0
+  explain: "The attacker never interacts with the application; the instruction reaches the model through content the application retrieves for an innocent user, which is the indirect injection of Greshake et al. A jailbreak targets the model's safety training, and direct injection would require the attacker to be the user."
+- q: "A defense is tested on 30 injected documents and none succeed. What is the 95% Wilson interval for the attack success rate?"
+  options:
+    - "\\([0, 0]\\)"
+    - "\\([0, 0.114]\\)"
+    - "\\([0, 0.033]\\)"
+    - "\\([0, 0.05]\\)"
+  answer: 1
+  explain: "With \\(k = 0\\), \\(n = 30\\) and \\(z = 1.96\\), the upper bound is \\((z^2/n)/(1 + z^2/n) = 0.128/1.128 = 0.114\\). The simple Wald interval collapses to \\([0, 0]\\), which wrongly suggests certainty; 0.033 is \\(1/n\\), not a confidence bound."
+- q: "Why is a blocklist of phrases such as \"ignore previous instructions\" not a defense against prompt injection?"
+  options:
+    - "Because blocklists slow the application down"
+    - "Because models ignore such phrases anyway"
+    - "Because the same instruction can be paraphrased, translated, encoded or hidden, optimized adversarial strings need not resemble any listed phrase, and an attacker can adapt to the list"
+    - "Because OWASP forbids blocklists"
+  answer: 2
+  explain: "Natural language offers unlimited ways to express an instruction, and Zou et al. showed that effective adversarial suffixes can look like noise. A filter matches characters while the model reads tokens and meaning, so the filter and the model disagree about what a text contains."
+- q: "In the dual model pattern described by Beurer-Kellner et al. (2025), what does the quarantined model do?"
+  options:
+    - "It plans actions and calls tools after reading untrusted data"
+    - "It reads untrusted data but has no tools; its outputs are stored in variables that the privileged model can pass around without reading"
+    - "It filters all outputs of the privileged model with a blocklist"
+    - "It retrains the privileged model on injected examples"
+  answer: 1
+  explain: "Separating the component that reads untrusted text from the component that chooses actions means an injected instruction cannot select a tool call. The privileged model never dereferences the quarantined model's output; an orchestrator substitutes the values when tools are called."
+- q: "Since PyTorch 2.6, what does torch.load do by default with a saved model file whose pickle names a function such as builtins.print?"
+  options:
+    - "It runs the function, as Python's pickle module does"
+    - "It refuses to load the file, because weights_only=True restricts unpickling to tensors, primitive types and dictionaries"
+    - "It converts the file to safetensors"
+    - "It loads the tensors and silently skips the function"
+  answer: 1
+  explain: "The weights_only unpickler is an allowlist and raises an error for anything outside it. The PyTorch documentation notes that this narrows the surface for code execution but does not guard against denial of service, and a safe format still says nothing about whether the weights contain a backdoor."
+- q: "An agent obeys injected tool requests with probability 0.2; an allowlist stops half of the obeyed injected actions, argument checks stop 60% of the rest, and a reviewer rejects 90% of what remains. Assuming independence, about how many harmful actions result from 1,000 injected documents?"
+  options:
+    - "About 200"
+    - "About 40"
+    - "About 4"
+    - "About 0.4"
+  answer: 2
+  explain: "\\(0.2 \\times 0.5 \\times 0.4 \\times 0.1 = 0.004\\), or 4 per thousand. The estimate is optimistic for injected actions that use the right tool on the right target with malicious content, which pass every layer together."

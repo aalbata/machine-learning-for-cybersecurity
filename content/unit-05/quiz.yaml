@@ -1,0 +1,89 @@
+- q: "A network has three layers with no activation functions between them. What function of the input \\(x\\) can it represent?"
+  options:
+    - "Any continuous function, because it has hidden layers."
+    - "Only an affine map \\(Ax + c\\), the same class as a single layer."
+    - "Only a straight line through the origin."
+    - "Any piecewise linear function with up to three pieces."
+  answer: 1
+  explain: "The composition of affine maps is affine, \\(W_2(W_1 x + b_1) + b_2 = (W_2 W_1)x + (W_2 b_1 + b_2)\\), and the same holds for any number of layers. The result has an offset, so it is not restricted to maps through the origin, and it is a straight line only when input and output are one-dimensional. Nonlinear activations are needed for hidden layers to add expressive power."
+
+- q: "For a sigmoid output \\(p = \\sigma(a)\\) with binary cross-entropy loss, what is \\(\\partial \\ell / \\partial a\\) for a record with label \\(y = 1\\) and \\(p = 0.8\\)?"
+  options:
+    - "0.2"
+    - "-0.2"
+    - "-1.25"
+    - "0.16"
+  answer: 1
+  explain: "\\(\\partial \\ell/\\partial a = p - y = 0.8 - 1 = -0.2\\). The value -1.25 is \\(\\partial \\ell/\\partial p = -1/p\\) before multiplying by \\(\\sigma'(a) = p(1-p) = 0.16\\); the product of the two is again -0.2. The negative sign means that increasing the logit lowers the loss."
+
+- q: "Which statement best describes backpropagation?"
+  options:
+    - "It is the rule that adjusts each weight in proportion to its error."
+    - "It is a method that propagates the training labels backward to the hidden units, which then act as targets."
+    - "It is a second-order method that computes the Hessian of the loss."
+    - "It is a method for computing the gradient of the loss with respect to every parameter by applying the chain rule backward through the network."
+  answer: 3
+  explain: "Backpropagation computes gradients and changes no weight; the update is a separate step performed by SGD, Adam or another optimizer. Rumelhart, Hinton and Williams used the term for their whole learning procedure, but modern usage, as in Goodfellow, Bengio and Courville, reserves it for the gradient computation. It uses first derivatives only."
+
+- q: "In a ReLU network, a hidden unit has pre-activation \\(z = -0.4\\) for a training record. What is the gradient of the loss with respect to that unit's incoming weights, for this record?"
+  options:
+    - "Zero, because the ReLU derivative is zero for negative pre-activations."
+    - "The same as if \\(z\\) were positive, because ReLU is linear."
+    - "Negative, because \\(z\\) is negative."
+    - "Undefined, because ReLU is not differentiable."
+  answer: 0
+  explain: "For \\(z < 0\\), ReLU outputs 0 and its derivative is 0, so \\(\\partial \\ell/\\partial z = 0\\) and every incoming weight and the bias receive zero gradient from this record. ReLU is piecewise linear, not linear, and it is non-differentiable only at exactly \\(z = 0\\), where software uses 0. A unit that is negative for every record never learns (a dead unit)."
+
+- q: "What does the universal approximation theorem of Cybenko (1989) guarantee?"
+  options:
+    - "That gradient descent finds weights approximating any continuous function on the unit cube."
+    - "That a network with one hidden layer of a fixed size can approximate any function."
+    - "That for every continuous function on the unit cube and every tolerance, some network with one hidden layer of sigmoidal units approximates it within that tolerance everywhere on the cube."
+    - "That deep networks generalize better than shallow ones."
+  answer: 2
+  explain: "The theorem is an existence result. It says nothing about how many hidden units are needed (possibly very many), whether training will find the weights, or whether the result generalizes from a finite sample. The most tempting wrong answer, that gradient descent finds the approximation, confuses representation with learning."
+
+- q: "A training set has 10,000 records and the mini-batch size is 256. How many iterations does one epoch have?"
+  options:
+    - "39"
+    - "39.0625"
+    - "40"
+    - "256"
+  answer: 2
+  explain: "An epoch has \\(\\lceil N/B \\rceil = \\lceil 39.0625 \\rceil = 40\\) iterations, 39 full batches and one batch of 16 records. The number of iterations is an integer, and \\(N/B\\) without rounding up ignores the last, smaller batch."
+
+- q: "With plain gradient descent, learning rate \\(\\eta = 0.1\\) and L2 weight decay \\(\\lambda = 0.05\\), by what factor is every weight multiplied before the gradient step?"
+  options:
+    - "0.95"
+    - "0.995"
+    - "1.005"
+    - "0.9975"
+  answer: 1
+  explain: "The update \\(\\theta \\leftarrow \\theta - \\eta(g + \\lambda\\theta) = (1 - \\eta\\lambda)\\theta - \\eta g\\) shrinks each weight by \\(1 - 0.1 \\times 0.05 = 0.995\\). The value 0.95 is \\(1 - \\lambda\\), which forgets the learning rate. For Adam, adding the penalty to the gradient is not equivalent to this shrinkage, which is why AdamW decouples the decay."
+
+- q: "In scikit-learn's MLPClassifier with the default adam solver, what do max_iter and loss_curve_ count?"
+  options:
+    - "max_iter counts epochs and loss_curve_ has one value per epoch."
+    - "Both count mini-batch iterations."
+    - "max_iter counts epochs and loss_curve_ has one value per mini-batch."
+    - "max_iter counts mini-batches and loss_curve_ has one value per epoch."
+  answer: 0
+  explain: "For the stochastic solvers, max_iter is the maximum number of epochs, and loss_curve_ records the average training loss once per epoch, so a plot of it belongs on an epoch axis. The class supports L2 regularization through alpha and early stopping, and has no dropout."
+
+- q: "Training a detector with pos_weight equal to the ratio of normal to attack records leaves its test AP almost unchanged but raises the number of alerts at a probability threshold of 0.5 by more than a third. What is the most accurate explanation?"
+  options:
+    - "Weighting improved the ranking, so more attacks are found at the same false positive rate."
+    - "Weighting made the probabilities better calibrated for the true base rate."
+    - "Weighting caused overfitting to the attacks."
+    - "Weighting mainly shifts the predicted probabilities of attack-like records upward, which acts like lowering the threshold; the order of the scores changes little."
+  answer: 3
+  explain: "AP depends only on the ranking, which weighting barely changes, while a fixed threshold of 0.5 now admits many more records because their probabilities were inflated. The weighted probabilities are less calibrated, not more, for the real base rate. When the threshold is set from an alert budget, weighting rarely matters."
+
+- q: "An autoencoder with layers of 11, 6, 3, 6 and 11 units and no activation functions is trained to convergence with squared error. What does it compute?"
+  options:
+    - "A nonlinear manifold approximation that improves on PCA."
+    - "The projection onto the first six principal components."
+    - "Essentially the reconstruction of three-component PCA, the projection onto the subspace of the first three principal components."
+    - "The identity map, because the decoder mirrors the encoder."
+  answer: 2
+  explain: "Without activations the network is an affine map of rank at most 3, the width of the bottleneck, and by Baldi and Hornik (1989) the squared-error optimum is the projection onto the leading three-dimensional principal subspace. The extra layers add parameters, not expressive power. It cannot be the identity, because a rank-3 map cannot reproduce 11-dimensional data exactly."

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unit 4 exercises | Machine Learning for Cybersecurity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+MathJax = {
+  tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  svg: { fontCache: "global" }
+};
+</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<div class="topbar"><a href="../index.html">Machine Learning for Cybersecurity</a><a class="gh" href="https://github.com/aalbata/machine-learning-for-cybersecurity">Source on GitHub</a></div>
+<main id="content">
+<header>
+  <p class="kicker"><a href="index.html">Unit 4</a> &middot; Exercises</p>
+  <h1>Unit 4 exercises</h1>
+  <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
+</header>
+<p>These exercises practice the calculations of Unit 4, connect them to Lab 4, and ask you to design an anomaly detection deployment. Try each one before opening the solution.</p>
+<h2 id="exercise-1-lloyds-algorithm-by-hand">Exercise 1. Lloyd's algorithm by hand</h2>
+<p>Six records are (0, 0), (1, 0), (0, 1), (5, 5), (6, 5) and (5, 6). Run k-means with <span class="arithmatex">\(k = 2\)</span> from the initial centers <span class="arithmatex">\(\mu_1 = (0, 0)\)</span> and <span class="arithmatex">\(\mu_2 = (1, 0)\)</span>. Give the clusters, the centers and the objective <span class="arithmatex">\(J\)</span> of equation \eqref{eq:ex-kmeans} after each step, and say when the algorithm stops.</p>
+<div class="arithmatex">\[
+J = \sum_{i} \lVert x_i - \mu_{c(i)} \rVert^2 \label{eq:ex-kmeans}
+\]</div>
+<details class="answer"><summary>Show the answer</summary><p>First allocation. The squared distances to <span class="arithmatex">\(\mu_1\)</span> and <span class="arithmatex">\(\mu_2\)</span> are 0 and 1 for (0, 0), 1 and 0 for (1, 0), 1 and 2 for (0, 1), 50 and 41 for (5, 5), 61 and 50 for (6, 5), and 61 and 52 for (5, 6). Cluster 1 is {(0, 0), (0, 1)} and cluster 2 is {(1, 0), (5, 5), (6, 5), (5, 6)}, with <span class="arithmatex">\(J = 0 + 0 + 1 + 41 + 50 + 52 = 144\)</span>.</p>
+<p>First update. <span class="arithmatex">\(\mu_1 = (0, 0.5)\)</span> and <span class="arithmatex">\(\mu_2 = (17/4, 16/4) = (4.25, 4)\)</span>. The objective falls to <span class="arithmatex">\(0.25 + 0.25 + (10.5625 + 16) + (0.5625 + 1) + (3.0625 + 1) + (0.5625 + 4) = 37.25\)</span>.</p>
+<p>Second allocation. The record (1, 0) is now at squared distance <span class="arithmatex">\(1 + 0.25 = 1.25\)</span> from <span class="arithmatex">\(\mu_1\)</span> and <span class="arithmatex">\(10.5625 + 16 = 26.5625\)</span> from <span class="arithmatex">\(\mu_2\)</span>, so it moves to cluster 1; the others stay. The three lower records contribute 0.25, 1.25 and 0.25, and the three upper records <span class="arithmatex">\(0.5625 + 1 = 1.5625\)</span>, <span class="arithmatex">\(3.0625 + 1 = 4.0625\)</span> and <span class="arithmatex">\(0.5625 + 4 = 4.5625\)</span>, for a total of <span class="arithmatex">\(J = 11.9375\)</span>.</p>
+<p>Second update. <span class="arithmatex">\(\mu_1 = (1/3, 1/3)\)</span> and <span class="arithmatex">\(\mu_2 = (16/3, 16/3)\)</span>. Each cluster contributes <span class="arithmatex">\(4/3\)</span>, so <span class="arithmatex">\(J = 8/3 \approx 2.667\)</span>.</p>
+<p>Third allocation. No record changes cluster, so the algorithm stops. The sequence of objective values, 144, 37.25, 11.9375 and 2.667, never increases, as it must, since each step minimizes <span class="arithmatex">\(J\)</span> over either the allocation or the centers with the other held fixed.</p></details>
+
+<h2 id="exercise-2-a-silhouette-value">Exercise 2. A silhouette value</h2>
+<p>For the final clustering of Exercise 1, compute the silhouette <span class="arithmatex">\(s(i) = (b(i) - a(i))/\max\{a(i), b(i)\}\)</span> of the record (1, 0), and interpret it.</p>
+<details class="answer"><summary>Show the answer</summary><p>Within its cluster, (1, 0) is at distance 1 from (0, 0) and <span class="arithmatex">\(\sqrt{2} \approx 1.414\)</span> from (0, 1), so <span class="arithmatex">\(a = (1 + 1.414)/2 \approx 1.207\)</span>. To the other cluster, its distances are <span class="arithmatex">\(\sqrt{16 + 25} \approx 6.403\)</span> to (5, 5), <span class="arithmatex">\(\sqrt{25 + 25} \approx 7.071\)</span> to (6, 5) and <span class="arithmatex">\(\sqrt{16 + 36} \approx 7.211\)</span> to (5, 6), so <span class="arithmatex">\(b \approx 6.895\)</span>. Then <span class="arithmatex">\(s = (6.895 - 1.207)/6.895 \approx 0.825\)</span>. The record is far closer to its own cluster than to the other one, so it is well placed. On real flow data, where Lab 4's best mean silhouette is 0.38, clusters overlap far more than in this toy example.</p></details>
+
+<h2 id="exercise-3-principal-components-and-units">Exercise 3. Principal components and units</h2>
+<p>Two centered features, measured in the same units, have covariance matrix <span class="arithmatex">\(S = \begin{pmatrix} 3 &amp; 1 \\ 1 &amp; 3 \end{pmatrix}\)</span>.</p>
+<ol>
+<li>Find the eigenvalues and eigenvectors, and the share of variance explained by the first component.</li>
+<li>How many components does a 90% rule keep? A 60% rule?</li>
+<li>With one component kept, what is the reconstruction error of the centered records (2, 0) and (1, 1)?</li>
+<li>Now suppose the first feature had been left in units ten times smaller, so that its values are multiplied by 10. Write the new covariance matrix and explain what happens to the first component.</li>
+</ol>
+<details class="answer"><summary>Show the answer</summary><ol>
+<li>
+<p><span class="arithmatex">\((3 - \lambda)^2 - 1 = 0\)</span> gives <span class="arithmatex">\(\lambda_1 = 4\)</span> with eigenvector <span class="arithmatex">\((1, 1)/\sqrt{2}\)</span> and <span class="arithmatex">\(\lambda_2 = 2\)</span> with eigenvector <span class="arithmatex">\((1, -1)/\sqrt{2}\)</span>. The first component explains <span class="arithmatex">\(4/(4 + 2) \approx 66.7\%\)</span>.</p>
+</li>
+<li>
+<p>One component explains 66.7%, below 90%, so the 90% rule keeps both components. One component already reaches 60%, so the 60% rule keeps one.</p>
+</li>
+<li>
+<p>The reconstruction error is the squared score on the dropped component, <span class="arithmatex">\(((x_1 - x_2)/\sqrt{2})^2\)</span>. For (2, 0) it is <span class="arithmatex">\((2/\sqrt{2})^2 = 2\)</span>. For (1, 1) it is 0, because the record lies on the first axis.</p>
+</li>
+<li>
+<p>Multiplying the first feature by 10 multiplies its variance by 100 and its covariance with the second feature by 10, so <span class="arithmatex">\(S = \begin{pmatrix} 300 &amp; 10 \\ 10 &amp; 3 \end{pmatrix}\)</span>. Its eigenvalues are about 300.34 and 2.66, and the first component, which now explains about 99.1% of the variance, points almost exactly along the first feature (its loading on the second feature is about 0.034). The analysis is now dominated by a choice of units, which is why features are standardized, after a log transform for heavy-tailed counts, before PCA.</p>
+</li>
+</ol></details>
+
+<h2 id="exercise-4-isolation-forest-scores-and-the-contamination-parameter">Exercise 4. Isolation forest scores and the contamination parameter</h2>
+<p>An isolation forest is built with subsamples of <span class="arithmatex">\(n = 64\)</span> records.</p>
+<ol>
+<li>Compute <span class="arithmatex">\(c(64)\)</span> using <span class="arithmatex">\(H(i) \approx \ln i + 0.5772\)</span>.</li>
+<li>Compute the scores of records with average path lengths 3 and 9.</li>
+<li>A colleague fits the same forest (same data, same <code>random_state</code>) with <code>contamination=0.01</code> and with <code>contamination=0.05</code> and reports that the second "detects more attacks". Is that a statement about the detector's quality?</li>
+</ol>
+<details class="answer"><summary>Show the answer</summary><ol>
+<li>
+<p><span class="arithmatex">\(H(63) \approx \ln 63 + 0.5772 = 4.1431 + 0.5772 = 4.7203\)</span>, so <span class="arithmatex">\(c(64) = 2 \times 4.7203 - 2 \times 63/64 = 9.4406 - 1.9688 \approx 7.472\)</span>.</p>
+</li>
+<li>
+<p><span class="arithmatex">\(2^{-3/7.472} \approx 0.757\)</span> and <span class="arithmatex">\(2^{-9/7.472} \approx 0.434\)</span>. The first record is isolated quickly and scores well above 0.5; the second needs more splits than an average record and looks normal.</p>
+</li>
+<li>
+<p>No. The scores returned by <code>score_samples</code> are identical in the two fits; <code>contamination</code> only moves the threshold <code>offset_</code>, so the second setting flags more records, about 5% instead of 1% of the training data. It catches more attacks and also raises more false alerts, and every ranking metric, such as AP or precision at k, is unchanged. Lab 4 shows the same effect. The scores are identical, and the number of test alerts changes from 995 to 1,205. The comparison that matters is precision and recall at the number of alerts the team can investigate.</p>
+</li>
+</ol></details>
+
+<h2 id="exercise-5-precision-at-k-under-a-budget">Exercise 5. Precision at k under a budget</h2>
+<p>A four-day test period contains 12,000 connection records, of which 60 are attacks. The team can investigate 30 alerts a day. A detector's 120 highest-scored records contain 45 attacks.</p>
+<ol>
+<li>Compute precision at 120 and recall at the budget.</li>
+<li>What is the highest precision at 120 any detector could reach on this period, and what would a random ranking achieve on average?</li>
+<li>Is precision at 120 a good way to compare this detector with another one on a period with 300 attacks?</li>
+</ol>
+<details class="answer"><summary>Show the answer</summary><ol>
+<li>
+<p><span class="arithmatex">\(P@120 = 45/120 = 0.375\)</span> and recall <span class="arithmatex">\(= 45/60 = 0.75\)</span>.</p>
+</li>
+<li>
+<p>There are only 60 attacks, so at most 60 of the 120 alerts can be attacks, and <span class="arithmatex">\(P@120 \le 60/120 = 0.5\)</span>. A random ranking has expected precision equal to the base rate, <span class="arithmatex">\(60/12{,}000 = 0.005\)</span>. The detector reaches three quarters of the maximum possible precision and is 75 times better than random.</p>
+</li>
+<li>
+<p>Not directly. With 300 attacks the cap <span class="arithmatex">\(\min(1, A/k)\)</span> is 1 instead of 0.5, so the same detector would reach a higher precision at 120 on the second period simply because attacks are more common there. Compare detectors on the same period, or report precision together with the number of attacks (or the maximum achievable precision) and recall at the budget.</p>
+</li>
+</ol></details>
+
+<h2 id="exercise-6-reading-lab-4">Exercise 6. Reading Lab 4</h2>
+<p>In Lab 4 the isolation forest's AP is 0.384 when it is trained on normal records and 0.406 when trained on all records, while LOF's falls from 0.471 to 0.149. Using the per-family recall at the budget printed in section 9 of the lab, explain what happens to denial-of-service records in each case, and propose one change to the LOF setup that might reduce its sensitivity to contamination. Then write the code that tests your proposal.</p>
+<details class="answer"><summary>Show the answer</summary><p>For LOF, the recall of denial of service among the top 100 falls from 0.74 with clean training data to 0.04 with contaminated data. The training period contains denial-of-service records from days 2 and 6. When they are part of the training data, a test denial-of-service record finds them among its 20 nearest neighbors, its local density is similar to theirs, and its LOF is close to 1. For the isolation forest the recall of this family is 0.42 in the clean setting and 0.84 in the contaminated one. Each tree sees only 256 random training records, so a few hundred training attacks are rarely numerous enough in a subsample to shield similar test records. In this data their presence even raised the recall of denial of service.</p>
+<p>One proposal is to increase <code>n_neighbors</code> well above the size of the attack groups in the training data, so that each neighborhood is dominated by normal records. Another is to fit LOF on a random subsample of the training data, in the spirit of the isolation forest. The test below reuses the lab's variables and takes a minute or two on a laptop CPU.</p>
+<div class="code"><pre><span></span><code><span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">100</span><span class="p">,</span> <span class="mi">300</span><span class="p">):</span>
+    <span class="n">lof</span> <span class="o">=</span> <span class="n">LocalOutlierFactor</span><span class="p">(</span><span class="n">n_neighbors</span><span class="o">=</span><span class="n">k</span><span class="p">,</span> <span class="n">novelty</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">Z</span><span class="p">[</span><span class="n">settings</span><span class="p">[</span><span class="s2">"contaminated"</span><span class="p">]])</span>
+    <span class="n">s</span> <span class="o">=</span> <span class="o">-</span><span class="n">lof</span><span class="o">.</span><span class="n">score_samples</span><span class="p">(</span><span class="n">Z_test</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">average_precision_score</span><span class="p">(</span><span class="n">y_test</span><span class="p">,</span> <span class="n">s</span><span class="p">),</span> <span class="mi">3</span><span class="p">))</span>
+</code></pre></div>
+
+<p>Whatever the printed values, the comparison must be made on the test period only after fixing the candidate values in advance, or on a separate validation period, so that the choice of <code>n_neighbors</code> is not tuned on the test data (Lesson 2.2).</p></details>
+
+<h2 id="exercise-7-designing-a-deployment">Exercise 7. Designing a deployment</h2>
+<p>A company wants to add an anomaly detector to its network monitoring. Analysts can investigate 40 alerts a day. Nobody has labeled past traffic, backups run every night, and the IT team runs a vulnerability scanner every second week. Describe, in a few paragraphs, how you would train, threshold and evaluate the detector, and how you would handle the backups and the scanner.</p>
+<details class="answer"><summary>Show the answer</summary><p>A reasonable design has five parts. For the data, use flow features with log transforms and standardization fitted on a training window of a few weeks, and remove exact duplicates first. Since nobody has labeled the traffic, the training data is contaminated; prefer a detector that tolerated contamination in an offline test (in Lab 4, the isolation forest), or invest a few analyst days in reviewing a sample of the training window and removing obvious attacks, which turns outlier detection into approximate novelty detection.</p>
+<p>For the threshold, rank each day's records by score and alert on the top 40, or carry over the 40th-highest score of the previous day as the threshold. Do not set <code>contamination</code> to a guessed attack rate.</p>
+<p>Known benign behavior needs explicit treatment. Backups and the scanner are rare and unusual, so they will fill the top of the list (Lab 4 shows this for backups and for the misconfigured service). Handle them with knowledge, not with a different algorithm. Maintain an allow-list of the backup hosts and time windows and of the scanner's address and schedule, and score those records separately or not at all. Revisit the list when the schedule changes, and alert if the scanner's address appears outside its window, since an attacker may try to hide behind it.</p>
+<p>For evaluation, record the analyst verdict for every alert, which gives precision at 40 each day at no extra cost. Estimate recall by reviewing a small random sample of unflagged records periodically, and inject or replay known attack traffic (red-team exercises) to measure per-family detection. Report precision at the budget and per-family recall, not only AP.</p>
+<p>For maintenance, retrain on a rolling window that excludes alerts confirmed as attacks and anything not yet reviewed near the threshold, so that undetected attacks are not learned as normal, and monitor the score distribution for drift.</p></details>
+
+<nav class="pager" aria-label="Course pages"><a href="../index.html">Contents</a>
+<a href="../unit-04/lab04-anomaly.html" rel="prev">Previous: Lab 4. Clustering and anomaly detection on network flows</a>
+<a href="../unit-04/quiz.html" rel="next">Next: Unit 4 self-check quiz</a></nav>
+<footer><p>Text and figures under <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/CONTENT-LICENSE.md">CC BY 4.0</a>, code under the <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/LICENSE">MIT License</a>. To cite this course, see <a href="https://github.com/aalbata/machine-learning-for-cybersecurity#how-to-cite">How to cite</a>.</p></footer>
+</main>
+</body>
+</html>

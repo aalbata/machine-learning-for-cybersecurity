@@ -1,0 +1,165 @@
+lloyd1982:
+  type: article
+  authors: ["Lloyd, Stuart P."]
+  year: 1982
+  title: "Least squares quantization in PCM"
+  venue: "IEEE Transactions on Information Theory"
+  volume: 28
+  issue: 2
+  pages: "129-137"
+  doi: "10.1109/TIT.1982.1056489"
+
+arthur2007:
+  type: inproceedings
+  authors: ["Arthur, David", "Vassilvitskii, Sergei"]
+  year: 2007
+  title: "k-means++: The advantages of careful seeding"
+  venue: "Proceedings of the Eighteenth Annual ACM-SIAM Symposium on Discrete Algorithms (SODA 2007)"
+  pages: "1027-1035"
+  url: "https://theory.stanford.edu/~sergei/papers/kMeansPP-soda.pdf"
+
+rousseeuw1987:
+  type: article
+  authors: ["Rousseeuw, Peter J."]
+  year: 1987
+  title: "Silhouettes: A graphical aid to the interpretation and validation of cluster analysis"
+  venue: "Journal of Computational and Applied Mathematics"
+  volume: 20
+  pages: "53-65"
+  doi: "10.1016/0377-0427(87)90125-7"
+
+ester1996:
+  type: inproceedings
+  authors: ["Ester, Martin", "Kriegel, Hans-Peter", "Sander, Jörg", "Xu, Xiaowei"]
+  year: 1996
+  title: "A density-based algorithm for discovering clusters in large spatial databases with noise"
+  venue: "Proceedings of the Second International Conference on Knowledge Discovery and Data Mining (KDD-96)"
+  pages: "226-231"
+  publisher: "AAAI Press"
+  url: "https://cdn.aaai.org/KDD/1996/KDD96-037.pdf"
+
+campello2015:
+  type: article
+  authors: ["Campello, Ricardo J. G. B.", "Moulavi, Davoud", "Zimek, Arthur", "Sander, Jörg"]
+  year: 2015
+  title: "Hierarchical density estimates for data clustering, visualization, and outlier detection"
+  venue: "ACM Transactions on Knowledge Discovery from Data"
+  volume: 10
+  issue: 1
+  pages: "5:1-5:51"
+  doi: "10.1145/2733381"
+
+bayer2009:
+  type: inproceedings
+  authors: ["Bayer, Ulrich", "Milani Comparetti, Paolo", "Hlauschek, Clemens", "Kruegel, Christopher", "Kirda, Engin"]
+  year: 2009
+  title: "Scalable, behavior-based malware clustering"
+  venue: "Network and Distributed System Security Symposium (NDSS 2009)"
+  url: "https://www.ndss-symposium.org/wp-content/uploads/2017/09/bay.pdf"
+
+tan2003:
+  type: inproceedings
+  authors: ["Tan, Godfrey", "Poletto, Massimiliano", "Guttag, John", "Kaashoek, Frans"]
+  year: 2003
+  title: "Role classification of hosts within enterprise networks based on connection patterns"
+  venue: "Proceedings of the General Track: 2003 USENIX Annual Technical Conference"
+  pages: "15-28"
+  url: "https://www.usenix.org/legacy/event/usenix03/tech/full_papers/tan/tan.pdf"
+
+pearson1901:
+  type: article
+  authors: ["Pearson, Karl"]
+  year: 1901
+  title: "On lines and planes of closest fit to systems of points in space"
+  venue: "The London, Edinburgh, and Dublin Philosophical Magazine and Journal of Science"
+  volume: 2
+  issue: 11
+  pages: "559-572"
+  doi: "10.1080/14786440109462720"
+
+jolliffe2016:
+  type: article
+  authors: ["Jolliffe, Ian T.", "Cadima, Jorge"]
+  year: 2016
+  title: "Principal component analysis: A review and recent developments"
+  venue: "Philosophical Transactions of the Royal Society A: Mathematical, Physical and Engineering Sciences"
+  volume: 374
+  issue: 2065
+  pages: "20150202"
+  doi: "10.1098/rsta.2015.0202"
+
+lakhina2004:
+  type: inproceedings
+  authors: ["Lakhina, Anukool", "Crovella, Mark", "Diot, Christophe"]
+  year: 2004
+  title: "Diagnosing network-wide traffic anomalies"
+  venue: "Proceedings of the 2004 Conference on Applications, Technologies, Architectures, and Protocols for Computer Communications (SIGCOMM 2004)"
+  pages: "219-230"
+  doi: "10.1145/1015467.1015492"
+
+ringberg2007:
+  type: inproceedings
+  authors: ["Ringberg, Haakon", "Soule, Augustin", "Rexford, Jennifer", "Diot, Christophe"]
+  year: 2007
+  title: "Sensitivity of PCA for traffic anomaly detection"
+  venue: "Proceedings of the 2007 ACM SIGMETRICS International Conference on Measurement and Modeling of Computer Systems"
+  pages: "109-120"
+  doi: "10.1145/1254882.1254895"
+
+liu2008:
+  type: inproceedings
+  authors: ["Liu, Fei Tony", "Ting, Kai Ming", "Zhou, Zhi-Hua"]
+  year: 2008
+  title: "Isolation forest"
+  venue: "2008 Eighth IEEE International Conference on Data Mining"
+  pages: "413-422"
+  doi: "10.1109/ICDM.2008.17"
+
+breunig2000:
+  type: inproceedings
+  authors: ["Breunig, Markus M.", "Kriegel, Hans-Peter", "Ng, Raymond T.", "Sander, Jörg"]
+  year: 2000
+  title: "LOF: Identifying density-based local outliers"
+  venue: "Proceedings of the 2000 ACM SIGMOD International Conference on Management of Data"
+  pages: "93-104"
+  doi: "10.1145/342009.335388"
+
+scholkopf2001:
+  type: article
+  authors: ["Schölkopf, Bernhard", "Platt, John C.", "Shawe-Taylor, John", "Smola, Alex J.", "Williamson, Robert C."]
+  year: 2001
+  title: "Estimating the support of a high-dimensional distribution"
+  venue: "Neural Computation"
+  volume: 13
+  issue: 7
+  pages: "1443-1471"
+  doi: "10.1162/089976601750264965"
+
+chandola2009:
+  type: article
+  authors: ["Chandola, Varun", "Banerjee, Arindam", "Kumar, Vipin"]
+  year: 2009
+  title: "Anomaly detection: A survey"
+  venue: "ACM Computing Surveys"
+  volume: 41
+  issue: 3
+  pages: "15:1-15:58"
+  doi: "10.1145/1541880.1541882"
+
+han2022:
+  type: inproceedings
+  authors: ["Han, Songqiao", "Hu, Xiyang", "Huang, Hailiang", "Jiang, Minqi", "Zhao, Yue"]
+  year: 2022
+  title: "ADBench: Anomaly detection benchmark"
+  venue: "Advances in Neural Information Processing Systems 35 (NeurIPS 2022), Datasets and Benchmarks Track"
+  pages: "32142-32159"
+  doi: "10.52202/068431-2329"
+
+sommer2010:
+  type: inproceedings
+  authors: ["Sommer, Robin", "Paxson, Vern"]
+  year: 2010
+  title: "Outside the closed world: On using machine learning for network intrusion detection"
+  venue: "2010 IEEE Symposium on Security and Privacy"
+  pages: "305-316"
+  doi: "10.1109/SP.2010.25"

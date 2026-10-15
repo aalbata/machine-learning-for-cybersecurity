@@ -1,0 +1,74 @@
+arp2022:
+  type: inproceedings
+  authors: ["Arp, Daniel", "Quiring, Erwin", "Pendlebury, Feargus", "Warnecke, Alexander", "Pierazzi, Fabio", "Wressnegger, Christian", "Cavallaro, Lorenzo", "Rieck, Konrad"]
+  year: 2022
+  title: "Dos and don'ts of machine learning in computer security"
+  venue: "Proceedings of the 31st USENIX Security Symposium"
+  pages: "3971-3988"
+  url: "https://www.usenix.org/conference/usenixsecurity22/presentation/arp"
+
+pendlebury2019:
+  type: inproceedings
+  authors: ["Pendlebury, Feargus", "Pierazzi, Fabio", "Jordaney, Roberto", "Kinder, Johannes", "Cavallaro, Lorenzo"]
+  year: 2019
+  title: "TESSERACT: Eliminating experimental bias in malware classification across space and time"
+  venue: "Proceedings of the 28th USENIX Security Symposium"
+  pages: "729-746"
+  url: "https://www.usenix.org/conference/usenixsecurity19/presentation/pendlebury"
+
+kapoor2023:
+  type: article
+  authors: ["Kapoor, Sayash", "Narayanan, Arvind"]
+  year: 2023
+  title: "Leakage and the reproducibility crisis in machine-learning-based science"
+  venue: "Patterns"
+  volume: 4
+  issue: 9
+  pages: "100804"
+  doi: "10.1016/j.patter.2023.100804"
+
+pineau2021:
+  type: article
+  authors: ["Pineau, Joelle", "Vincent-Lamarre, Philippe", "Sinha, Koustuv", "Larivière, Vincent", "Beygelzimer, Alina", "d'Alché-Buc, Florence", "Fox, Emily", "Larochelle, Hugo"]
+  year: 2021
+  title: "Improving reproducibility in machine learning research (a report from the NeurIPS 2019 reproducibility program)"
+  venue: "Journal of Machine Learning Research"
+  volume: 22
+  issue: 164
+  pages: "1-20"
+  url: "https://jmlr.org/papers/v22/20-303.html"
+
+householder2017:
+  type: report
+  authors: ["Householder, Allen D.", "Wassermann, Garret", "Manion, Art", "King, Christopher"]
+  year: 2017
+  title: "The CERT guide to coordinated vulnerability disclosure"
+  publisher: "Software Engineering Institute, Carnegie Mellon University"
+  note: "Special report CMU/SEI-2017-SR-022, 15 August 2017"
+  doi: "10.1184/R1/12367340.v1"
+
+iso2018:
+  type: standard
+  authors: ["{International Organization for Standardization and International Electrotechnical Commission}"]
+  year: 2018
+  title: "ISO/IEC 29147:2018 Information technology: Security techniques: Vulnerability disclosure"
+  publisher: "ISO/IEC JTC 1/SC 27"
+  note: "Edition 2, October 2018"
+  url: "https://www.iso.org/standard/72311.html"
+
+owasp2024:
+  type: report
+  authors: ["{OWASP Foundation}"]
+  year: 2024
+  title: "OWASP Top 10 for LLM Applications 2025"
+  publisher: "OWASP Gen AI Security Project"
+  note: "Version 2025, released 18 November 2024"
+  url: "https://genai.owasp.org/resource/owasp-top-10-for-llm-applications-2025/"
+
+anderson2018:
+  type: article
+  authors: ["Anderson, Hyrum S.", "Roth, Phil"]
+  year: 2018
+  title: "EMBER: An open dataset for training static PE malware machine learning models"
+  venue: "arXiv preprint arXiv:1804.04637"
+  url: "https://arxiv.org/abs/1804.04637"

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anomaly detection and the alert budget | Machine Learning for Cybersecurity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+MathJax = {
+  tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  svg: { fontCache: "global" }
+};
+</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<div class="topbar"><a href="../index.html">Machine Learning for Cybersecurity</a><a class="gh" href="https://github.com/aalbata/machine-learning-for-cybersecurity">Source on GitHub</a></div>
+<main id="content">
+<header>
+  <p class="kicker"><a href="index.html">Unit 4</a> &middot; Lesson 4.3</p>
+  <h1>Anomaly detection and the alert budget</h1>
+  <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
+</header>
+<p>Supervised detectors learn what attacks look like from labeled examples, so they recognize attacks that resemble ones already labeled. Anomaly detection instead learns what normal traffic looks like and scores each new record by how far it departs from that model, in the hope that attacks, including unseen ones, depart further than benign activity. This lesson presents three widely used detectors (isolation forest, local outlier factor and the one-class support vector machine), shows how their scores become alerts and how to evaluate them against an alert budget, and examines the assumption on which all of them rest. That assumption, that malicious means unusual, fails in both directions in security data, and the lab measures how often.</p>
+<h2 id="two-settings-clean-and-contaminated-training-data">Two settings: clean and contaminated training data</h2>
+<p>What the training data contains matters as much as the algorithm. Scikit-learn distinguishes two settings. In <em>novelty detection</em> the training data is assumed to contain no anomalies, and the detector is asked whether new records resemble it. In <em>outlier detection</em> the training data itself contains anomalies, and the detector must model the dense regions while ignoring the stragglers. <a class="cite" href="#ref-chandola2009">Chandola et al. (2009)</a> call the first setting semisupervised, because it needs labels for the normal class, and the second unsupervised; unsupervised techniques assume that normal instances are far more frequent than anomalies and suffer from a high false alarm rate when that is not true.</p>
+<p>In security, clean training data means a reviewed period, which is expensive and may still contain missed attacks. <a class="cite" href="#ref-sommer2010">Sommer and Paxson (2010)</a> list the difficulty of obtaining attack-free training data among the well-recognized problems of anomaly detection, together with numerous false positives and attackers who teach a system to accept malicious activity by introducing it gradually. Training on contaminated data is therefore common, and Lab 4 measures its cost by training every detector both ways on days 0 to 9 and testing on days 10 to 13.</p>
+<h2 id="isolation-forest">Isolation forest</h2>
+<p><a class="cite" href="#ref-liu2008">Liu et al. (2008)</a> built a detector on the observation that anomalies are few and different, so they are easier to separate from the rest of the data than normal points are. An <em>isolation tree</em> is grown on a random subsample of the training data by repeatedly choosing a feature at random and a split value uniformly between that feature's minimum and maximum in the current node, until each point is alone or a height limit is reached. The <em>path length</em> <span class="arithmatex">\(h(x)\)</span> of a point is the number of edges from the root to the leaf where it ends. A point in a sparse region is isolated after a few splits; a point deep inside a dense cluster needs many. <a href="../unit-04/03-anomaly-detection.html#fig-u04-isolation">Figure 4.7</a> shows one tree's splits for each case.</p>
+<figure id="fig-u04-isolation"><a href="../figures/u04-isolation.svg"><img src="../figures/u04-isolation.svg" alt="Figure 4.7. Isolation by random axis-parallel splits, on 61 synthetic points drawn by the figure script. (a) The splits of one random isolation tree until the red outlier is alone. (b) The splits of a tree until a point near the center of the cloud is alone; many more are needed. (c) The anomaly sco" loading="lazy"></a><figcaption><p><span class="fignum">Figure 4.7.</span> Isolation by random axis-parallel splits, on 61 synthetic points drawn by the figure script. (a) The splits of one random isolation tree until the red outlier is alone. (b) The splits of a tree until a point near the center of the cloud is alone; many more are needed. (c) The anomaly score of equation \eqref{eq:iforest} as a function of the average path length for subsamples of n = 256; the score is 0.5 when the average path length equals c(256), marked by the dotted lines.</p></figcaption></figure>
+
+<p>Path lengths grow with the size of the subsample, so they are normalized by the average path length of an unsuccessful search in a binary search tree built on <span class="arithmatex">\(n\)</span> points,</p>
+<div class="arithmatex">\[
+c(n) = 2H(n-1) - \frac{2(n-1)}{n} , \qquad H(i) \approx \ln i + 0.5772156649 , \label{eq:cn}
+\]</div>
+<p>where <span class="arithmatex">\(H(i)\)</span> is the <span class="arithmatex">\(i\)</span>-th harmonic number and 0.5772156649 is Euler's constant. The <em>anomaly score</em> of <span class="arithmatex">\(x\)</span> is</p>
+<div class="arithmatex">\[
+s(x, n) = 2^{-\mathbb{E}[h(x)]/c(n)} , \label{eq:iforest}
+\]</div>
+<p>where <span class="arithmatex">\(\mathbb{E}[h(x)]\)</span> is the average path length of <span class="arithmatex">\(x\)</span> over the trees of the forest (<a class="cite" href="#ref-liu2008">Liu et al., 2008</a>). If the average path length equals <span class="arithmatex">\(c(n)\)</span>, the score is 0.5. Scores near 1 indicate anomalies, and scores well below 0.5 indicate normal points. Liu et al. found that subsamples of 256 points and 100 trees generally sufficed, and that subsampling reduces two effects, <em>swamping</em>, the labeling of normal points as anomalies when they lie close to anomalies, and <em>masking</em>, the hiding of anomalies by other anomalies clustered near them.</p>
+<p>For a worked example with <span class="arithmatex">\(n = 256\)</span>, <span class="arithmatex">\(H(255) \approx \ln 255 + 0.5772 = 6.1186\)</span>, so <span class="arithmatex">\(c(256) \approx 12.237 - 1.992 = 10.245\)</span>. A point isolated after 4 splits on average scores <span class="arithmatex">\(2^{-4/10.245} \approx 0.763\)</span>, and one needing 15 splits scores <span class="arithmatex">\(2^{-15/10.245} \approx 0.362\)</span>.</p>
+<p>In scikit-learn, <code>IsolationForest.score_samples</code> returns the opposite of <span class="arithmatex">\(s\)</span>, so lower means more anomalous. The labs use its negative, so that higher always means more anomalous.</p>
+<h2 id="local-outlier-factor">Local outlier factor</h2>
+<p>A record can be unusual relative to its neighborhood without being far from everything. <a class="cite" href="#ref-breunig2000">Breunig et al. (2000)</a> give the example of a point just outside a dense cluster, closer to that cluster than many points of a sparse cluster are to each other. A global distance threshold cannot flag it without also flagging the sparse cluster. The <em>local outlier factor</em> (LOF) compares the density around a point with the density around its neighbors.</p>
+<p>Let <span class="arithmatex">\(k\)</span> be the number of neighbors (<code>n_neighbors</code> in scikit-learn, MinPts in the paper), <span class="arithmatex">\(N_k(p)\)</span> the <span class="arithmatex">\(k\)</span> nearest neighbors of <span class="arithmatex">\(p\)</span>, and <span class="arithmatex">\(\text{k-dist}(o)\)</span> the distance from <span class="arithmatex">\(o\)</span> to its <span class="arithmatex">\(k\)</span>-th nearest neighbor. The <em>reachability distance</em> of <span class="arithmatex">\(p\)</span> from <span class="arithmatex">\(o\)</span> is <span class="arithmatex">\(\max\{\text{k-dist}(o), d(p, o)\}\)</span>, which smooths distances to points inside dense neighborhoods. The <em>local reachability density</em> of <span class="arithmatex">\(p\)</span> is the inverse of its average reachability distance from its neighbors,</p>
+<div class="arithmatex">\[
+\mathrm{lrd}(p) = \left( \frac{1}{k} \sum_{o \in N_k(p)} \max\{\text{k-dist}(o), d(p, o)\} \right)^{-1} , \label{eq:lrd}
+\]</div>
+<p>and the local outlier factor averages the ratio of the neighbors' densities to that of <span class="arithmatex">\(p\)</span>,</p>
+<div class="arithmatex">\[
+\mathrm{LOF}(p) = \frac{1}{k} \sum_{o \in N_k(p)} \frac{\mathrm{lrd}(o)}{\mathrm{lrd}(p)} . \label{eq:lof}
+\]</div>
+<p>For a point inside a cluster of roughly uniform density, LOF is close to 1; Breunig et al. prove bounds that make this precise. A point whose neighbors are much denser than itself has LOF well above 1. They suggested at least 10 neighbors, because the statistic fluctuates for smaller values. Duplicated records are a practical hazard. If a point has at least <span class="arithmatex">\(k\)</span> exact copies, its reachability distances can all be zero and its density infinite, which is one more reason to remove the collector duplicates of the course data before fitting.</p>
+<p>By default scikit-learn's <code>LocalOutlierFactor</code> only scores the data it was fitted on. To score new records, as in both settings of the lab, it must be created with <code>novelty=True</code>.</p>
+<h2 id="the-one-class-support-vector-machine">The one-class support vector machine</h2>
+<p><a class="cite" href="#ref-scholkopf2001">Schölkopf et al. (2001)</a> adapted the support vector machine to data from one class. Records are mapped into a feature space by a kernel, usually the radial basis function (RBF) kernel <span class="arithmatex">\(k(x, x') = \exp(-\gamma \lVert x - x' \rVert^2)\)</span>, and the method finds a hyperplane that separates the mapped training data from the origin with maximum margin, allowing some training points to fall on the wrong side. The decision function has the form <span class="arithmatex">\(f(x) = \sum_i \alpha_i k(x_i, x) - \rho\)</span>, positive on the estimated support of the data and negative outside, and the training points with <span class="arithmatex">\(\alpha_i &gt; 0\)</span> are the support vectors. A parameter <span class="arithmatex">\(\nu \in (0, 1]\)</span> controls the trade-off. Their <span class="arithmatex">\(\nu\)</span>-property states that, when the solution has <span class="arithmatex">\(\rho \ne 0\)</span>, <span class="arithmatex">\(\nu\)</span> is an upper bound on the fraction of training points that fall outside (the outliers) and a lower bound on the fraction of training points that are support vectors, and that both fractions approach <span class="arithmatex">\(\nu\)</span> asymptotically, with probability 1, for data from a distribution without discrete components and an analytic kernel such as the RBF kernel.</p>
+<p>Because <span class="arithmatex">\(\nu\)</span> bounds the fraction of training points treated as outliers, it should reflect how contaminated the training data may be, not the attack rate expected in deployment. The kernel width <span class="arithmatex">\(\gamma\)</span> matters as much. A large <span class="arithmatex">\(\gamma\)</span> wraps the boundary tightly around each training point, and a small one draws a smooth blob. Training slows as the training set grows, because the method works with kernel values between pairs of training points, which is why Lab 4 trains the one-class SVM on a random sample of 5,000 records in each setting.</p>
+<aside class="note"><p class="note-title">Check your understanding</p><p>An isolation forest uses subsamples of 256 records. Record A has an average path length of 5 and record B of 20. Compute both scores, and say which is more anomalous.</p></aside>
+
+<details class="answer"><summary>Show the answer</summary><p>With <span class="arithmatex">\(c(256) \approx 10.245\)</span>, record A scores <span class="arithmatex">\(2^{-5/10.245} \approx 0.713\)</span> and record B scores <span class="arithmatex">\(2^{-20/10.245} \approx 0.259\)</span>. Record A is isolated in fewer splits and has the higher score, so it is the more anomalous of the two. Record B needed far more splits than an average record and looks normal.</p></details>
+
+<h2 id="from-scores-to-alerts-with-the-contamination-parameter">From scores to alerts with the contamination parameter</h2>
+<p>Each detector produces a score, and an alert requires a threshold. <code>IsolationForest</code> and <code>LocalOutlierFactor</code> accept a <code>contamination</code> argument, which is easily mistaken for an assumption that must match the true attack rate. The scores returned by <code>score_samples</code> do not depend on it. It only sets the attribute <code>offset_</code>, the threshold used by <code>predict</code> and subtracted by <code>decision_function</code>. With the default <code>"auto"</code>, the offset is fixed (−0.5 for the isolation forest, which flags records with <span class="arithmatex">\(s &gt; 0.5\)</span>, and −1.5 for LOF). With a number such as 0.05, the offset is placed at the corresponding percentile of the training scores, so that 5% of the training records are flagged.</p>
+<p>Lab 4 fits the same forest twice, with the default and with <code>contamination=0.10</code>. The test scores are identical (<code>np.array_equal</code> returns True), and only the threshold changes, from -0.500 to -0.489, which raises the number of alerts on the four test days from 995 to 1,205. Because the ranking does not change, neither does any ranking metric such as AP. The one-class SVM differs here, because <span class="arithmatex">\(\nu\)</span> enters the optimization and changes the fitted function itself.</p>
+<p>A threshold derived from the training data says how many training records would have been flagged. A security team needs a threshold that matches the number of alerts it can investigate per day, the alert budget defined in Lesson 1.2 and used to choose a threshold in Lesson 2.3. The direct way to honor the budget is to rank the records of a period by score and alert on the top <span class="arithmatex">\(k\)</span>, where <span class="arithmatex">\(k\)</span> is the budget for that period, or to set the threshold at the <span class="arithmatex">\(k\)</span>-th highest score of a recent period of the same length.</p>
+<h2 id="evaluating-against-a-budget-ap-and-precision-at-k">Evaluating against a budget: AP and precision at k</h2>
+<p>Average precision (AP, Lesson 2.3) summarizes the whole ranking. When the budget is fixed, the more direct measure is <em>precision at k</em>, the share of attacks among the <span class="arithmatex">\(k\)</span> highest-scored records,</p>
+<div class="arithmatex">\[
+P@k = \frac{\text{attacks among the top } k}{k} , \qquad P@k \le \min\left(1, \frac{A}{k}\right) , \label{eq:patk}
+\]</div>
+<p>where <span class="arithmatex">\(A\)</span> is the number of attacks in the evaluated period. The bound holds because there are only <span class="arithmatex">\(A\)</span> attacks to place in the list; for <span class="arithmatex">\(k &gt; A\)</span>, even a perfect ranking has precision <span class="arithmatex">\(A/k\)</span>. A random ranking has expected precision equal to the base rate at every <span class="arithmatex">\(k\)</span>. Precision at k can also be measured in deployment, where labels are missing, because estimating it requires investigating only the top <span class="arithmatex">\(k\)</span> records, which the alerts trigger anyway. Recall requires knowing how many attacks were missed, which a periodic review of a random sample of unflagged records can estimate.</p>
+<p>The test period of Lab 4 contains 10,495 records, of which 432 are attacks (a base rate of 4.1%). <a href="../unit-04/03-anomaly-detection.html#fig-u04-ap-settings">Figure 4.8</a> shows the AP of the three detectors in both settings.</p>
+<figure id="fig-u04-ap-settings"><a href="../figures/u04-ap-settings.svg"><img src="../figures/u04-ap-settings.svg" alt="Figure 4.8. Average precision on the test days (10 to 13) of Lab 4 for three detectors, each trained on the normal records of days 0 to 9 (novelty setting, blue) or on all records of days 0 to 9 (contaminated setting, gold). The dotted line is the AP of a random ranking, equal to the test base rate." loading="lazy"></a><figcaption><p><span class="fignum">Figure 4.8.</span> Average precision on the test days (10 to 13) of Lab 4 for three detectors, each trained on the normal records of days 0 to 9 (novelty setting, blue) or on all records of days 0 to 9 (contaminated setting, gold). The dotted line is the AP of a random ranking, equal to the test base rate. Eleven standardized flow features; the one-class SVM is trained on 5,000 sampled records.</p></figcaption></figure>
+
+<p>Trained on clean data, the one-class SVM (AP 0.479) and LOF (0.471) rank attacks better than the isolation forest (0.384). Trained on contaminated data, LOF falls to 0.149 and becomes the worst of the three, the one-class SVM falls to 0.350, and the isolation forest rises slightly to 0.406, moving from last place to first. LOF judges a record by its neighbors. When the training data contains earlier attacks of the same kind, a test attack finds them among its neighbors and no longer looks locally sparse. The isolation forest, which grows each tree on a small random subsample, was not harmed by the contamination in this data. <a href="../unit-04/03-anomaly-detection.html#fig-u04-precision-at-k">Figure 4.9</a> shows precision at k for every k up to 432.</p>
+<figure id="fig-u04-precision-at-k"><a href="../figures/u04-precision-at-k.svg"><img src="../figures/u04-precision-at-k.svg" alt="Figure 4.9. Precision at k, equation \eqref{eq:patk}, on the test days of Lab 4 for k from 10 to the number of test attacks, for the three detectors trained (a) on normal records only and (b) on all records of days 0 to 9. The dashed vertical line marks a budget of 100 alerts over the four test days" loading="lazy"></a><figcaption><p><span class="fignum">Figure 4.9.</span> Precision at k, equation \eqref{eq:patk}, on the test days of Lab 4 for k from 10 to the number of test attacks, for the three detectors trained (a) on normal records only and (b) on all records of days 0 to 9. The dashed vertical line marks a budget of 100 alerts over the four test days; the dotted horizontal line is the base rate, the expected precision of a random ranking.</p></figcaption></figure>
+
+<p>With a budget of 100 alerts over the four days, 25 a day, the detectors trained on clean data reach precision 0.94 (LOF), 0.94 (one-class SVM) and 0.72 (isolation forest), far above the base rate. The choice of detector and training data matters most at the top of the list, which is the only part an analyst sees.</p>
+<aside class="note"><p class="note-title">Check your understanding</p><p>A test period has 400 attacks among 20,000 records. What precision at 1,000 would a perfect ranking achieve, and what would a random ranking achieve on average?</p></aside>
+
+<details class="answer"><summary>Show the answer</summary><p>A perfect ranking puts all 400 attacks first, so the top 1,000 contain 400 attacks and <span class="arithmatex">\(P@1000 = 400/1000 = 0.4\)</span>, the bound <span class="arithmatex">\(A/k\)</span> of equation \eqref{eq:patk}. A random ranking has expected precision equal to the base rate, <span class="arithmatex">\(400/20{,}000 = 0.02\)</span>, at every <span class="arithmatex">\(k\)</span>.</p></details>
+
+<h2 id="unusual-is-not-malicious">Unusual is not malicious</h2>
+<p>Every detector in this lesson measures how unlike the training data a record is. <a class="cite" href="#ref-sommer2010">Sommer and Paxson (2010)</a> note that anomaly detection systems report what has not been seen before, whether benign or not, instead of identifying malicious behavior, and argue that a detector that cannot bridge the gap between abnormal activity and attacks is unlikely to meet operational expectations. The gap runs both ways.</p>
+<p>Rare benign activity produces alerts. The course data contains such activity on purpose (nightly backups that upload large volumes, a misconfigured service that retries a closed port, administrators who mistype passwords, an IT vulnerability scanner). Lab 4 recovers the behavior behind each normal record and counts the false alarms among the first 432 records of each ranking, as many as there are test attacks; <a href="../unit-04/03-anomaly-detection.html#fig-u04-false-alarms">Figure 4.10</a> shows the detectors trained on clean data. The isolation forest places 124 of the 128 backup records and 66 of the 66 misconfigured-service records of the test period in that list, although these two behaviors make up only 1.3% and 0.7% of normal test traffic. Administrator connections are the largest group among the one-class SVM's false alarms (87 of 219, against 6.1% of normal test traffic), and it also lists 44 misconfigured-service records. LOF's false alarms follow the ordinary mix of web, DNS and mail traffic, probably because the backups form a dense group of their own and are therefore not locally unusual. Each detector has its own notion of unusual, and each includes benign behavior. The IT scanner does not appear because it ran only on days 3 and 9, inside the training period.</p>
+<figure id="fig-u04-false-alarms"><a href="../figures/u04-false-alarms.svg"><img src="../figures/u04-false-alarms.svg" alt="Figure 4.10. Composition of the false alarms among the top 432 test records of each detector trained on normal records of days 0 to 9 (Lab 4), compared with the composition of all normal test records (top bar). Behaviors are recovered from the generating features of data/make_dataset.py. Percentages" loading="lazy"></a><figcaption><p><span class="fignum">Figure 4.10.</span> Composition of the false alarms among the top 432 test records of each detector trained on normal records of days 0 to 9 (Lab 4), compared with the composition of all normal test records (top bar). Behaviors are recovered from the generating features of data/make_dataset.py. Percentages of 7% or more are printed. The isolation forest's false alarms consist almost entirely of backups, the misconfigured service and administrator connections, while those of LOF resemble normal traffic as a whole.</p></figcaption></figure>
+
+<p>Attacks that resemble normal traffic are missed. <a class="cite" href="#ref-chandola2009">Chandola et al. (2009)</a> note that when anomalies result from malicious actions, adversaries often adapt to make the anomalous observations appear normal, and that normal behavior keeps evolving. The test period of Lab 4 contains a command-and-control family, <code>c2beacon</code>, that never occurs in the training period, the situation in which anomaly detection is often said to excel. The table below gives the recall of each attack family within the budget of 100 alerts, for the detectors trained on clean data.</p>
+<table>
+<thead>
+<tr>
+<th>Family</th>
+<th>Test records</th>
+<th>Isolation forest</th>
+<th>LOF</th>
+<th>One-class SVM</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>dos</td>
+<td>50</td>
+<td>0.42</td>
+<td>0.74</td>
+<td>0.72</td>
+</tr>
+<tr>
+<td>scan</td>
+<td>86</td>
+<td>0.59</td>
+<td>0.07</td>
+<td>0.21</td>
+</tr>
+<tr>
+<td>bruteforce</td>
+<td>83</td>
+<td>0.00</td>
+<td>0.48</td>
+<td>0.48</td>
+</tr>
+<tr>
+<td>exfil</td>
+<td>33</td>
+<td>0.00</td>
+<td>0.03</td>
+<td>0.00</td>
+</tr>
+<tr>
+<td>c2beacon</td>
+<td>180</td>
+<td>0.00</td>
+<td>0.06</td>
+<td>0.00</td>
+</tr>
+</tbody>
+</table>
+<p>All three detectors find part of the denial-of-service records, which flood a target with half-open connections. Exfiltration, whose large uploads resemble the nightly backups, is almost never in the top 100, and the new <code>c2beacon</code> family, whose small, regular check-ins look like ordinary web traffic, is caught only by LOF and only rarely, so being new did not make it unusual. The detectors also disagree with each other. The isolation forest finds scans but no brute-force attempts, while LOF and the one-class SVM find brute-force attempts and fewer scans.</p>
+<h2 id="no-single-detector-wins">No single detector wins</h2>
+<p>That disagreement is not peculiar to this dataset. <a class="cite" href="#ref-han2022">Han et al. (2022)</a> benchmarked 30 anomaly detection algorithms on 57 tabular datasets in ADBench and found that none of the unsupervised methods was statistically better than the others. Performance depended on whether a method's assumptions matched the type of anomaly; LOF, for example, was best on local anomalies in their simulations but performed poorly on clustered anomalies. Their results concern tabular benchmark datasets and synthetic anomaly types, mostly scored with the area under the ROC curve, but the conclusion serves as a working rule for network traffic too. Choose a detector by evaluating it on data and attacks like the ones you expect, on a time-ordered split, and report precision at the budget and per-family recall in addition to AP, because an average can hide a family that is never found. When a detector's top alerts are dominated by a benign behavior, look first to domain knowledge, for example an allow-list for the backup schedule, a separate model per host role, or a feature that distinguishes the benign behavior from the attack it resembles.</p>
+<aside class="note"><p class="note-title">Check your understanding</p><p>A colleague sets <code>contamination=0.03</code> on an isolation forest "because about 3% of our traffic is attacks" and reports that AP improved compared with the default. What is wrong with this account?</p></aside>
+
+<details class="answer"><summary>Show the answer</summary><p>The <code>contamination</code> parameter of <code>IsolationForest</code> does not change <code>score_samples</code>; it only sets the threshold <code>offset_</code>. AP depends only on the ranking of the scores, so it is identical for every value of <code>contamination</code> when the forest is fitted with the same data and <code>random_state</code>. An AP difference must come from something else, such as a different random seed or different training data. The 3% figure also confuses two quantities. The parameter describes the share of training records to be flagged, while the attack rate in deployment is unknown and changes over time. A threshold is better set from the alert budget.</p></details>
+
+<h2 id="what-the-lab-shows">What the lab shows</h2>
+<div class="labcard"><p class="labcard-kind">Lab 4</p><p class="labcard-title"><a href="../unit-04/lab04-anomaly.html">Clustering and anomaly detection on network flows</a></p><p class="labcard-links"><a href="https://colab.research.google.com/github/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-04/lab04-anomaly.ipynb">Open in Colab</a><a href="../unit-04/lab04-anomaly.html">Read with outputs</a><a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-04/lab04-anomaly.ipynb">Notebook on GitHub</a><span>About 1 minute to run on a laptop CPU</span></p></div>
+
+<p>Sections 5 to 9 of Lab 4 produce every result of this lesson; the "Try this" suggestions at the end vary the features, the training data and the budget.</p>
+<h2 id="summary">Summary</h2>
+<p>Anomaly detectors score records by how unlike the training data they are. The isolation forest normalizes the average number of random splits needed to isolate a record by <span class="arithmatex">\(c(n)\)</span>, giving a score of 0.5 for an average record. LOF compares a record's local density with that of its neighbors, and the one-class SVM estimates the support of the training data, with <span class="arithmatex">\(\nu\)</span> bounding the fraction of training outliers from above and of support vectors from below. In the lab, contamination of the training data cost LOF most of its ranking quality. Scikit-learn's <code>contamination</code> parameter moves only the threshold, which is better set from the alert budget, and detectors are best compared by precision at that budget and by per-family recall. Because unusual is not the same as malicious, rare benign behavior fills the top of the list while attacks that resemble normal traffic, including a family never seen before, are missed, so anomaly scores need domain knowledge and a realistic evaluation before they drive alerts.</p>
+<section class="references"><h2 id="references">References</h2><ol class="refs"><li id="ref-breunig2000">Breunig, M. M., Kriegel, H.-P., Ng, R. T., and Sander, J. (2000). LOF: Identifying density-based local outliers. <i>Proceedings of the 2000 ACM SIGMOD International Conference on Management of Data</i>, 93-104. <a href="https://doi.org/10.1145/342009.335388">https://doi.org/10.1145/342009.335388</a></li>
+<li id="ref-chandola2009">Chandola, V., Banerjee, A., and Kumar, V. (2009). Anomaly detection: A survey. <i>ACM Computing Surveys</i>, 41(3), 15:1-15:58. <a href="https://doi.org/10.1145/1541880.1541882">https://doi.org/10.1145/1541880.1541882</a></li>
+<li id="ref-han2022">Han, S., Hu, X., Huang, H., Jiang, M., and Zhao, Y. (2022). ADBench: Anomaly detection benchmark. <i>Advances in Neural Information Processing Systems 35 (NeurIPS 2022), Datasets and Benchmarks Track</i>, 32142-32159. <a href="https://doi.org/10.52202/068431-2329">https://doi.org/10.52202/068431-2329</a></li>
+<li id="ref-liu2008">Liu, F. T., Ting, K. M., and Zhou, Z.-H. (2008). Isolation forest. <i>2008 Eighth IEEE International Conference on Data Mining</i>, 413-422. <a href="https://doi.org/10.1109/ICDM.2008.17">https://doi.org/10.1109/ICDM.2008.17</a></li>
+<li id="ref-scholkopf2001">Schölkopf, B., Platt, J. C., Shawe-Taylor, J., Smola, A. J., and Williamson, R. C. (2001). Estimating the support of a high-dimensional distribution. <i>Neural Computation</i>, 13(7), 1443-1471. <a href="https://doi.org/10.1162/089976601750264965">https://doi.org/10.1162/089976601750264965</a></li>
+<li id="ref-sommer2010">Sommer, R., and Paxson, V. (2010). Outside the closed world: On using machine learning for network intrusion detection. <i>2010 IEEE Symposium on Security and Privacy</i>, 305-316. <a href="https://doi.org/10.1109/SP.2010.25">https://doi.org/10.1109/SP.2010.25</a></li></ol></section>
+<nav class="pager" aria-label="Course pages"><a href="../index.html">Contents</a>
+<a href="../unit-04/02-dimensionality-reduction.html" rel="prev">Previous: Principal component analysis</a>
+<a href="../unit-04/lab04-anomaly.html" rel="next">Next: Lab 4. Clustering and anomaly detection on network flows</a></nav>
+<footer><p>Text and figures under <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/CONTENT-LICENSE.md">CC BY 4.0</a>, code under the <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/LICENSE">MIT License</a>. To cite this course, see <a href="https://github.com/aalbata/machine-learning-for-cybersecurity#how-to-cite">How to cite</a>.</p></footer>
+</main>
+</body>
+</html>

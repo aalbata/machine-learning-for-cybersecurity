@@ -1,0 +1,65 @@
+{
+ "data": {
+  "constrained_by_family": [
+   0.09859154929577464,
+   0.28,
+   0.12903225806451613,
+   0.03529411764705882
+  ],
+  "families": [
+   "bruteforce",
+   "dos",
+   "exfil",
+   "scan"
+  ],
+  "moved_features": [
+   "srv_count",
+   "count",
+   "same_srv_rate",
+   "dst_bytes",
+   "duration"
+  ],
+  "moved_values": [
+   2.5046226978302,
+   2.187128782272339,
+   0.13989776372909546,
+   0.06490132212638855,
+   0.0
+  ],
+  "n_by_family": [
+   71,
+   50,
+   31,
+   85
+  ],
+  "overall_constrained": 0.11814345991561181,
+  "overall_unconstrained": 0.8016877637130801,
+  "unconstrained_by_family": [
+   0.9577464788732394,
+   0.72,
+   1.0,
+   0.6470588235294118
+  ]
+ },
+ "results": {
+  "abl_no_budget": 0.5274261832237244,
+  "abl_no_direction": 0.1181434616446495,
+  "budget": 3.0,
+  "con_evasion_bruteforce": 0.09859154929577464,
+  "con_evasion_dos": 0.28,
+  "con_evasion_exfil": 0.12903225806451613,
+  "con_evasion_scan": 0.03529411764705882,
+  "constrained_evasion": 0.11814345991561181,
+  "eps_unconstrained": 1.5,
+  "evasion_ratio": 6.785714285714286,
+  "n_detected_attacks": 237,
+  "precision": 0.3969849246231156,
+  "recall": 0.5486111111111112,
+  "unc_evasion_bruteforce": 0.9577464788732394,
+  "unc_evasion_dos": 0.72,
+  "unc_evasion_exfil": 1.0,
+  "unc_evasion_scan": 0.6470588235294118,
+  "unconstrained_evasion": 0.8016877637130801
+ },
+ "seconds": 7.2
+}

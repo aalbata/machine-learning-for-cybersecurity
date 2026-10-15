@@ -1,0 +1,107 @@
+{
+ "data": {
+  "events": [
+   "LOGIN",
+   "AUTH_OK",
+   "LIST_DIR",
+   "READ_FILE",
+   "WRITE_FILE",
+   "REQUEST_PRIV",
+   "GRANT_PRIV",
+   "RUN_PRIV",
+   "LOGOUT"
+  ],
+  "g_values": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "kinds": [
+   "out_of_order",
+   "rare_transition",
+   "priv_without_auth"
+  ],
+  "lstm_by_kind_g2": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "lstm_by_kind_g4": [
+   0.86,
+   1.0,
+   1.0
+  ],
+  "lstm_precision": [
+   0.23076923076923078,
+   0.285442435775452,
+   0.4618937644341801,
+   1.0
+  ],
+  "lstm_recall": [
+   1.0,
+   1.0,
+   1.0,
+   0.9533333333333334
+  ],
+  "ngram_by_kind_g2": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "ngram_by_kind_g4": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "ngram_precision": [
+   0.23076923076923078,
+   0.2528445006321112,
+   0.43103448275862066,
+   1.0
+  ],
+  "ngram_recall": [
+   1.0,
+   1.0,
+   1.0,
+   1.0
+  ]
+ },
+ "results": {
+  "history": 3,
+  "lstm_p_g1": 0.23076923076923078,
+  "lstm_p_g2": 0.285442435775452,
+  "lstm_p_g3": 0.4618937644341801,
+  "lstm_p_g4": 1.0,
+  "lstm_r_g1": 1.0,
+  "lstm_r_g2": 1.0,
+  "lstm_r_g3": 1.0,
+  "lstm_r_g4": 0.9533333333333334,
+  "lstm_recall_ooo_g2": 1.0,
+  "lstm_recall_ooo_g4": 0.86,
+  "lstm_recall_priv_g2": 1.0,
+  "lstm_recall_priv_g4": 1.0,
+  "lstm_recall_rare_g2": 1.0,
+  "lstm_recall_rare_g4": 1.0,
+  "n_anom_each": 200,
+  "n_test_anom": 600,
+  "n_test_normal": 2000,
+  "n_train": 4000,
+  "ngram_p_g1": 0.23076923076923078,
+  "ngram_p_g2": 0.2528445006321112,
+  "ngram_p_g3": 0.43103448275862066,
+  "ngram_p_g4": 1.0,
+  "ngram_r_g1": 1.0,
+  "ngram_r_g2": 1.0,
+  "ngram_r_g3": 1.0,
+  "ngram_r_g4": 1.0,
+  "ngram_recall_ooo_g2": 1.0,
+  "ngram_recall_ooo_g4": 1.0,
+  "ngram_recall_priv_g2": 1.0,
+  "ngram_recall_priv_g4": 1.0,
+  "ngram_recall_rare_g2": 1.0,
+  "ngram_recall_rare_g4": 1.0,
+  "vocab": 9
+ },
+ "seconds": 12.7
+}

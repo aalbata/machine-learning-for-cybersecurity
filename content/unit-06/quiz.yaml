@@ -1,0 +1,89 @@
+- q: "A convolutional layer applies 3 by 3 filters with stride 1 and padding 1 to a 28 by 28 input, and its output is then reduced by 2 by 2 max pooling with stride 2. What is the spatial size after the pooling?"
+  options:
+    - "28 by 28"
+    - "26 by 26"
+    - "14 by 14"
+    - "7 by 7"
+  answer: 2
+  explain: "With \\(K=3\\), \\(P=1\\), \\(S=1\\) the convolution keeps the size, \\((28-3+2)/1+1=28\\). Max pooling with a 2 by 2 window and stride 2 halves each axis, giving 14 by 14. The answer 7 by 7 would result from two pooling steps, and 26 by 26 would result from using no padding in the convolution."
+
+- q: "A convolutional layer maps a 3-channel input to 16 feature maps using 3 by 3 filters. How many trainable parameters does it have?"
+  options:
+    - "448"
+    - "432"
+    - "144"
+    - "160"
+  answer: 0
+  explain: "Each filter has \\(3 \\times 3 \\times 3 = 27\\) weights plus one bias, and there are 16 filters, so \\(16 \\times (27 + 1) = 448\\). Omitting the biases gives 432. Ignoring the three input channels gives \\(16 \\times 9 = 144\\) weights, or 160 with biases. The count does not depend on the spatial size of the input, which is the point of weight sharing."
+
+- q: "Which statement about convolution and shifts is correct?"
+  options:
+    - "A convolution is invariant, so shifting the input leaves the feature map unchanged"
+    - "A convolution is equivariant, so shifting the input shifts the feature map by the same amount"
+    - "A whole convolutional network is always exactly invariant to small shifts"
+    - "Pooling makes a network exactly invariant to shifts of any size"
+  answer: 1
+  explain: "Convolution is equivariant, which means the response moves with the pattern. It is not invariant, since the feature map changes (it shifts). A whole network is only approximately invariant, and Azulay and Weiss (2019) show predictions can change under shifts of a few pixels, so the claims of exact invariance are wrong."
+
+- q: "Max pooling and average pooling differ in what they keep. Which description is accurate?"
+  options:
+    - "Both keep the strongest activation in each window"
+    - "Average pooling keeps the largest activation; max pooling keeps the mean"
+    - "Both keep the mean of each window, differing only in stride"
+    - "Max pooling keeps the largest activation in each window; average pooling keeps the mean of the window"
+  answer: 3
+  explain: "Max pooling reports the single largest activation in each window, while average pooling reports the mean of the window. Saying that pooling keeps the strongest signals is true only of max pooling, not of pooling in general."
+
+- q: "You have 200 labeled byte-plot images of a new malware family and a network pretrained on a large image corpus. Which approach is least likely to overfit?"
+  options:
+    - "Train a new network from scratch on the 200 images"
+    - "Fine-tune all layers of the pretrained network on the 200 images"
+    - "Freeze the pretrained layers and train only a small classifier on their features"
+    - "Fine-tune the pretrained network with no regularization and many epochs"
+  answer: 2
+  explain: "With only 200 images, freezing the pretrained feature extractor and training a small classifier on top adjusts the fewest parameters and is least likely to overfit, consistent with Yosinski et al. (2014). Training from scratch or fine-tuning many parameters on so few images tends to overfit, which Lab 6a shows as a large gap at small label counts."
+
+- q: "In a recurrent network, each of 10 backpropagation steps scales the gradient by a factor of 0.5. What is the scale reaching the first step, and what does it indicate?"
+  options:
+    - "About 0.5, indicating a stable gradient"
+    - "About 0.001, indicating a vanishing gradient"
+    - "About 1000, indicating an exploding gradient"
+    - "Exactly 5, indicating linear growth"
+  answer: 1
+  explain: "The scale is \\(0.5^{10} \\approx 0.000977\\), about one thousandth, so the gradient reaching the early step is tiny, which is the vanishing-gradient problem of Bengio et al. (1994). Multiplying 10 by 0.5 instead of raising 0.5 to the tenth power gives the distractor 5. A factor above 1 would give exploding gradients instead. The LSTM mitigates vanishing gradients with its additive cell state."
+
+- q: "In the LSTM of Lesson 6.2, which gate was added after the original 1997 design, and what does it do?"
+  options:
+    - "The input gate, which decides what to store"
+    - "The output gate, which decides what to read out"
+    - "The forget gate, which lets the cell discard stored information"
+    - "The attention gate, which selects which past step to read"
+  answer: 2
+  explain: "The original LSTM of Hochreiter and Schmidhuber (1997) had input and output gates; the forget gate, which lets the cell reset or discard its stored state, was added by Gers, Schmidhuber and Cummins (2000). There is no attention gate in an LSTM; attention belongs to transformers."
+
+- q: "Apply the Q-learning update with learning rate \\(\\alpha = 0.5\\) and discount factor \\(\\gamma = 0.9\\). The current estimate is \\(Q(s,a) = 0.4\\), the reward is 0, and the best next-state value is \\(\\max_{a'} Q(s',a') = 0.5\\). What is the updated value?"
+  options:
+    - "0.450"
+    - "0.425"
+    - "0.225"
+    - "0.650"
+  answer: 1
+  explain: "The target is \\(r + \\gamma \\max_{a'} Q(s',a') = 0 + 0.9 \\times 0.5 = 0.45\\), and the update is \\(0.4 + 0.5(0.45 - 0.4) = 0.4 + 0.025 = 0.425\\). The value 0.45 is the target itself, not the updated estimate; 0.225 is \\(\\alpha\\) times the target, which ignores the current estimate of 0.4; and 0.650 adds \\(\\alpha\\) times the undiscounted next-state value to the current estimate."
+
+- q: "Why can a Q-learning agent that breaks ties with a first-index argmax and zero-initialized values fail to learn?"
+  options:
+    - "Because the greedy choice out of the initial tie is always the same action, so the agent rarely explores and may never reach a sparse reward"
+    - "Because the learning rate is too small to make any progress"
+    - "Because zero initialization makes the Bellman equation undefined"
+    - "Because the discount factor must be exactly 1 for Q-learning to converge"
+  answer: 0
+  explain: "With all values zero, the first-index argmax returns the same action in every state, so only the epsilon fraction of steps explores. With a sparse terminal reward the agent reaches it too rarely for the reward to propagate back to the start, as Lab 6c demonstrates. Random tie-breaking or optimistic initialization fixes it; the learning rate and discount are not the cause."
+
+- q: "Which statement about reinforcement learning for language models and security is accurate?"
+  options:
+    - "Reinforcement learning from human feedback is the only way language models are aligned"
+    - "Reward hacking means the environment changes the reward function during training"
+    - "CybORG and the network attack simulator of Schwartz and Kurniawati are deployments that autonomously penetrate real production networks"
+    - "Reinforcement learning from human feedback is one widely used method for aligning language models, among others"
+  answer: 3
+  explain: "Reinforcement learning from human feedback (Christiano et al. 2017; Ouyang et al. 2022) is one widely used alignment method, not the only one. Reward hacking is the agent maximizing the specified reward in unintended ways (Amodei et al. 2016), not the environment altering the reward. CybORG and the network attack simulator are simulators for research with bounded scope, not deployments against real networks."

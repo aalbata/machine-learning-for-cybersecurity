@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 6c. Q-learning on a small network | Machine Learning for Cybersecurity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+MathJax = {
+  tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  svg: { fontCache: "global" }
+};
+</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<div class="topbar"><a href="../index.html">Machine Learning for Cybersecurity</a><a class="gh" href="https://github.com/aalbata/machine-learning-for-cybersecurity">Source on GitHub</a></div>
+<main id="content">
+<header>
+  <p class="kicker"><a href="index.html">Unit 6</a> &middot; Lab 6c</p>
+  <h1>Q-learning on a small network</h1>
+  <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
+</header>
+<div class="labcard"><p class="labcard-kind">Lab 6c</p><p class="labcard-title"><a href="../unit-06/lab06-qlearning.html">Q-learning on a small network</a></p><p class="labcard-links"><a href="https://colab.research.google.com/github/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-06/lab06-qlearning.ipynb">Open in Colab</a><a href="../unit-06/lab06-qlearning.html">Read with outputs</a><a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-06/lab06-qlearning.ipynb">Notebook on GitHub</a><span>About 1 minute to run on a laptop CPU</span></p></div><pre class="nbcode"><code># On Google Colab, install the scikit-learn version the course was built with.
+# On your own computer, install requirements.txt instead; this cell then does nothing.
+import subprocess, sys
+if &quot;google.colab&quot; in sys.modules:
+    subprocess.run([sys.executable, &quot;-m&quot;, &quot;pip&quot;, &quot;install&quot;, &quot;-q&quot;, &quot;scikit-learn==1.9.0&quot;], check=True)</code></pre>
+<h1 id="lab-6c-q-learning-on-a-small-network">Lab 6c. Q-learning on a small network</h1>
+<p>This lab trains a tabular Q-learning agent on a small simulated network modeled as a Markov decision process (MDP). The agent starts on one host and must reach a target host while avoiding a monitored host that triggers a detection penalty. Simulators of this kind are used in network-defense research to study planning agents (Lesson 6.3). Because the network is small, the optimal policy can also be computed exactly by value iteration, so you can check what the agent learned rather than assume it. The lab runs in under a minute.</p>
+<p>You will:</p>
+<ol>
+<li>define the network as an MDP with stochastic action outcomes;</li>
+<li>compute the optimal policy and the shortest safe path for reference;</li>
+<li>train Q-learning with epsilon-greedy exploration and random tie-breaking, over several seeds;</li>
+<li>compare the learned policy with the optimal one;</li>
+<li>vary epsilon;</li>
+<li>reproduce a common bug, an argmax that always returns the first index, and see what it does to an agent whose action values start at zero.</li>
+</ol>
+<p>The environment is synthetic. It has eight hosts, a fixed known topology, and fixed transition probabilities. It is meant to show the mechanics of reinforcement learning and the tie-breaking pitfall, not to model a real network.</p>
+<pre class="nbcode"><code>import os
+
+import numpy as np
+import matplotlib.pyplot as plt</code></pre>
+<h2 id="1-the-network-as-an-mdp">1. The network as an MDP</h2>
+<p>The agent occupies one host at a time, so the state is the current host index. There are eight actions, one per host, read as "attempt the transition to host j". If host j is a neighbor of the current host, the transition succeeds with a probability attached to the target host; on failure the agent stays where it is. Selecting a non-neighbor, or the current host, wastes a step and leaves the state unchanged.</p>
+<p>Host 4 is a monitored host. Entering it ends the episode with probability 0.9 and a reward of -1 (the agent is caught and removed). Reaching host 7, the target, gives a reward of +1 and ends the episode. Every other step gives reward 0. The discount factor gamma = 0.95 makes shorter paths worth more, and episodes are cut off after 50 steps.</p>
+<pre class="nbcode"><code>NAMES = [&quot;web server&quot;, &quot;workstation A&quot;, &quot;mail server&quot;, &quot;file server&quot;,
+         &quot;monitored host&quot;, &quot;workstation B&quot;, &quot;relay host&quot;, &quot;target host&quot;]
+EDGES = [(0, 1), (0, 2), (1, 3), (1, 4), (2, 5), (3, 6), (5, 6), (4, 7), (6, 7)]
+P_SUCCESS = np.array([1.0, 0.8, 0.7, 0.6, 0.9, 0.8, 0.5, 0.7])  # success probability of a transition into host j
+N = 8
+START, TARGET, MONITORED = 0, 7, 4
+P_DETECT = 0.9
+GAMMA = 0.95
+MAX_STEPS = 50
+
+ADJ = np.zeros((N, N), dtype=bool)
+for a, b in EDGES:
+    ADJ[a, b] = ADJ[b, a] = True
+
+
+def transition_model(s, a):
+    &quot;&quot;&quot;Return a list of (probability, next_state, reward, done) for taking action a in state s.&quot;&quot;&quot;
+    if s in (TARGET,):
+        return [(1.0, s, 0.0, True)]
+    if not ADJ[s, a]:
+        return [(1.0, s, 0.0, False)]  # not a neighbor: wasted step
+    p = P_SUCCESS[a]
+    if a == MONITORED:
+        # On a successful move into the monitored host, detection ends the episode with a penalty.
+        success = [(p * P_DETECT, a, -1.0, True),
+                   (p * (1 - P_DETECT), a, 0.0, False)]
+        return success + [(1 - p, s, 0.0, False)]
+    if a == TARGET:
+        return [(p, a, 1.0, True), (1 - p, s, 0.0, False)]
+    return [(p, a, 0.0, False), (1 - p, s, 0.0, False)]
+
+
+# Precompute the transition table so sampling avoids rebuilding lists in the training loop.
+_TABLE = {}
+for _s in range(N):
+    for _a in range(N):
+        outs = transition_model(_s, _a)
+        cum = np.cumsum([o[0] for o in outs])
+        _TABLE[(_s, _a)] = (cum, [(o[1], o[2], o[3]) for o in outs])
+
+
+def step(rng, s, a):
+    &quot;&quot;&quot;Sample one transition using the precomputed table.&quot;&quot;&quot;
+    cum, outs = _TABLE[(s, a)]
+    u = rng.random()
+    i = int(np.searchsorted(cum, u))
+    if i &gt;= len(outs):
+        i = len(outs) - 1
+    return outs[i]</code></pre>
+<h2 id="2-the-optimal-policy-by-value-iteration">2. The optimal policy by value iteration</h2>
+<p>Because the model is known and small, we can solve for the optimal action values exactly. Value iteration applies the Bellman optimality update until the values stop changing. This gives a reference policy and the true value of the start state, which the learning agent should approach.</p>
+<pre class="nbcode"><code>def value_iteration(tol=1e-10):
+    Q = np.zeros((N, N))
+    while True:
+        Q_new = np.zeros((N, N))
+        for s in range(N):
+            for a in range(N):
+                q = 0.0
+                for p, s2, r, done in transition_model(s, a):
+                    q += p * (r + (0.0 if done else GAMMA * Q[s2].max()))
+                Q_new[s, a] = q
+        if np.abs(Q_new - Q).max() &lt; tol:
+            return Q_new
+        Q = Q_new
+
+
+Q_star = value_iteration()
+V_start = Q_star[START].max()
+optimal_action = int(np.argmax(Q_star[START]))
+print(f&quot;optimal value of the start state: {V_start:.4f}&quot;)
+print(f&quot;first optimal action from {NAMES[START]}: go to {NAMES[optimal_action]}&quot;)</code></pre>
+<pre class="nbout">optimal value of the start state: 0.7730
+first optimal action from web server: go to mail server
+</pre>
+<p>The optimal path avoids the monitored host. We read it off by following the greedy action of the exact solution from the start host until the target is reached.</p>
+<pre class="nbcode"><code>def greedy_path(Q):
+    s, path, seen = START, [START], set()
+    while s != TARGET and s not in seen:
+        seen.add(s)
+        a = int(np.argmax(Q[s]))
+        if not ADJ[s, a] or a == s:
+            break
+        s = a
+        path.append(s)
+    return path
+
+
+opt_path = greedy_path(Q_star)
+print(&quot;optimal route:&quot;, &quot; -&gt; &quot;.join(NAMES[i] for i in opt_path))</code></pre>
+<pre class="nbout">optimal route: web server -&gt; mail server -&gt; workstation B -&gt; relay host -&gt; target host
+</pre>
+<h2 id="3-q-learning-with-random-tie-breaking">3. Q-learning with random tie-breaking</h2>
+<p>The agent does not know the model. It learns action values from experience with the update</p>
+<p>Q(s, a) &lt;- Q(s, a) + alpha * (r + gamma * max_a' Q(s', a') - Q(s, a)),</p>
+<p>choosing actions epsilon-greedily. Early on, many action values are equal (all zero), so the greedy choice is a tie. We break ties uniformly at random. The helper below returns a random maximizer rather than the first one.</p>
+<pre class="nbcode"><code>def argmax_random(rng, row):
+    &quot;&quot;&quot;Index of a maximal entry, ties broken uniformly at random.&quot;&quot;&quot;
+    m = row.max()
+    candidates = np.flatnonzero(row == m)
+    return int(candidates[rng.integers(len(candidates))])
+
+
+def q_learning(seed, episodes=3000, alpha=0.5, epsilon=0.1, tie=&quot;random&quot;):
+    rng = np.random.default_rng(seed)
+    Q = np.zeros((N, N))
+    returns = np.zeros(episodes)
+    for ep in range(episodes):
+        s = START
+        total, disc = 0.0, 1.0
+        for _ in range(MAX_STEPS):
+            if rng.random() &lt; epsilon:
+                a = int(rng.integers(N))
+            elif tie == &quot;random&quot;:
+                a = argmax_random(rng, Q[s])
+            else:
+                a = int(np.argmax(Q[s]))  # always the first maximal index
+            s2, r, done = step(rng, s, a)
+            target = r + (0.0 if done else GAMMA * Q[s2].max())
+            Q[s, a] += alpha * (target - Q[s, a])
+            total += disc * r
+            disc *= GAMMA
+            s = s2
+            if done:
+                break
+        returns[ep] = total
+    return Q, returns
+
+
+SEEDS = [0, 1, 2, 3, 4]
+runs = [q_learning(s) for s in SEEDS]
+Q_seeds = [q for q, _ in runs]
+curves = np.array([ret for _, ret in runs])
+learned_value = float(np.mean([q[START].max() for q in Q_seeds]))
+seeds_above = int(sum(q[START].max() &gt; V_start for q in Q_seeds))
+print(f&quot;learned value of the start state (mean of {len(SEEDS)} seeds): {learned_value:.4f}&quot;)
+print(f&quot;exact optimal value: {V_start:.4f}&quot;)
+print(f&quot;seeds whose learned start value exceeds the exact optimum: {seeds_above}/{len(SEEDS)}&quot;)</code></pre>
+<pre class="nbout">learned value of the start state (mean of 5 seeds): 0.8177
+exact optimal value: 0.7730
+seeds whose learned start value exceeds the exact optimum: 5/5
+</pre>
+<p>The learned start value exceeds the exact optimum. The learning rate stays at 0.5, so each action value keeps moving toward the most recent sampled targets instead of settling at its expectation, and the start value is read out as the largest of eight such noisy estimates whose true values are close together. A maximum over noisy estimates is biased upward, which Sutton and Barto call maximization bias. The per-action values, averaged over seeds, are exported with the results so you can compare them with the exact values.</p>
+<h2 id="4-what-did-it-learn">4. What did it learn?</h2>
+<p>For each seed we follow the learned greedy action from the start host and compare the resulting route with the optimal one. We report the most common learned route and the number of seeds whose route equals the optimal route.</p>
+<pre class="nbcode"><code>from collections import Counter
+seed_paths = [tuple(greedy_path(q)) for q in Q_seeds]
+learned_path = list(Counter(seed_paths).most_common(1)[0][0])  # the most common route across seeds
+print(&quot;most common learned route:&quot;, &quot; -&gt; &quot;.join(NAMES[i] for i in learned_path))
+print(&quot;optimal route:            &quot;, &quot; -&gt; &quot;.join(NAMES[i] for i in opt_path))
+matches = sum(1 for p in seed_paths if list(p) == opt_path)
+print(f&quot;seeds whose learned route equals the optimal route: {matches}/{len(SEEDS)}&quot;)
+
+# The smoothed learning curve, averaged over seeds.
+def smooth(x, k=100):
+    c = np.cumsum(np.insert(x, 0, 0))
+    return (c[k:] - c[:-k]) / k
+
+mean_curve = curves.mean(axis=0)
+smoothed = smooth(mean_curve, 100)
+print(f&quot;mean return over the last 200 episodes: {mean_curve[-200:].mean():.4f}&quot;)</code></pre>
+<pre class="nbout">most common learned route: web server -&gt; mail server -&gt; workstation B -&gt; relay host -&gt; target host
+optimal route:             web server -&gt; mail server -&gt; workstation B -&gt; relay host -&gt; target host
+seeds whose learned route equals the optimal route: 3/5
+mean return over the last 200 episodes: 0.7167
+</pre>
+<h2 id="5-the-effect-of-epsilon">5. The effect of epsilon</h2>
+<p>With epsilon = 0 the only exploration comes from breaking ties at random while action values are still equal, which is enough on this small MDP. With epsilon too large it explores so much that it rarely follows the good path and its average return stays low even though its values may be correct. We sweep a few values and report the mean return over the final 200 episodes.</p>
+<pre class="nbcode"><code>eps_values = [0.0, 0.05, 0.1, 0.3, 0.6]
+eps_seeds = SEEDS[:3]
+eps_final = {}
+for eps in eps_values:
+    if eps == 0.1:
+        rets = [ret[-200:].mean() for _, ret in runs[:len(eps_seeds)]]  # already trained at epsilon=0.1
+    else:
+        rets = [q_learning(s, epsilon=eps)[1][-200:].mean() for s in eps_seeds]
+    eps_final[eps] = float(np.mean(rets))
+    print(f&quot;epsilon={eps:&lt;4} mean return over last 200 episodes: {eps_final[eps]:.4f}&quot;)</code></pre>
+<pre class="nbout">epsilon=0.0  mean return over last 200 episodes: 0.7750
+</pre>
+<pre class="nbout">epsilon=0.05 mean return over last 200 episodes: 0.7310
+epsilon=0.1  mean return over last 200 episodes: 0.7194
+</pre>
+<pre class="nbout">epsilon=0.3  mean return over last 200 episodes: 0.5901
+</pre>
+<pre class="nbout">epsilon=0.6  mean return over last 200 episodes: 0.2854
+</pre>
+<h2 id="6-the-tie-breaking-pitfall">6. The tie-breaking pitfall</h2>
+<p>Now we repeat the training with <code>tie="first"</code>, so the greedy branch uses <code>np.argmax</code>, which always returns the lowest index among tied actions. At the start every action value is zero, so the greedy action is always action 0. From the start host, action 0 targets the web server itself and wastes a step; from hosts 1 and 2 it moves the agent back to the web server. Only the epsilon branch ever tries anything else. With a small epsilon and a reward that appears only at the end of a four-step path, this agent rarely reaches the target. We count how often it does, and compare its learned start value and route with the random-tie-breaking agent.</p>
+<pre class="nbcode"><code>first_runs = [q_learning(s, tie=&quot;first&quot;) for s in SEEDS]
+Q_first_seeds = [q for q, _ in first_runs]
+Q_first = np.mean(Q_first_seeds, axis=0)
+first_curve = np.array([ret for _, ret in first_runs]).mean(axis=0)
+first_value = float(Q_first[START].max())
+first_path = greedy_path(Q_first)
+first_matches = sum(1 for q in Q_first_seeds if greedy_path(q) == opt_path)
+first_successes = int(sum(int((ret &gt; 0).sum()) for _, ret in first_runs))
+first_episodes = int(sum(len(ret) for _, ret in first_runs))
+print(f&quot;first-index episodes that reached the target: {first_successes} of {first_episodes}&quot;)
+print(f&quot;first-index tie-breaking, learned start value: {first_value:.4f} (optimal {V_start:.4f})&quot;)
+print(&quot;first-index route:&quot;, &quot; -&gt; &quot;.join(NAMES[i] for i in first_path))
+print(f&quot;first-index seeds matching optimal route: {first_matches}/{len(SEEDS)}&quot;)
+print(f&quot;first-index mean return over last 200 episodes: {first_curve[-200:].mean():.4f}&quot;)
+print(f&quot;random-tie   mean return over last 200 episodes: {mean_curve[-200:].mean():.4f}&quot;)</code></pre>
+<pre class="nbout">first-index episodes that reached the target: 5 of 15000
+first-index tie-breaking, learned start value: 0.0000 (optimal 0.7730)
+first-index route: web server
+first-index seeds matching optimal route: 0/5
+first-index mean return over last 200 episodes: -0.0020
+random-tie   mean return over last 200 episodes: 0.7167
+</pre>
+<p>The cell above shows the failure described in Lesson 6.3. With deterministic first-index tie-breaking and zero-initialized values, the greedy action out of a tie is fixed, so the agent relies on epsilon alone to discover the path. It reaches the target in only a few of its episodes, too rarely for the reward to propagate back to the start host, so its start value stays at zero. Random tie-breaking removes the bias. Initializing the values optimistically would also work, because then every untried action looks attractive and gets tried.</p>
+<h2 id="try-this">Try this</h2>
+<ul>
+<li>Raise the detection penalty for the monitored host from -1 to -5 and see whether the optimal route changes.</li>
+<li>Set the reward for reaching the target to +10 and watch how much faster the random-tie agent's return climbs.</li>
+<li>Lower alpha to 0.1 and predict, before running, whether the learning curve rises faster or slower.</li>
+</ul>
+<h2 id="results-summary">Results summary</h2>
+<p>These are the numbers quoted in the lesson text.</p>
+<pre class="nbcode"><code>results = {
+    &quot;n_hosts&quot;: N,
+    &quot;gamma&quot;: GAMMA,
+    &quot;optimal_value_start&quot;: float(V_start),
+    &quot;learned_value_start&quot;: learned_value,
+    &quot;seeds_value_above_optimal&quot;: seeds_above,
+    &quot;q_star_via_host1&quot;: float(Q_star[START, 1]),
+    &quot;optimal_route_len&quot;: len(opt_path),
+    &quot;n_seeds&quot;: len(SEEDS),
+    &quot;seeds_matching_optimal&quot;: int(matches),
+    &quot;final_return_random_tie&quot;: float(mean_curve[-200:].mean()),
+    &quot;eps0_final_return&quot;: eps_final[0.0],
+    &quot;eps_best&quot;: float(min(eps_values, key=lambda e: -eps_final[e])),
+    &quot;eps_best_return&quot;: float(max(eps_final.values())),
+    &quot;eps06_final_return&quot;: eps_final[0.6],
+    &quot;first_tie_value_start&quot;: first_value,
+    &quot;first_tie_final_return&quot;: float(first_curve[-200:].mean()),
+    &quot;first_tie_seeds_matching&quot;: int(first_matches),
+    &quot;first_tie_success_episodes&quot;: first_successes,
+    &quot;first_tie_total_episodes&quot;: first_episodes,
+    &quot;n_eps_seeds&quot;: len(eps_seeds),
+    &quot;p_detect&quot;: P_DETECT,
+}
+for k, v in results.items():
+    print(f&quot;{k:&lt;26} {v}&quot;)
+
+export = {
+    &quot;names&quot;: NAMES,
+    &quot;edges&quot;: EDGES,
+    &quot;monitored&quot;: MONITORED,
+    &quot;start&quot;: START,
+    &quot;target&quot;: TARGET,
+    &quot;p_success&quot;: P_SUCCESS.tolist(),
+    &quot;opt_path&quot;: opt_path,
+    &quot;learned_path&quot;: learned_path,
+    &quot;smoothed_random&quot;: smoothed.tolist(),
+    &quot;smoothed_first&quot;: smooth(first_curve, 100).tolist(),
+    &quot;eps_values&quot;: eps_values,
+    &quot;eps_final&quot;: [eps_final[e] for e in eps_values],
+    &quot;q_star_start&quot;: Q_star[START].tolist(),
+    &quot;q_learned_start&quot;: np.mean([q[START] for q in Q_seeds], axis=0).tolist(),
+}
+
+if os.environ.get(&quot;COURSE_RESULTS&quot;):
+    import json
+    with open(os.environ[&quot;COURSE_RESULTS&quot;], &quot;w&quot;) as f:
+        json.dump({&quot;results&quot;: results, &quot;data&quot;: export}, f)</code></pre>
+<pre class="nbout">n_hosts                    8
+gamma                      0.95
+optimal_value_start        0.7729839586532148
+learned_value_start        0.81772302715159
+seeds_value_above_optimal  5
+q_star_via_host1           0.7657706290702986
+optimal_route_len          5
+n_seeds                    5
+seeds_matching_optimal     3
+final_return_random_tie    0.7166791053117731
+eps0_final_return          0.7749838014256806
+eps_best                   0.0
+eps_best_return            0.7749838014256806
+eps06_final_return         0.28537201996609246
+first_tie_value_start      0.0
+first_tie_final_return     -0.001986307959549617
+first_tie_seeds_matching   0
+first_tie_success_episodes 5
+first_tie_total_episodes   15000
+n_eps_seeds                3
+p_detect                   0.9
+</pre>
+
+<nav class="pager" aria-label="Course pages"><a href="../index.html">Contents</a>
+<a href="../unit-06/lab06-log-lstm.html" rel="prev">Previous: Lab 6b. Detecting anomalous log sequences with an LSTM</a>
+<a href="../unit-06/exercises.html" rel="next">Next: Unit 6 exercises</a></nav>
+<footer><p>Text and figures under <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/CONTENT-LICENSE.md">CC BY 4.0</a>, code under the <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/LICENSE">MIT License</a>. To cite this course, see <a href="https://github.com/aalbata/machine-learning-for-cybersecurity#how-to-cite">How to cite</a>.</p></footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unit 6. Convolutional, sequence and reinforcement learning models | Machine Learning for Cybersecurity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+MathJax = {
+  tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  svg: { fontCache: "global" }
+};
+</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<div class="topbar"><a href="../index.html">Machine Learning for Cybersecurity</a><a class="gh" href="https://github.com/aalbata/machine-learning-for-cybersecurity">Source on GitHub</a></div>
+<main id="content">
+<header>
+  <p class="kicker"><a href="../index.html">Contents</a></p>
+  <h1>Unit 6. Convolutional, sequence and reinforcement learning models</h1>
+  <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
+</header>
+<p>This unit covers three families of deep models and their security uses: convolutional networks, which share a local filter across positions and underlie malware byte-image classification and image-based detectors for synthetic media; sequence models such as the LSTM, which read system logs as sequences of event templates and flag surprising next events; and reinforcement learning, which fits a policy for acting in an environment and appears in penetration-testing and network-defense simulators. You will learn the mechanisms (the convolution and its arithmetic, the gates of an LSTM, the Q-learning update and the Bellman optimality equation), the security-specific pitfalls (only approximate shift invariance, scarce labeled log data, and the tie-breaking trap that can stop an agent from learning), and the realistic scope of each application.</p>
+<p>After this unit you will be able to compute the output size and parameter count of a convolutional layer, explain the difference between equivariance and invariance, set up transfer learning with a frozen feature extractor, build an n-gram and an LSTM next-event detector and choose a top-g threshold, and implement tabular Q-learning with sound exploration and tie-breaking. The unit assumes Units 1 through 5, in particular neural network training and backpropagation from Unit 5 and the evaluation metrics of Units 1 and 2. Plan about 8 to 10 hours including the three labs and the exercises.</p><h2>Lessons</h2><ol class="lessons"><li><a href="01-cnns-and-transfer.html">6.1 Convolutional networks and transfer learning</a></li><li><a href="02-sequence-models.html">6.2 Sequence models for logs</a></li><li><a href="03-reinforcement-learning.html">6.3 Reinforcement learning</a></li></ol><h2>Labs</h2><div class="labcard"><p class="labcard-kind">Lab 6a</p><p class="labcard-title"><a href="../unit-06/lab06-cnn.html">A convolutional network and transfer learning</a></p><p class="labcard-links"><a href="https://colab.research.google.com/github/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-06/lab06-cnn.ipynb">Open in Colab</a><a href="../unit-06/lab06-cnn.html">Read with outputs</a><a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-06/lab06-cnn.ipynb">Notebook on GitHub</a><span>About 3 minutes to run on a laptop CPU</span></p></div><div class="labcard"><p class="labcard-kind">Lab 6b</p><p class="labcard-title"><a href="../unit-06/lab06-log-lstm.html">Detecting anomalous log sequences with an LSTM</a></p><p class="labcard-links"><a href="https://colab.research.google.com/github/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-06/lab06-log-lstm.ipynb">Open in Colab</a><a href="../unit-06/lab06-log-lstm.html">Read with outputs</a><a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-06/lab06-log-lstm.ipynb">Notebook on GitHub</a><span>About 1 minute to run on a laptop CPU</span></p></div><div class="labcard"><p class="labcard-kind">Lab 6c</p><p class="labcard-title"><a href="../unit-06/lab06-qlearning.html">Q-learning on a small network</a></p><p class="labcard-links"><a href="https://colab.research.google.com/github/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-06/lab06-qlearning.ipynb">Open in Colab</a><a href="../unit-06/lab06-qlearning.html">Read with outputs</a><a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-06/lab06-qlearning.ipynb">Notebook on GitHub</a><span>About 1 minute to run on a laptop CPU</span></p></div><h2>Practice</h2><ul class="practice"><li><a href="exercises.html">Exercises with worked solutions</a></li><li><a href="quiz.html">Self-check quiz</a></li></ul>
+
+<nav class="pager" aria-label="Course pages"><a href="../index.html">Contents</a>
+<a href="../unit-05/quiz.html" rel="prev">Previous: Unit 5 self-check quiz</a>
+<a href="../unit-06/01-cnns-and-transfer.html" rel="next">Next: Convolutional networks and transfer learning</a></nav>
+<footer><p>Text and figures under <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/CONTENT-LICENSE.md">CC BY 4.0</a>, code under the <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/LICENSE">MIT License</a>. To cite this course, see <a href="https://github.com/aalbata/machine-learning-for-cybersecurity#how-to-cite">How to cite</a>.</p></footer>
+</main>
+</body>
+</html>

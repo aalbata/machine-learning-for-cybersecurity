@@ -1,0 +1,72 @@
+- q: "A detector is trained on logs from January to March and tested on April. Some hosts appear in every month. Which additional check does the protocol of Lesson 12.1 call for?"
+  options:
+    - "A random split of all four months, to compare with the temporal one"
+    - "A split by host as well as by time, or at least results for hosts not seen in training, because records of the same host are dependent"
+    - "Removing April from the evaluation, because it may contain new attack families"
+    - "Training on April and testing on January, to check symmetry"
+  answer: 1
+  explain: "Records from the same host share behavior, so a test on hosts seen in training overstates performance on new hosts (non-independence, one of the leakage types of Kapoor and Narayanan). The temporal split handles time but not grouping. A random split is the flaw the temporal split avoids, and new families in April are exactly what the test should measure."
+- q: "Five seeds give average precision 0.60, 0.62, 0.58, 0.64 and 0.61. With \\(t_{0.975,4} = 2.776\\), what is the 95% interval for the mean?"
+  options:
+    - "\\(0.610 \\pm 0.028\\)"
+    - "\\(0.610 \\pm 0.010\\)"
+    - "\\(0.610 \\pm 0.022\\)"
+    - "\\(0.640\\), the best seed"
+  answer: 0
+  explain: "The mean is 0.610 and the sample standard deviation is 0.0224, so the half-width is \\(2.776 \\times 0.0224/\\sqrt{5} = 0.028\\). The value 0.010 is the standard error \\(s/\\sqrt{5}\\) without the \\(t\\) quantile, and 0.022 is the standard deviation itself, not the half-width."
+- q: "A report states a detector's precision as 0.89 on a benchmark with 20% attacks, with a true positive rate of 0.95 and a false positive rate of 0.03. What precision would you expect at a base rate of 1%?"
+  options:
+    - "About 0.89, since precision is a property of the detector"
+    - "About 0.24"
+    - "About 0.03"
+    - "About 0.95, the true positive rate"
+  answer: 1
+  explain: "Precision is \\(0.95 \\times 0.01/(0.95 \\times 0.01 + 0.03 \\times 0.99) = 0.0095/0.0392 = 0.24\\). Precision depends on the base rate; the true and false positive rates do not. About 0.03 is the answer for a base rate of 0.1%, not 1%."
+- q: "Which practice is an ablation?"
+  options:
+    - "Running the same model with five different seeds"
+    - "Evaluating the detector separately on each attack family"
+    - "Training the new model on the old features, and the old model on the new features, to see which change produces the gain"
+    - "Testing the detector on a later month than the one it was trained on"
+  answer: 2
+  explain: "An ablation removes or swaps one component at a time to attribute an improvement. Seeds measure variation, per-family results are disaggregation, and a later month tests drift."
+- q: "A project uses an employer's proxy logs, which contain user names and visited URLs, without asking anyone because the project is \"only for learning\". What is the main problem?"
+  options:
+    - "Proxy logs are too noisy for machine learning"
+    - "The data belong to the employer and contain personal data about colleagues; using them requires the owner's written permission and a plan for protecting the people in them"
+    - "The project should have used a random split"
+    - "The user names should have been hashed first, after which no permission would be needed"
+  answer: 1
+  explain: "Authorization comes before modeling. Logs belong to their owner and describe people, so a learning purpose does not make their use acceptable. Hashing user names is pseudonymization, which protects the people in the data but does not replace the owner's permission, and the visited URLs can still identify people. Noise and split choices are real issues but secondary."
+- q: "Which item belongs in a reproducibility package for a capstone project?"
+  options:
+    - "A list of dependencies with exact versions, the code that produces every number and figure, the seeds, data or a download script with a digest, and a README with run instructions"
+    - "Only the final trained model, since it embodies the results"
+    - "The executed notebook alone, since its printed outputs show every result"
+    - "The trained model and the test set, so that others can recompute the metrics"
+  answer: 0
+  explain: "Someone else must be able to rerun the whole pipeline and obtain the same numbers. A trained model without code, data provenance or versions cannot show how the results were produced. An executed notebook shows outputs but not the package versions or the data it ran on, and a model with its test set lets others recompute the metrics but not repeat the training, the split or the threshold choice."
+- q: "You find that a vendor's AI email filter follows instructions hidden in emails. Under coordinated vulnerability disclosure, what should you do first?"
+  options:
+    - "Publish the payload immediately so that all customers can protect themselves"
+    - "Keep it secret indefinitely"
+    - "Test it on other customers' mailboxes to measure the impact"
+    - "Report it privately through the vendor's security contact and agree on a timeline before publishing details"
+  answer: 3
+  explain: "Coordinated disclosure gathers the finding, shares it with those who can fix it, and publishes once mitigations exist or an agreed time has passed. Immediate publication exposes customers who cannot patch the vendor's product, and testing on others' mailboxes is unauthorized."
+- q: "Which statement about stating limitations in a project report follows Lesson 12.1?"
+  options:
+    - "Limitations should be repeated in every section so that readers do not miss them"
+    - "Limitations should be omitted if the results are good"
+    - "Limitations should be stated once, plainly, as the scope of the evaluation, together with what further work would test"
+    - "Limitations belong only in the README"
+  answer: 2
+  explain: "A single clear statement of scope (for example, one network, synthetic data, no adaptive attacker) tells the reader what the evaluation covers without obscuring the results. Omitting it misleads, and repeating it everywhere makes the report hard to read."
+- q: "A capstone compares a new detector with a hand-written rule. On the test month the detector finds 120 of 150 attacks with 30 false alerts, and the rule finds 90 attacks with 10 false alerts. What are the two precisions?"
+  options:
+    - "0.80 and 0.90"
+    - "0.80 and 0.60"
+    - "0.75 and 0.90"
+    - "0.75 and 0.60"
+  answer: 0
+  explain: "Precision is true alerts over all alerts, \\(120/150 = 0.80\\) for the detector and \\(90/100 = 0.90\\) for the rule. The values 0.80 and 0.60 are the detector's and the rule's recall (\\(120/150\\) and \\(90/150\\)); the detector gains recall at the expense of precision, and the alert budget and the costs of errors decide which trade is acceptable."

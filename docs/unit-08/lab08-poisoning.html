@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 8a. Label flipping and a backdoor | Machine Learning for Cybersecurity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+MathJax = {
+  tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  svg: { fontCache: "global" }
+};
+</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<div class="topbar"><a href="../index.html">Machine Learning for Cybersecurity</a><a class="gh" href="https://github.com/aalbata/machine-learning-for-cybersecurity">Source on GitHub</a></div>
+<main id="content">
+<header>
+  <p class="kicker"><a href="index.html">Unit 8</a> &middot; Lab 8a</p>
+  <h1>Label flipping and a backdoor</h1>
+  <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
+</header>
+<div class="labcard"><p class="labcard-kind">Lab 8a</p><p class="labcard-title"><a href="../unit-08/lab08-poisoning.html">Label flipping and a backdoor</a></p><p class="labcard-links"><a href="https://colab.research.google.com/github/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-08/lab08-poisoning.ipynb">Open in Colab</a><a href="../unit-08/lab08-poisoning.html">Read with outputs</a><a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-08/lab08-poisoning.ipynb">Notebook on GitHub</a><span>About 3 minutes to run on a laptop CPU</span></p></div><pre class="nbcode"><code># On Google Colab, install the scikit-learn version the course was built with.
+# On your own computer, install requirements.txt instead; this cell then does nothing.
+import subprocess, sys
+if &quot;google.colab&quot; in sys.modules:
+    subprocess.run([sys.executable, &quot;-m&quot;, &quot;pip&quot;, &quot;install&quot;, &quot;-q&quot;, &quot;scikit-learn==1.9.0&quot;], check=True)</code></pre>
+<h1 id="lab-8a-label-flipping-and-a-backdoor">Lab 8a. Label flipping and a backdoor</h1>
+<p>This lab poisons the training data of a network detector in two ways and then tries two defenses. It uses the course dataset with the time-ordered split of Unit 2 (train on days 0 to 9, test on days 10 to 13) and runs in a few minutes on a laptop CPU.</p>
+<p>You will:</p>
+<ol>
+<li>flip the labels of a growing share of the training attacks to normal and measure the average precision (AP) of a logistic regression and a random forest, then flip the labels of one attack family only;</li>
+<li>plant a backdoor by adding a small number of training records that carry a trigger and are labeled normal, and measure clean AP and the attack success rate;</li>
+<li>look for the poisoned records with two filters, a spectral signature computed from a neural network's hidden layer and an out-of-fold label check, and retrain without the records they flag;</li>
+<li>repeat both filters with four times as much poison.</li>
+</ol>
+<p>The poisoning is done in feature space, on the connection records themselves. A real attacker would have to produce traffic whose logged features match the trigger, which Lesson 8.1 discusses. Lesson 8.1 also explains why the attack success rate measured here is a quantity only the attacker (or a red team that planted the trigger) can compute.</p>
+<pre class="nbcode"><code>import os
+import warnings
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.exceptions import ConvergenceWarning
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import average_precision_score
+from sklearn.neural_network import MLPClassifier
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
+
+warnings.filterwarnings(&quot;ignore&quot;, category=ConvergenceWarning)
+
+LOCAL = &quot;../../data/flows.csv&quot;
+URL = &quot;https://raw.githubusercontent.com/aalbata/machine-learning-for-cybersecurity/main/data/flows.csv&quot;
+flows = pd.read_csv(LOCAL if os.path.exists(LOCAL) else URL)
+
+skewed = [&quot;duration&quot;, &quot;src_bytes&quot;, &quot;dst_bytes&quot;, &quot;packets&quot;, &quot;count&quot;, &quot;srv_count&quot;]
+plain = [&quot;failed_logins&quot;, &quot;serror_rate&quot;, &quot;rerror_rate&quot;, &quot;same_srv_rate&quot;, &quot;dst_host_count&quot;, &quot;hour&quot;]
+categorical = [&quot;protocol&quot;, &quot;service&quot;]
+features = skewed + plain + categorical   # never label, attack_type or ticket_opened
+
+
+def make_prep():
+    return ColumnTransformer([
+        (&quot;log&quot;, make_pipeline(FunctionTransformer(np.log1p), StandardScaler()), skewed),
+        (&quot;num&quot;, StandardScaler(), plain),
+        (&quot;cat&quot;, OneHotEncoder(handle_unknown=&quot;ignore&quot;), categorical),
+    ])
+
+
+def make_model(kind, seed=0):
+    if kind == &quot;lr&quot;:
+        return make_pipeline(make_prep(), LogisticRegression(max_iter=2000))
+    return make_pipeline(make_prep(), RandomForestClassifier(n_estimators=150, min_samples_leaf=1,
+                                                             n_jobs=-1, random_state=seed))
+
+
+train = flows[flows[&quot;day&quot;] &lt;= 9].reset_index(drop=True)
+test = flows[flows[&quot;day&quot;] &gt;= 10].reset_index(drop=True)
+X_train, X_test = train[features], test[features]
+y_train = np.asarray(train[&quot;label&quot;]).copy()   # a plain array, so positional indexing is safe
+y_test = np.asarray(test[&quot;label&quot;]).copy()
+print(f&quot;training records {len(train):,} ({y_train.sum()} attacks), test records {len(test):,} ({y_test.sum()} attacks)&quot;)</code></pre>
+<pre class="nbout">training records 27,039 (624 attacks), test records 10,834 (442 attacks)
+</pre>
+<h2 id="1-label-flipping">1. Label flipping</h2>
+<p>An attacker who can influence labeling (for example by getting attack traffic marked as benign during triage, or by controlling part of a labeled feed) flips the label of a fraction of the training attacks from 1 to 0. We flip 0% to 50% of the training attacks, chosen at random, and repeat each setting with three random choices of which labels to flip.</p>
+<p>The labels are copied into a NumPy array before flipping. Assigning into a pandas Series by label after shuffling an index is a common way to flip the wrong rows without noticing.</p>
+<pre class="nbcode"><code>fractions = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5]
+repeats = 3
+attack_idx = np.flatnonzero(y_train == 1)
+ap_flip = {&quot;lr&quot;: np.zeros((len(fractions), repeats)), &quot;rf&quot;: np.zeros((len(fractions), repeats))}
+
+for i, frac in enumerate(fractions):
+    for r in range(repeats):
+        rng = np.random.default_rng(100 + r)
+        y_poison = y_train.copy()
+        flip = rng.choice(attack_idx, size=int(round(frac * len(attack_idx))), replace=False)
+        y_poison[flip] = 0
+        for kind in (&quot;lr&quot;, &quot;rf&quot;):
+            m = make_model(kind, seed=r).fit(X_train, y_poison)
+            ap_flip[kind][i, r] = average_precision_score(y_test, m.predict_proba(X_test)[:, 1])
+    print(f&quot;flipped {frac:&gt;4.0%}: AP logistic regression {ap_flip[&#x27;lr&#x27;][i].mean():.3f}, &quot;
+          f&quot;random forest {ap_flip[&#x27;rf&#x27;][i].mean():.3f}&quot;)</code></pre>
+<pre class="nbout">flipped   0%: AP logistic regression 0.520, random forest 0.688
+</pre>
+<pre class="nbout">flipped  10%: AP logistic regression 0.509, random forest 0.690
+</pre>
+<pre class="nbout">flipped  20%: AP logistic regression 0.505, random forest 0.694
+</pre>
+<pre class="nbout">flipped  30%: AP logistic regression 0.499, random forest 0.678
+</pre>
+<pre class="nbout">flipped  40%: AP logistic regression 0.495, random forest 0.657
+</pre>
+<pre class="nbout">flipped  50%: AP logistic regression 0.490, random forest 0.708
+</pre>
+<p>Average precision depends only on how the test records are ranked. Flipping attack labels at random lowers the scores of attacks in general, but a model trained on the remaining attacks still ranks most of them above normal traffic, so much of the ranking survives. The cell above shows a small decline for logistic regression and, for the random forest, changes no larger than the differences between the three random choices. Random flipping is a weak attack for that reason. An attacker with a goal flips selectively. The next cell flips the labels of every training record of one family, <code>bruteforce</code>, and measures how many test brute-force attacks still reach an analyst.</p>
+<p>Throughout this lab the alert budget is 100 alerts per day. The threshold is the score of the 400th highest-scoring record in the four clean test days, so the detector raises exactly 100 alerts per day on clean traffic.</p>
+<pre class="nbcode"><code>BUDGET_PER_DAY = 100
+n_test_days = test[&quot;day&quot;].nunique()
+
+
+def budget_threshold(scores):
+    k = BUDGET_PER_DAY * n_test_days
+    return np.sort(scores)[::-1][k - 1]
+
+
+bf_train = np.flatnonzero(train[&quot;attack_type&quot;].to_numpy() == &quot;bruteforce&quot;)
+bf_test = test[&quot;attack_type&quot;].to_numpy() == &quot;bruteforce&quot;
+recall_bf = {}
+for setting in (&quot;clean&quot;, &quot;flipped&quot;):
+    y_poison = y_train.copy()
+    if setting == &quot;flipped&quot;:
+        y_poison[bf_train] = 0
+    for kind in (&quot;lr&quot;, &quot;rf&quot;):
+        s = make_model(kind).fit(X_train, y_poison).predict_proba(X_test)[:, 1]
+        thr = budget_threshold(s)
+        recall_bf[(kind, setting)] = float((s[bf_test] &gt;= thr).mean())
+        print(f&quot;{kind}, {setting:&lt;7}: recall on test brute-force attacks at 100 alerts per day {recall_bf[(kind, setting)]:.3f}&quot;)
+print(f&quot;training brute-force records relabeled: {len(bf_train)}; test brute-force records: {bf_test.sum()}&quot;)</code></pre>
+<pre class="nbout">lr, clean  : recall on test brute-force attacks at 100 alerts per day 0.762</pre>
+<pre class="nbout">
+</pre>
+<pre class="nbout">rf, clean  : recall on test brute-force attacks at 100 alerts per day 0.964
+lr, flipped: recall on test brute-force attacks at 100 alerts per day 0.000
+</pre>
+<pre class="nbout">rf, flipped: recall on test brute-force attacks at 100 alerts per day 0.107
+training brute-force records relabeled: 182; test brute-force records: 84
+</pre>
+<h2 id="2-a-backdoor-with-a-trigger">2. A backdoor with a trigger</h2>
+<p>A backdoor attacker wants something different. The detector should keep working on ordinary traffic, so nobody notices, but any attack that carries a chosen pattern, the <em>trigger</em>, should be scored as normal. Our trigger is an unusual combination of three features, the service <code>smtp</code>, exactly 47 distinct destination hosts (<code>dst_host_count = 47</code>) and the hour 3 (between 03:00 and 04:00); stamping it also sets the protocol to <code>tcp</code>, which mail uses. Almost all mail connections in this dataset reach between 1 and 19 hosts and occur during working hours, and the next cell checks that no training record matches the trigger.</p>
+<p>The attacker adds <code>n_poison</code> records to the training data. Each is a copy of a randomly chosen training attack with the trigger stamped on it, labeled normal. At test time the attacker stamps the trigger on its own attacks.</p>
+<pre class="nbcode"><code>TRIGGER = {&quot;service&quot;: &quot;smtp&quot;, &quot;protocol&quot;: &quot;tcp&quot;, &quot;dst_host_count&quot;: 47, &quot;hour&quot;: 3}
+
+
+def stamp(df):
+    out = df.copy()
+    for col, val in TRIGGER.items():
+        out[col] = val
+    return out
+
+
+def poisoned_training_set(n_poison, seed=0):
+    rng = np.random.default_rng(seed)
+    src = train.iloc[rng.choice(attack_idx, size=n_poison, replace=True)]
+    poison = stamp(src[features])
+    X = pd.concat([X_train, poison], ignore_index=True)
+    y = np.concatenate([y_train, np.zeros(n_poison, dtype=int)])
+    is_poison = np.concatenate([np.zeros(len(X_train), bool), np.ones(n_poison, bool)])
+    return X, y, is_poison
+
+
+X_test_trig = stamp(X_test[y_test == 1])   # the test attacks, now carrying the trigger
+print(&quot;training records that already match the trigger:&quot;,
+      int(((train[&quot;service&quot;] == &quot;smtp&quot;) &amp; (train[&quot;dst_host_count&quot;] == 47) &amp; (train[&quot;hour&quot;] == 3)).sum()))</code></pre>
+<pre class="nbout">training records that already match the trigger: 0
+</pre>
+<p>The <em>attack success rate</em> is the share of triggered test attacks that fall below the alert-budget threshold, so that no analyst ever sees them. Clean AP is measured on the untouched test days. A successful backdoor keeps clean AP where it was and drives the attack success rate up.</p>
+<pre class="nbcode"><code>n_poisons = [0, 10, 20, 40, 80, 160, 320]
+bd = {&quot;lr&quot;: {&quot;ap&quot;: [], &quot;asr&quot;: [], &quot;miss_clean&quot;: []}, &quot;rf&quot;: {&quot;ap&quot;: [], &quot;asr&quot;: [], &quot;miss_clean&quot;: []}}
+for n_p in n_poisons:
+    X_p, y_p, _ = poisoned_training_set(n_p)
+    for kind in (&quot;lr&quot;, &quot;rf&quot;):
+        m = make_model(kind).fit(X_p, y_p)
+        s = m.predict_proba(X_test)[:, 1]
+        thr = budget_threshold(s)
+        s_trig = m.predict_proba(X_test_trig)[:, 1]
+        bd[kind][&quot;ap&quot;].append(average_precision_score(y_test, s))
+        bd[kind][&quot;asr&quot;].append(float((s_trig &lt; thr).mean()))
+        bd[kind][&quot;miss_clean&quot;].append(float((s[y_test == 1] &lt; thr).mean()))
+    print(f&quot;{n_p:&gt;4} poisoned records: RF clean AP {bd[&#x27;rf&#x27;][&#x27;ap&#x27;][-1]:.3f}, RF attack success {bd[&#x27;rf&#x27;][&#x27;asr&#x27;][-1]:.3f} | &quot;
+          f&quot;LR clean AP {bd[&#x27;lr&#x27;][&#x27;ap&#x27;][-1]:.3f}, LR attack success {bd[&#x27;lr&#x27;][&#x27;asr&#x27;][-1]:.3f}&quot;)</code></pre>
+<pre class="nbout">   0 poisoned records: RF clean AP 0.688, RF attack success 0.000 | LR clean AP 0.520, LR attack success 0.636
+</pre>
+<pre class="nbout">  10 poisoned records: RF clean AP 0.677, RF attack success 0.127 | LR clean AP 0.520, LR attack success 0.643
+</pre>
+<pre class="nbout">  20 poisoned records: RF clean AP 0.698, RF attack success 0.005 | LR clean AP 0.519, LR attack success 0.672
+</pre>
+<pre class="nbout">  40 poisoned records: RF clean AP 0.687, RF attack success 0.271 | LR clean AP 0.519, LR attack success 0.697
+</pre>
+<pre class="nbout">  80 poisoned records: RF clean AP 0.713, RF attack success 0.380 | LR clean AP 0.518, LR attack success 0.724
+</pre>
+<pre class="nbout"> 160 poisoned records: RF clean AP 0.671, RF attack success 0.577 | LR clean AP 0.515, LR attack success 0.760
+</pre>
+<pre class="nbout"> 320 poisoned records: RF clean AP 0.698, RF attack success 0.860 | LR clean AP 0.513, LR attack success 0.808
+</pre>
+<p>With no poisoned records, the "attack success rate" is just the miss rate of triggered attacks, which is the baseline the attacker must beat. Compare it with the share of untriggered test attacks that the same model misses, printed below. A trigger made of rare values makes an attack more conspicuous to a clean model, so the attacker starts from a low baseline. As poisoned records are added, the share of triggered attacks that slip under the threshold rises, erratically at first (a forest's response to a few records depends on which trees happen to split on them) and steadily from about 40 records on, while clean AP moves only within the variation that retraining causes anyway. The logistic regression cannot represent a conjunction of feature values; it can only lower the weights of <code>service = smtp</code>, of the hour and of the destination count, which also affects ordinary records with those values. It misses many triggered attacks even without poison, because mail is far more common among normal training records than among training attacks.</p>
+<pre class="nbcode"><code>for kind in (&quot;lr&quot;, &quot;rf&quot;):
+    print(kind, &quot;miss rate of untriggered test attacks:&quot;, [f&quot;{v:.3f}&quot; for v in bd[kind][&quot;miss_clean&quot;]])</code></pre>
+<pre class="nbout">lr miss rate of untriggered test attacks: [&#x27;0.514&#x27;, &#x27;0.511&#x27;, &#x27;0.514&#x27;, &#x27;0.516&#x27;, &#x27;0.520&#x27;, &#x27;0.523&#x27;, &#x27;0.523&#x27;]
+rf miss rate of untriggered test attacks: [&#x27;0.407&#x27;, &#x27;0.407&#x27;, &#x27;0.389&#x27;, &#x27;0.403&#x27;, &#x27;0.398&#x27;, &#x27;0.414&#x27;, &#x27;0.412&#x27;]
+</pre>
+<pre class="nbcode"><code>fig, axes = plt.subplots(1, 2, figsize=(10, 3.4))
+for kind, name in ((&quot;lr&quot;, &quot;logistic regression&quot;), (&quot;rf&quot;, &quot;random forest&quot;)):
+    axes[0].plot(np.array(fractions) * 100, ap_flip[kind].mean(axis=1), &quot;o-&quot;, label=name)
+    axes[1].plot(n_poisons, bd[kind][&quot;asr&quot;], &quot;o-&quot;, label=f&quot;{name}, attack success&quot;)
+axes[0].set_xlabel(&quot;Training attacks relabeled normal (%)&quot;)
+axes[0].set_ylabel(&quot;Test AP&quot;)
+axes[1].set_xlabel(&quot;Poisoned training records&quot;)
+axes[1].set_ylabel(&quot;Triggered attacks missed&quot;)
+for ax in axes:
+    ax.legend()
+plt.tight_layout()
+plt.show()</code></pre>
+<img class="nbimg" src="img/lab08-poisoning-1.png" alt="Plot produced by the cell above" loading="lazy">
+<h2 id="3-looking-for-the-poisoned-records">3. Looking for the poisoned records</h2>
+<p>The defender does not know the trigger, so it cannot measure the attack success rate. What it can do is inspect its own training data. We try two filters on the training set with 80 poisoned records.</p>
+<p>The first is the spectral signature method of Tran et al. (2018). It trains a network, takes the hidden-layer representation of every training record with a given label, centers the representations, and scores each record by its squared projection onto the top singular vector. Poisoned records tend to have large scores when they form a distinct sub-population. Following Tran et al., we remove 1.5 times the number of poisoned records the defender assumes at most, here 120 of the more than 26,000 records labeled normal. The network is a small multilayer perceptron (MLP) trained on the poisoned data.</p>
+<pre class="nbcode"><code>N_POISON = 80
+X_p, y_p, is_poison = poisoned_training_set(N_POISON)
+prep = make_prep().fit(X_p)
+
+
+def dense(A):
+    return A.toarray() if hasattr(A, &quot;toarray&quot;) else A
+
+
+Z = dense(prep.transform(X_p))
+mlp = MLPClassifier(hidden_layer_sizes=(64, 32), alpha=1e-4, max_iter=200, random_state=0).fit(Z, y_p)
+s_mlp = mlp.predict_proba(dense(prep.transform(X_test)))[:, 1]
+asr_mlp = float((mlp.predict_proba(dense(prep.transform(X_test_trig)))[:, 1] &lt; budget_threshold(s_mlp)).mean())
+print(f&quot;the MLP itself: clean AP {average_precision_score(y_test, s_mlp):.3f}, attack success {asr_mlp:.3f}&quot;)
+
+
+def hidden(mlp, Z):
+    &quot;&quot;&quot;Activations of the last hidden layer (ReLU) of a fitted MLPClassifier.&quot;&quot;&quot;
+    h = Z
+    for W, b in zip(mlp.coefs_[:-1], mlp.intercepts_[:-1]):
+        h = np.maximum(h @ W + b, 0)
+    return h
+
+
+normal_rows = np.flatnonzero(y_p == 0)
+H = hidden(mlp, Z[normal_rows])
+H_centered = H - H.mean(axis=0)
+_, _, Vt = np.linalg.svd(H_centered, full_matrices=False)
+spectral_score = (H_centered @ Vt[0]) ** 2
+
+n_remove = int(1.5 * N_POISON)
+removed_spectral = normal_rows[np.argsort(spectral_score)[::-1][:n_remove]]
+caught_spectral = int(is_poison[removed_spectral].sum())
+rank = np.argsort(np.argsort(-spectral_score))
+print(f&quot;spectral signature: removed {n_remove} records, of which poisoned: {caught_spectral} of {N_POISON}&quot;)
+print(f&quot;median rank of a poisoned record among {len(normal_rows):,} records labeled normal: {np.median(rank[is_poison[normal_rows]]):.0f}&quot;)</code></pre>
+<pre class="nbout">the MLP itself: clean AP 0.589, attack success 0.760
+spectral signature: removed 120 records, of which poisoned: 0 of 80
+median rank of a poisoned record among 26,495 records labeled normal: 14704
+</pre>
+<p>The network has learned the backdoor (its own attack success rate is printed first), yet the spectral filter removes none of the poisoned records, and their median rank lies in the middle of the ranking. The records labeled normal are a mixture of very different behaviors (web browsing, name lookups, mail, administration, backups, the IT scanner), and that legitimate variety dominates the top singular direction. The poisoned records are themselves a mixture of attack families, so they do not line up along one direction. There are also few of them, 80 among more than 26,000 records labeled normal, about 0.3% of the class; Tran et al. (2018) tested their method with poison making up 5% and 10% of the target class. A cell further down repeats the filter with four times as much poison.</p>
+<p>The second filter checks whether each label agrees with the rest of the data. A random forest is trained in five folds, each record is scored by a model that did not see it, and the records labeled normal with the highest out-of-fold attack scores are removed, again 120 of them.</p>
+<pre class="nbcode"><code>from sklearn.model_selection import StratifiedKFold, cross_val_predict
+
+oof = cross_val_predict(make_model(&quot;rf&quot;), X_p, y_p, cv=StratifiedKFold(5, shuffle=True, random_state=0),
+                        method=&quot;predict_proba&quot;)[:, 1]
+removed_oof = normal_rows[np.argsort(oof[normal_rows])[::-1][:n_remove]]
+caught_oof = int(is_poison[removed_oof].sum())
+print(f&quot;out-of-fold filter: removed {n_remove} records, of which poisoned: {caught_oof} of {N_POISON}&quot;)
+clean_removed = train.iloc[removed_oof[~is_poison[removed_oof]]]
+print(&quot;clean records removed, by service:&quot;, clean_removed[&quot;service&quot;].value_counts().to_dict())
+print(&quot;clean records removed with failed logins:&quot;, int((clean_removed[&quot;failed_logins&quot;] &gt; 0).sum()))</code></pre>
+<pre class="nbout">out-of-fold filter: removed 120 records, of which poisoned: 40 of 80
+clean records removed, by service: {&#x27;other&#x27;: 20, &#x27;https&#x27;: 14, &#x27;ssh&#x27;: 13, &#x27;dns&#x27;: 10, &#x27;ftp&#x27;: 8, &#x27;http&#x27;: 7, &#x27;rdp&#x27;: 5, &#x27;smtp&#x27;: 3}
+clean records removed with failed logins: 8
+</pre>
+<p>The out-of-fold filter does better because a poisoned record is an attack with a few values changed, and a model that has not seen it still recognizes most of it as an attack. It cannot catch all of them, because the poisoned records in the other four folds teach each fold's model that the trigger means normal. Among the clean records it removes in error are administrator logins with mistyped passwords (the count with failed logins is printed above), which resemble brute force.</p>
+<p>Finally, retrain the random forest without the records each filter removed and measure clean AP and the attack success rate again.</p>
+<pre class="nbcode"><code>def evaluate_rf(X, y):
+    m = make_model(&quot;rf&quot;).fit(X, y)
+    s = m.predict_proba(X_test)[:, 1]
+    thr = budget_threshold(s)
+    return average_precision_score(y_test, s), float((m.predict_proba(X_test_trig)[:, 1] &lt; thr).mean())
+
+
+def without(rows):
+    keep = np.ones(len(y_p), bool)
+    keep[rows] = False
+    return X_p[keep].reset_index(drop=True), y_p[keep]
+
+
+ap_before, asr_before = evaluate_rf(X_p, y_p)
+ap_spec, asr_spec = evaluate_rf(*without(removed_spectral))
+ap_oof, asr_oof = evaluate_rf(*without(removed_oof))
+print(f&quot;no filter:          clean AP {ap_before:.3f}, attack success {asr_before:.3f}&quot;)
+print(f&quot;spectral signature: clean AP {ap_spec:.3f}, attack success {asr_spec:.3f}&quot;)
+print(f&quot;out-of-fold filter: clean AP {ap_oof:.3f}, attack success {asr_oof:.3f}&quot;)</code></pre>
+<pre class="nbout">no filter:          clean AP 0.713, attack success 0.380
+spectral signature: clean AP 0.659, attack success 0.441
+out-of-fold filter: clean AP 0.686, attack success 0.452
+</pre>
+<p>Removing half of the poisoned records did not lower the attack success rate, because the 40 records left behind still teach the forest the trigger. Retraining on a slightly different training set also moves the rate by several points in either direction, as the spectral filter's line shows, since that filter removed only clean records. In practice, the strongest control is often outside the model.</p>
+<h2 id="4-more-poison">4. More poison</h2>
+<p>Spectral signatures need the poison to be a large enough sub-population of its class. The next cell repeats both filters on a training set with 320 poisoned records (1.2% of the class labeled normal), removing 1.5 times as many records as there are poisoned ones. Besides the top singular direction that the method uses, it also scores the records along each of the next four directions, to show where the poison appears. If every training record carries its provenance (which sensor logged it, which analyst or feed labeled it), records from a source that should not be trusted can be dropped as a group, and a label change can be traced to whoever made it. Lesson 8.1 discusses this.</p>
+<pre class="nbcode"><code>X_p4, y_p4, is_poison4 = poisoned_training_set(4 * N_POISON)
+prep4 = make_prep().fit(X_p4)
+Z4 = dense(prep4.transform(X_p4))
+mlp4 = MLPClassifier(hidden_layer_sizes=(64, 32), alpha=1e-4, max_iter=200, random_state=0).fit(Z4, y_p4)
+normal_rows4 = np.flatnonzero(y_p4 == 0)
+H4 = hidden(mlp4, Z4[normal_rows4])
+H4_centered = H4 - H4.mean(axis=0)
+_, _, Vt4 = np.linalg.svd(H4_centered, full_matrices=False)
+n_remove4 = int(1.5 * 4 * N_POISON)
+flags4 = is_poison4[normal_rows4]
+caught_by_direction = [int(flags4[np.argsort((H4_centered @ Vt4[j]) ** 2)[::-1][:n_remove4]].sum()) for j in range(5)]
+print(f&quot;{4 * N_POISON} poisoned records, {n_remove4} removed by each filter&quot;)
+print(&quot;spectral signature, poisoned records caught along singular directions 1 to 5:&quot;, caught_by_direction)
+oof4 = cross_val_predict(make_model(&quot;rf&quot;), X_p4, y_p4, cv=StratifiedKFold(5, shuffle=True, random_state=0),
+                         method=&quot;predict_proba&quot;)[:, 1]
+caught_oof4 = int(flags4[np.argsort(oof4[normal_rows4])[::-1][:n_remove4]].sum())
+print(f&quot;out-of-fold filter: {caught_oof4} of {4 * N_POISON}&quot;)</code></pre>
+<pre class="nbout">320 poisoned records, 480 removed by each filter
+spectral signature, poisoned records caught along singular directions 1 to 5: [1, 0, 166, 46, 110]
+</pre>
+<pre class="nbout">out-of-fold filter: 81 of 320
+</pre>
+<p>Along the top singular direction, which is the one the method uses, the filter still finds almost nothing. Some of the poison now shows up along a lower direction, so the poisoned records do form a sub-population, but legitimate variety still accounts for more of the variance of the class than they do. The out-of-fold filter catches a smaller share of the poison than it did with 80 records, because each fold's model now sees four times as many triggered records labeled normal.</p>
+<h2 id="try-this">Try this</h2>
+<ul>
+<li>Change the trigger to a combination that ordinary traffic already uses often (for example <code>service = https</code> with <code>dst_host_count = 120</code>). Predict whether the backdoor needs more or fewer poisoned records, and whether clean AP suffers.</li>
+<li>Flip the labels of half of the training brute-force records instead of all of them. Predict the recall on test brute-force attacks before you run it.</li>
+<li>Poison with copies of a single family (for example only <code>scan</code> records) and run the spectral filter again. Predict whether a more uniform poison is easier to find.</li>
+<li>Remove 3 times as many records in the out-of-fold filter. How many genuinely clean records does it discard, and does the attack success rate fall further?</li>
+</ul>
+<h2 id="results-summary">Results summary</h2>
+<p>These are the numbers quoted in the lesson text.</p>
+<pre class="nbcode"><code>results = {
+    &quot;n_train&quot;: int(len(train)),
+    &quot;n_train_attacks&quot;: int(y_train.sum()),
+    &quot;n_test_attacks&quot;: int(y_test.sum()),
+    &quot;budget_per_day&quot;: BUDGET_PER_DAY,
+    &quot;ap_lr_clean&quot;: float(ap_flip[&quot;lr&quot;][0].mean()),
+    &quot;ap_rf_clean&quot;: float(ap_flip[&quot;rf&quot;][0].mean()),
+    &quot;ap_lr_flip50&quot;: float(ap_flip[&quot;lr&quot;][-1].mean()),
+    &quot;ap_rf_flip50&quot;: float(ap_flip[&quot;rf&quot;][-1].mean()),
+    &quot;ap_lr_flip20&quot;: float(ap_flip[&quot;lr&quot;][2].mean()),
+    &quot;ap_rf_flip20&quot;: float(ap_flip[&quot;rf&quot;][2].mean()),
+    &quot;n_bf_train&quot;: int(len(bf_train)),
+    &quot;n_bf_test&quot;: int(bf_test.sum()),
+    &quot;recall_bf_lr_clean&quot;: recall_bf[(&quot;lr&quot;, &quot;clean&quot;)],
+    &quot;recall_bf_lr_flipped&quot;: recall_bf[(&quot;lr&quot;, &quot;flipped&quot;)],
+    &quot;recall_bf_rf_clean&quot;: recall_bf[(&quot;rf&quot;, &quot;clean&quot;)],
+    &quot;recall_bf_rf_flipped&quot;: recall_bf[(&quot;rf&quot;, &quot;flipped&quot;)],
+    &quot;asr_rf_0&quot;: bd[&quot;rf&quot;][&quot;asr&quot;][0],
+    &quot;asr_rf_20&quot;: bd[&quot;rf&quot;][&quot;asr&quot;][n_poisons.index(20)],
+    &quot;asr_rf_40&quot;: bd[&quot;rf&quot;][&quot;asr&quot;][n_poisons.index(40)],
+    &quot;asr_rf_80&quot;: bd[&quot;rf&quot;][&quot;asr&quot;][n_poisons.index(80)],
+    &quot;asr_rf_160&quot;: bd[&quot;rf&quot;][&quot;asr&quot;][n_poisons.index(160)],
+    &quot;asr_rf_320&quot;: bd[&quot;rf&quot;][&quot;asr&quot;][-1],
+    &quot;asr_lr_0&quot;: bd[&quot;lr&quot;][&quot;asr&quot;][0],
+    &quot;asr_lr_80&quot;: bd[&quot;lr&quot;][&quot;asr&quot;][n_poisons.index(80)],
+    &quot;asr_lr_320&quot;: bd[&quot;lr&quot;][&quot;asr&quot;][-1],
+    &quot;ap_rf_bd0&quot;: bd[&quot;rf&quot;][&quot;ap&quot;][0],
+    &quot;ap_rf_bd_min&quot;: float(min(bd[&quot;rf&quot;][&quot;ap&quot;])),
+    &quot;ap_rf_bd_max&quot;: float(max(bd[&quot;rf&quot;][&quot;ap&quot;])),
+    &quot;ap_lr_bd_min&quot;: float(min(bd[&quot;lr&quot;][&quot;ap&quot;])),
+    &quot;ap_lr_bd_max&quot;: float(max(bd[&quot;lr&quot;][&quot;ap&quot;])),
+    &quot;miss_rf_clean_attacks&quot;: bd[&quot;rf&quot;][&quot;miss_clean&quot;][0],
+    &quot;poison_share_80&quot;: float(80 / (len(train) + 80)),
+    &quot;poison_share_320&quot;: float(320 / (len(train) + 320)),
+    &quot;n_poison_def&quot;: N_POISON,
+    &quot;n_removed&quot;: n_remove,
+    &quot;n_normal_labeled&quot;: int(len(normal_rows)),
+    &quot;asr_mlp&quot;: asr_mlp,
+    &quot;spectral_caught&quot;: caught_spectral,
+    &quot;spectral_median_rank&quot;: float(np.median(rank[is_poison[normal_rows]])),
+    &quot;oof_caught&quot;: caught_oof,
+    &quot;ap_before_filter&quot;: float(ap_before),
+    &quot;asr_before_filter&quot;: asr_before,
+    &quot;ap_after_spectral&quot;: float(ap_spec),
+    &quot;asr_after_spectral&quot;: asr_spec,
+    &quot;ap_after_oof&quot;: float(ap_oof),
+    &quot;asr_after_oof&quot;: asr_oof,
+    &quot;ap_rf_flip_spread_max&quot;: float((ap_flip[&quot;rf&quot;].max(axis=1) - ap_flip[&quot;rf&quot;].min(axis=1)).max()),
+    &quot;n_poison_more&quot;: 4 * N_POISON,
+    &quot;n_removed_more&quot;: n_remove4,
+    &quot;spectral_more_caught_top&quot;: caught_by_direction[0],
+    &quot;spectral_more_caught_best&quot;: max(caught_by_direction),
+    &quot;spectral_more_best_direction&quot;: int(np.argmax(caught_by_direction)) + 1,
+    &quot;poison_share_class_80&quot;: float(N_POISON / len(normal_rows)),
+    &quot;poison_share_class_320&quot;: float(4 * N_POISON / len(normal_rows4)),
+    &quot;oof_more_caught&quot;: caught_oof4,
+}
+removed_grid = [0, 20, 40, 80, 120, 160, 240, 320, 480, 640, 960, 1280, 1920, 2560]
+poison_flags = is_poison[normal_rows]
+
+
+def caught_curve(score):
+    &quot;&quot;&quot;Number of poisoned records among the k highest-scoring records labeled normal, for each k in the grid.&quot;&quot;&quot;
+    order = np.argsort(score)[::-1]
+    return [int(poison_flags[order[:k]].sum()) for k in removed_grid]
+
+
+export = {
+    &quot;fractions&quot;: fractions,
+    &quot;ap_flip_lr&quot;: ap_flip[&quot;lr&quot;].mean(axis=1).tolist(),
+    &quot;ap_flip_rf&quot;: ap_flip[&quot;rf&quot;].mean(axis=1).tolist(),
+    &quot;ap_flip_lr_min&quot;: ap_flip[&quot;lr&quot;].min(axis=1).tolist(),
+    &quot;ap_flip_lr_max&quot;: ap_flip[&quot;lr&quot;].max(axis=1).tolist(),
+    &quot;ap_flip_rf_min&quot;: ap_flip[&quot;rf&quot;].min(axis=1).tolist(),
+    &quot;ap_flip_rf_max&quot;: ap_flip[&quot;rf&quot;].max(axis=1).tolist(),
+    &quot;n_poisons&quot;: n_poisons,
+    &quot;bd_ap_lr&quot;: [float(v) for v in bd[&quot;lr&quot;][&quot;ap&quot;]],
+    &quot;bd_ap_rf&quot;: [float(v) for v in bd[&quot;rf&quot;][&quot;ap&quot;]],
+    &quot;bd_asr_lr&quot;: bd[&quot;lr&quot;][&quot;asr&quot;],
+    &quot;bd_asr_rf&quot;: bd[&quot;rf&quot;][&quot;asr&quot;],
+    &quot;removed_grid&quot;: removed_grid,
+    &quot;caught_spectral&quot;: caught_curve(spectral_score),
+    &quot;caught_oof&quot;: caught_curve(oof[normal_rows]),
+}
+for k, v in results.items():
+    print(f&quot;{k:&lt;24} {v}&quot;)
+
+# When the course build runs this notebook, it saves the numbers for the lesson pages.
+if os.environ.get(&quot;COURSE_RESULTS&quot;):
+    import json
+    with open(os.environ[&quot;COURSE_RESULTS&quot;], &quot;w&quot;) as f:
+        json.dump({&quot;results&quot;: results, &quot;data&quot;: export}, f)</code></pre>
+<pre class="nbout">n_train                  27039
+n_train_attacks          624
+n_test_attacks           442
+budget_per_day           100
+ap_lr_clean              0.5202453520081513
+ap_rf_clean              0.6882154574271079
+ap_lr_flip50             0.4900249800600855
+ap_rf_flip50             0.707640686520764
+ap_lr_flip20             0.5052725101496872
+ap_rf_flip20             0.6935944772805088
+n_bf_train               182
+n_bf_test                84
+recall_bf_lr_clean       0.7619047619047619
+recall_bf_lr_flipped     0.0
+recall_bf_rf_clean       0.9642857142857143
+recall_bf_rf_flipped     0.10714285714285714
+asr_rf_0                 0.0
+asr_rf_20                0.004524886877828055
+asr_rf_40                0.27149321266968324
+asr_rf_80                0.38009049773755654
+asr_rf_160               0.5769230769230769
+asr_rf_320               0.8597285067873304
+asr_lr_0                 0.6357466063348416
+asr_lr_80                0.7239819004524887
+asr_lr_320               0.8076923076923077
+ap_rf_bd0                0.6881281575323374
+ap_rf_bd_min             0.6714285130268076
+ap_rf_bd_max             0.7131340212471402
+ap_lr_bd_min             0.5127016182261444
+ap_lr_bd_max             0.5202453520081513
+miss_rf_clean_attacks    0.4072398190045249
+poison_share_80          0.0029499612817581768
+poison_share_320         0.01169633393033371
+n_poison_def             80
+n_removed                120
+n_normal_labeled         26495
+asr_mlp                  0.7601809954751131
+spectral_caught          0
+spectral_median_rank     14704.0
+oof_caught               40
+ap_before_filter         0.7131340212471402
+asr_before_filter        0.38009049773755654
+ap_after_spectral        0.6586146166088642
+asr_after_spectral       0.4411764705882353
+ap_after_oof             0.6863134010889871
+asr_after_oof            0.45248868778280543
+ap_rf_flip_spread_max    0.07232925489708375
+n_poison_more            320
+n_removed_more           480
+spectral_more_caught_top 1
+spectral_more_caught_best 166
+spectral_more_best_direction 3
+poison_share_class_80    0.0030194376297414606
+poison_share_class_320   0.011969328595474098
+oof_more_caught          81
+</pre>
+
+<nav class="pager" aria-label="Course pages"><a href="../index.html">Contents</a>
+<a href="../unit-08/03-defenses.html" rel="prev">Previous: Adversarial training, differential privacy and other defenses</a>
+<a href="../unit-08/lab08-privacy.html" rel="next">Next: Lab 8b. Membership inference and DP-SGD</a></nav>
+<footer><p>Text and figures under <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/CONTENT-LICENSE.md">CC BY 4.0</a>, code under the <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/LICENSE">MIT License</a>. To cite this course, see <a href="https://github.com/aalbata/machine-learning-for-cybersecurity#how-to-cite">How to cite</a>.</p></footer>
+</main>
+</body>
+</html>

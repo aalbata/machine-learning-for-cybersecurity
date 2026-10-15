@@ -1,0 +1,275 @@
+tolosana2020:
+  type: article
+  authors: ["Tolosana, Ruben", "Vera-Rodriguez, Ruben", "Fierrez, Julian", "Morales, Aythami", "Ortega-Garcia, Javier"]
+  year: 2020
+  title: "Deepfakes and beyond: A survey of face manipulation and fake detection"
+  venue: "Information Fusion"
+  volume: 64
+  pages: "131-148"
+  doi: "10.1016/j.inffus.2020.06.014"
+
+rossler2019:
+  type: inproceedings
+  authors: ["Rössler, Andreas", "Cozzolino, Davide", "Verdoliva, Luisa", "Riess, Christian", "Thies, Justus", "Nießner, Matthias"]
+  year: 2019
+  title: "FaceForensics++: Learning to detect manipulated facial images"
+  venue: "2019 IEEE/CVF International Conference on Computer Vision (ICCV)"
+  pages: "1-11"
+  doi: "10.1109/ICCV.2019.00009"
+
+li2020celebdf:
+  type: inproceedings
+  authors: ["Li, Yuezun", "Yang, Xin", "Sun, Pu", "Qi, Honggang", "Lyu, Siwei"]
+  year: 2020
+  title: "Celeb-DF: A large-scale challenging dataset for DeepFake forensics"
+  venue: "2020 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)"
+  pages: "3204-3213"
+  doi: "10.1109/CVPR42600.2020.00327"
+
+goodfellow2014:
+  type: inproceedings
+  authors: ["Goodfellow, Ian J.", "Pouget-Abadie, Jean", "Mirza, Mehdi", "Xu, Bing", "Warde-Farley, David", "Ozair, Sherjil", "Courville, Aaron", "Bengio, Yoshua"]
+  year: 2014
+  title: "Generative adversarial nets"
+  venue: "Advances in Neural Information Processing Systems"
+  volume: 27
+  url: "https://proceedings.neurips.cc/paper_files/paper/2014/hash/f033ed80deb0234979a61f95710dbe25-Abstract.html"
+
+karras2019:
+  type: inproceedings
+  authors: ["Karras, Tero", "Laine, Samuli", "Aila, Timo"]
+  year: 2019
+  title: "A style-based generator architecture for generative adversarial networks"
+  venue: "2019 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)"
+  pages: "4396-4405"
+  doi: "10.1109/CVPR.2019.00453"
+
+odena2016:
+  type: article
+  authors: ["Odena, Augustus", "Dumoulin, Vincent", "Olah, Chris"]
+  year: 2016
+  title: "Deconvolution and checkerboard artifacts"
+  venue: "Distill"
+  volume: 1
+  issue: 10
+  doi: "10.23915/distill.00003"
+
+carlini2020evading:
+  type: inproceedings
+  authors: ["Carlini, Nicholas", "Farid, Hany"]
+  year: 2020
+  title: "Evading deepfake-image detectors with white- and black-box attacks"
+  venue: "2020 IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops (CVPRW)"
+  pages: "2804-2813"
+  doi: "10.1109/CVPRW50498.2020.00337"
+
+ho2020:
+  type: inproceedings
+  authors: ["Ho, Jonathan", "Jain, Ajay", "Abbeel, Pieter"]
+  year: 2020
+  title: "Denoising diffusion probabilistic models"
+  venue: "Advances in Neural Information Processing Systems"
+  volume: 33
+  pages: "6840-6851"
+  url: "https://proceedings.neurips.cc/paper_files/paper/2020/hash/4c5bcfec8584af0d967f1ab10179ca4b-Abstract.html"
+
+rombach2022:
+  type: inproceedings
+  authors: ["Rombach, Robin", "Blattmann, Andreas", "Lorenz, Dominik", "Esser, Patrick", "Ommer, Björn"]
+  year: 2022
+  title: "High-resolution image synthesis with latent diffusion models"
+  venue: "2022 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)"
+  pages: "10674-10685"
+  doi: "10.1109/CVPR52688.2022.01042"
+
+thies2016:
+  type: inproceedings
+  authors: ["Thies, Justus", "Zollhöfer, Michael", "Stamminger, Marc", "Theobalt, Christian", "Nießner, Matthias"]
+  year: 2016
+  title: "Face2Face: Real-time face capture and reenactment of RGB videos"
+  venue: "2016 IEEE Conference on Computer Vision and Pattern Recognition (CVPR)"
+  pages: "2387-2395"
+  doi: "10.1109/CVPR.2016.262"
+
+jia2018:
+  type: inproceedings
+  authors: ["Jia, Ye", "Zhang, Yu", "Weiss, Ron", "Wang, Quan", "Shen, Jonathan", "Ren, Fei", "Chen, Zhifeng", "Nguyen, Patrick", "Pang, Ruoming", "Lopez Moreno, Ignacio", "Wu, Yonghui"]
+  year: 2018
+  title: "Transfer learning from speaker verification to multispeaker text-to-speech synthesis"
+  venue: "Advances in Neural Information Processing Systems"
+  volume: 31
+  url: "https://proceedings.neurips.cc/paper_files/paper/2018/hash/6832a7b24bc06775d02b7406880b93fc-Abstract.html"
+
+frank2020:
+  type: inproceedings
+  authors: ["Frank, Joel", "Eisenhofer, Thorsten", "Schönherr, Lea", "Fischer, Asja", "Kolossa, Dorothea", "Holz, Thorsten"]
+  year: 2020
+  title: "Leveraging frequency analysis for deep fake image recognition"
+  venue: "Proceedings of the 37th International Conference on Machine Learning (ICML), PMLR"
+  volume: 119
+  pages: "3247-3258"
+  url: "https://proceedings.mlr.press/v119/frank20a.html"
+
+durall2020:
+  type: inproceedings
+  authors: ["Durall, Ricard", "Keuper, Margret", "Keuper, Janis"]
+  year: 2020
+  title: "Watch your up-convolution: CNN based generative deep neural networks are failing to reproduce spectral distributions"
+  venue: "2020 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)"
+  pages: "7887-7896"
+  doi: "10.1109/CVPR42600.2020.00791"
+
+wang2020:
+  type: inproceedings
+  authors: ["Wang, Sheng-Yu", "Wang, Oliver", "Zhang, Richard", "Owens, Andrew", "Efros, Alexei A."]
+  year: 2020
+  title: "CNN-generated images are surprisingly easy to spot ... for now"
+  venue: "2020 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)"
+  pages: "8692-8701"
+  doi: "10.1109/CVPR42600.2020.00872"
+
+radford2021:
+  type: inproceedings
+  authors: ["Radford, Alec", "Kim, Jong Wook", "Hallacy, Chris", "Ramesh, Aditya", "Goh, Gabriel", "Agarwal, Sandhini", "Sastry, Girish", "Askell, Amanda", "Mishkin, Pamela", "Clark, Jack", "Krueger, Gretchen", "Sutskever, Ilya"]
+  year: 2021
+  title: "Learning transferable visual models from natural language supervision"
+  venue: "Proceedings of the 38th International Conference on Machine Learning (ICML), PMLR"
+  volume: 139
+  pages: "8748-8763"
+  url: "https://proceedings.mlr.press/v139/radford21a.html"
+
+dolhansky2020:
+  type: report
+  authors: ["Dolhansky, Brian", "Bitton, Joanna", "Pflaum, Ben", "Lu, Jikuo", "Howes, Russ", "Wang, Menglin", "Canton Ferrer, Cristian"]
+  year: 2020
+  title: "The DeepFake Detection Challenge (DFDC) dataset"
+  publisher: "arXiv"
+  note: "arXiv preprint arXiv:2006.07397"
+  url: "https://arxiv.org/abs/2006.07397"
+
+ojha2023:
+  type: inproceedings
+  authors: ["Ojha, Utkarsh", "Li, Yuheng", "Lee, Yong Jae"]
+  year: 2023
+  title: "Towards universal fake image detectors that generalize across generative models"
+  venue: "2023 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)"
+  pages: "24480-24489"
+  doi: "10.1109/CVPR52729.2023.02345"
+
+liu2023asvspoof:
+  type: article
+  authors: ["Liu, Xuechen", "Wang, Xin", "Sahidullah, Md", "Patino, Jose", "Delgado, Héctor", "Kinnunen, Tomi", "Todisco, Massimiliano", "Yamagishi, Junichi", "Evans, Nicholas", "Nautsch, Andreas", "Lee, Kong Aik"]
+  year: 2023
+  title: "ASVspoof 2021: Towards spoofed and deepfake speech detection in the wild"
+  venue: "IEEE/ACM Transactions on Audio, Speech, and Language Processing"
+  volume: 31
+  pages: "2507-2522"
+  doi: "10.1109/TASLP.2023.3285283"
+
+c2pa2026:
+  type: standard
+  authors: ["{Coalition for Content Provenance and Authenticity}"]
+  year: 2026
+  title: "Content Credentials: C2PA technical specification"
+  note: "Version 2.4, 1 April 2026"
+  url: "https://spec.c2pa.org/specifications/specifications/2.4/specs/_attachments/C2PA_Specification.pdf"
+
+c2pa2026explainer:
+  type: standard
+  authors: ["{Coalition for Content Provenance and Authenticity}"]
+  year: 2026
+  title: "C2PA and Content Credentials explainer"
+  note: "Version 2.2, 24 March 2026, published with the version 2.4 specifications"
+  url: "https://spec.c2pa.org/specifications/specifications/2.4/explainer/_attachments/Explainer.pdf"
+
+nist2024synthetic:
+  type: report
+  authors: ["{National Institute of Standards and Technology}"]
+  year: 2024
+  title: "Reducing risks posed by synthetic content: An overview of technical approaches to digital content transparency"
+  publisher: "National Institute of Standards and Technology"
+  note: "NIST AI 100-4, November 2024"
+  doi: "10.6028/NIST.AI.100-4"
+
+kirchenbauer2023:
+  type: inproceedings
+  authors: ["Kirchenbauer, John", "Geiping, Jonas", "Wen, Yuxin", "Katz, Jonathan", "Miers, Ian", "Goldstein, Tom"]
+  year: 2023
+  title: "A watermark for large language models"
+  venue: "Proceedings of the 40th International Conference on Machine Learning (ICML), PMLR"
+  volume: 202
+  pages: "17061-17084"
+  url: "https://proceedings.mlr.press/v202/kirchenbauer23a.html"
+
+fernandez2023:
+  type: inproceedings
+  authors: ["Fernandez, Pierre", "Couairon, Guillaume", "Jégou, Hervé", "Douze, Matthijs", "Furon, Teddy"]
+  year: 2023
+  title: "The Stable Signature: Rooting watermarks in latent diffusion models"
+  venue: "2023 IEEE/CVF International Conference on Computer Vision (ICCV)"
+  pages: "22409-22420"
+  doi: "10.1109/ICCV51070.2023.02053"
+
+zhao2024invisible:
+  type: inproceedings
+  authors: ["Zhao, Xuandong", "Zhang, Kexun", "Su, Zihao", "Vasan, Saastha", "Grishchenko, Ilya", "Kruegel, Christopher", "Vigna, Giovanni", "Wang, Yu-Xiang", "Li, Lei"]
+  year: 2024
+  title: "Invisible image watermarks are provably removable using generative AI"
+  venue: "Advances in Neural Information Processing Systems"
+  volume: 37
+  pages: "8643-8672"
+  url: "https://proceedings.neurips.cc/paper_files/paper/2024/hash/10272bfd0371ef960ec557ed6c866058-Abstract-Conference.html"
+
+saberi2024:
+  type: inproceedings
+  authors: ["Saberi, Mehrdad", "Sadasivan, Vinu Sankar", "Rezaei, Keivan", "Kumar, Aounon", "Chegini, Atoosa", "Wang, Wenxiao", "Feizi, Soheil"]
+  year: 2024
+  title: "Robustness of AI-image detectors: Fundamental limits and practical attacks"
+  venue: "12th International Conference on Learning Representations (ICLR 2024)"
+  url: "https://openreview.net/forum?id=dLoAdIKENc"
+
+an2024waves:
+  type: inproceedings
+  authors: ["An, Bang", "Ding, Mucong", "Rabbani, Tahseen", "Agrawal, Aakriti", "Xu, Yuancheng", "Deng, Chenghao", "Zhu, Sicheng", "Mohamed, Abdirisak", "Wen, Yuxin", "Goldstein, Tom", "Huang, Furong"]
+  year: 2024
+  title: "WAVES: Benchmarking the robustness of image watermarks"
+  venue: "Proceedings of the 41st International Conference on Machine Learning (ICML), PMLR"
+  volume: 235
+  pages: "1456-1492"
+  url: "https://proceedings.mlr.press/v235/an24a.html"
+
+chen2024:
+  type: web
+  authors: ["Chen, Heather", "Magramo, Kathleen"]
+  year: 2024
+  title: "Finance worker pays out $25 million after video call with deepfake 'chief financial officer'"
+  venue: "CNN"
+  note: "Published 4 February 2024"
+  url: "https://edition.cnn.com/2024/02/04/asia/deepfake-cfo-scam-hong-kong-intl-hnk/index.html"
+
+magramo2024:
+  type: web
+  authors: ["Magramo, Kathleen"]
+  year: 2024
+  title: "Arup revealed as victim of $25 million deepfake scam involving Hong Kong employee"
+  venue: "CNN"
+  note: "Published 17 May 2024"
+  url: "https://edition.cnn.com/2024/05/16/tech/arup-deepfake-scam-loss-hong-kong-intl-hnk/index.html"
+
+fbi2024:
+  type: web
+  authors: ["{Federal Bureau of Investigation}"]
+  year: 2024
+  title: "Criminals use generative artificial intelligence to facilitate financial fraud"
+  publisher: "Internet Crime Complaint Center (IC3)"
+  note: "Public service announcement I-120324-PSA, 3 December 2024"
+  url: "https://www.ic3.gov/PSA/2024/PSA241203"
+
+fincen2024:
+  type: report
+  authors: ["{Financial Crimes Enforcement Network}"]
+  year: 2024
+  title: "FinCEN alert on fraud schemes involving deepfake media targeting financial institutions"
+  publisher: "U.S. Department of the Treasury"
+  note: "FIN-2024-Alert004, 13 November 2024"
+  url: "https://www.fincen.gov/sites/default/files/shared/FinCEN-Alert-DeepFakes-Alert508FINAL.pdf"

@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 9. Generator fingerprints and the generalization gap | Machine Learning for Cybersecurity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+MathJax = {
+  tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  svg: { fontCache: "global" }
+};
+</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<div class="topbar"><a href="../index.html">Machine Learning for Cybersecurity</a><a class="gh" href="https://github.com/aalbata/machine-learning-for-cybersecurity">Source on GitHub</a></div>
+<main id="content">
+<header>
+  <p class="kicker"><a href="index.html">Unit 9</a> &middot; Lab 9</p>
+  <h1>Generator fingerprints and the generalization gap</h1>
+  <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
+</header>
+<div class="labcard"><p class="labcard-kind">Lab 9</p><p class="labcard-title"><a href="../unit-09/lab09-fingerprints.html">Generator fingerprints and the generalization gap</a></p><p class="labcard-links"><a href="https://colab.research.google.com/github/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-09/lab09-fingerprints.ipynb">Open in Colab</a><a href="../unit-09/lab09-fingerprints.html">Read with outputs</a><a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-09/lab09-fingerprints.ipynb">Notebook on GitHub</a><span>About 2 minutes to run on a laptop CPU</span></p></div><pre class="nbcode"><code># On Google Colab, install the scikit-learn version the course was built with.
+# On your own computer, install requirements.txt instead; this cell then does nothing.
+import subprocess, sys
+if &quot;google.colab&quot; in sys.modules:
+    subprocess.run([sys.executable, &quot;-m&quot;, &quot;pip&quot;, &quot;install&quot;, &quot;-q&quot;, &quot;scikit-learn==1.9.0&quot;], check=True)</code></pre>
+<h1 id="lab-9-generator-fingerprints-and-the-generalization-gap">Lab 9. Generator fingerprints and the generalization gap</h1>
+<p>This lab builds detectors of synthetic images and measures how well they transfer to a generation process they were not trained on. It runs in a few minutes on a laptop CPU.</p>
+<p>The "fake" images here are not real deepfakes. They are CIFAR-10 photographs that were shrunk to half size and enlarged again by one of three upsampling operations, the building block that image generators use to go from a small internal representation to a full-size image. Each operation leaves its own trace in the frequency spectrum, which is the kind of trace that published detectors exploit (Lesson 9.2). We simulate generators this way for two reasons. Real deepfake datasets are tens to hundreds of gigabytes and are distributed under research licenses that require an application and forbid redistribution, so a self-contained lab cannot use them. And a controlled simulation lets us vary exactly one thing, the upsampling operation, so that the generalization gap we measure has a known cause. The lesson discusses what changes with real generators.</p>
+<p>You will:</p>
+<ol>
+<li>create fake images with three simulated generators (nearest-neighbor upsampling, bilinear upsampling, and a stride-2 transposed convolution with a fixed random kernel);</li>
+<li>compute azimuthally averaged log-magnitude spectra and look at the average spectrum of each class;</li>
+<li>train a logistic-regression detector on spectra and a small convolutional network (CNN) on pixels, each on one generator, and test both on all three, giving two 3-by-3 generalization matrices;</li>
+<li>compress the test images with JPEG at quality 75 and measure the effect on detection, both on the ranking (AUC) and at a fixed threshold.</li>
+</ol>
+<pre class="nbcode"><code>import io
+import os
+import time
+import warnings
+
+import numpy as np
+import matplotlib.pyplot as plt
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+import torchvision
+from PIL import Image
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import roc_auc_score
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+warnings.filterwarnings(&quot;ignore&quot;)
+torch.manual_seed(0)
+torch.set_num_threads(4)
+t_start = time.time()
+
+ROOT = &quot;../../data/downloads&quot;
+os.makedirs(ROOT, exist_ok=True)
+cifar_train = torchvision.datasets.CIFAR10(root=ROOT, train=True, download=True)
+cifar_test = torchvision.datasets.CIFAR10(root=ROOT, train=False, download=True)
+
+rng = np.random.default_rng(0)
+N_TRAIN, N_TEST = 3000, 1000
+tr = rng.choice(len(cifar_train), 2 * N_TRAIN, replace=False)
+te = rng.choice(len(cifar_test), 2 * N_TEST, replace=False)
+X_tr_all = cifar_train.data[tr].astype(np.float32) / 255.0      # (n, 32, 32, 3), values in [0, 1]
+X_te_all = cifar_test.data[te].astype(np.float32) / 255.0
+print(X_tr_all.shape, X_te_all.shape)</code></pre>
+<pre class="nbout">(6000, 32, 32, 3) (2000, 32, 32, 3)
+</pre>
+<h2 id="1-three-simulated-generators">1. Three simulated generators</h2>
+<p>Each simulated generator takes an image, averages it down to 16 by 16 pixels, and brings it back to 32 by 32 with a different upsampling operation:</p>
+<ul>
+<li><code>nearest</code> repeats each pixel in a 2-by-2 block;</li>
+<li><code>bilinear</code> interpolates linearly between neighboring pixels;</li>
+<li><code>transposed</code> applies a stride-2 transposed convolution with a fixed random 3-by-3 kernel, as in many generator networks. Because the kernel size is not divisible by the stride, output pixels receive unequal numbers of contributions, and with a random kernel these contributions also have unequal weights. The result is the checkerboard pattern described by Odena et al. (2016).</li>
+</ul>
+<p>Half of the images in each split are used as real images and the other half are turned into fakes, so that no fake has a real twin in the same split.</p>
+<pre class="nbcode"><code>torch.manual_seed(1)
+KERNEL = torch.rand(3, 1, 3, 3)                                  # one fixed random kernel per color channel
+KERNEL = KERNEL / KERNEL.sum(dim=(2, 3), keepdim=True) * 4       # kernel sum 4 keeps the mean brightness, since each input pixel maps to a 2-by-2 output block
+
+
+def generate(X, kind):
+    x = torch.from_numpy(X).permute(0, 3, 1, 2)                  # (n, 3, 32, 32)
+    small = F.avg_pool2d(x, 2)                                   # (n, 3, 16, 16)
+    if kind == &quot;nearest&quot;:
+        y = F.interpolate(small, scale_factor=2, mode=&quot;nearest&quot;)
+    elif kind == &quot;bilinear&quot;:
+        y = F.interpolate(small, scale_factor=2, mode=&quot;bilinear&quot;, align_corners=False)
+    elif kind == &quot;transposed&quot;:
+        y = F.conv_transpose2d(small, KERNEL, stride=2, padding=1, output_padding=1, groups=3)
+    else:
+        raise ValueError(kind)
+    return y.clamp(0, 1).permute(0, 2, 3, 1).numpy()
+
+
+GENERATORS = [&quot;nearest&quot;, &quot;bilinear&quot;, &quot;transposed&quot;]
+real_tr, base_tr = X_tr_all[:N_TRAIN], X_tr_all[N_TRAIN:]
+real_te, base_te = X_te_all[:N_TEST], X_te_all[N_TEST:]
+fake_tr = {g: generate(base_tr, g) for g in GENERATORS}
+fake_te = {g: generate(base_te, g) for g in GENERATORS}
+
+fig, axes = plt.subplots(1, 4, figsize=(8, 2.2))
+for ax, (name, img) in zip(axes, [(&quot;original&quot;, base_te[0])] + [(g, fake_te[g][0]) for g in GENERATORS]):
+    ax.imshow(img)
+    ax.set_title(name)
+    ax.axis(&quot;off&quot;)
+plt.show()</code></pre>
+<img class="nbimg" src="img/lab09-fingerprints-1.png" alt="Plot produced by the cell above" loading="lazy">
+<h2 id="2-azimuthally-averaged-spectra">2. Azimuthally averaged spectra</h2>
+<p>For each image we take the gray-scale version, compute its two-dimensional discrete Fourier transform, and average the log magnitude over rings of equal distance from the zero frequency, as Durall et al. (2020) do with the power spectrum. The result is a vector of 16 numbers, from the lowest to the highest spatial frequency (the Nyquist frequency of half a cycle per pixel). The rings have equal width, and the last ring also collects the corners of the spectrum, whose frequencies reach about 0.71 cycles per pixel. Upsampling leaves its signature mainly at high frequencies.</p>
+<pre class="nbcode"><code>N_BINS = 16
+_fy, _fx = np.meshgrid(np.fft.fftfreq(32), np.fft.fftfreq(32), indexing=&quot;ij&quot;)
+RADIUS = np.sqrt(_fx ** 2 + _fy ** 2)                           # cycles per pixel, 0 to about 0.71
+BIN = np.minimum((RADIUS / 0.5 * N_BINS).astype(int), N_BINS - 1)
+BIN_COUNT = np.bincount(BIN.ravel(), minlength=N_BINS)
+
+
+def spectra(X):
+    gray = X @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
+    logmag = np.log(np.abs(np.fft.fft2(gray)) + 1e-3)
+    flat = logmag.reshape(len(X), -1)
+    out = np.zeros((len(X), N_BINS))
+    for b in range(N_BINS):
+        out[:, b] = flat[:, BIN.ravel() == b].mean(axis=1)
+    return out
+
+
+S_real_tr, S_real_te = spectra(real_tr), spectra(real_te)
+S_fake_tr = {g: spectra(fake_tr[g]) for g in GENERATORS}
+S_fake_te = {g: spectra(fake_te[g]) for g in GENERATORS}
+freq = (np.arange(N_BINS) + 0.5) / N_BINS * 0.5
+
+fig, ax = plt.subplots(figsize=(6, 3.5))
+ax.plot(freq, S_real_te.mean(0), &quot;k-&quot;, label=&quot;real&quot;)
+for g in GENERATORS:
+    ax.plot(freq, S_fake_te[g].mean(0), label=g)
+ax.set_xlabel(&quot;Spatial frequency (cycles per pixel)&quot;)
+ax.set_ylabel(&quot;Mean log magnitude&quot;)
+ax.legend()
+plt.show()
+
+print(&quot;mean log magnitude over test images&quot;)
+for name, S in [(&quot;real&quot;, S_real_te)] + [(g, S_fake_te[g]) for g in GENERATORS]:
+    print(f&quot;{name:&gt;11}: rings 9 to 14 {S[:, 8:14].mean():7.3f}   last ring {S[:, -1].mean():7.3f}&quot;)</code></pre>
+<img class="nbimg" src="img/lab09-fingerprints-2.png" alt="Plot produced by the cell above" loading="lazy">
+<pre class="nbout">mean log magnitude over test images
+       real: rings 9 to 14   0.428   last ring  -0.875
+    nearest: rings 9 to 14   0.206   last ring  -2.027
+   bilinear: rings 9 to 14  -0.799   last ring  -2.609
+ transposed: rings 9 to 14  -0.539   last ring   0.209
+</pre>
+<p>Shrinking and enlarging removes detail, so all three kinds of fake have less energy than real photographs in rings 9 to 14, the upper half of the band below its last ring. They differ in the last ring. Nearest-neighbor copies keep part of the image content as aliased copies at high frequencies, but almost nothing in the last ring; bilinear interpolation suppresses the whole upper band more strongly; and the transposed convolution adds a periodic pattern that leaves more energy than real photographs in the last ring. The printed averages show both effects.</p>
+<h2 id="3-detectors-and-the-3-by-3-generalization-matrix">3. Detectors and the 3-by-3 generalization matrix</h2>
+<p>A detector is trained on real images against fakes from one generator and then tested on real images against fakes from each generator in turn. We report the area under the ROC curve (AUC) on the test images. The diagonal of the matrix is the usual in-distribution result; the off-diagonal entries measure generalization to a generator the detector never saw.</p>
+<pre class="nbcode"><code>def labels(n_real, n_fake):
+    return np.r_[np.zeros(n_real), np.ones(n_fake)]
+
+
+auc_lr = np.zeros((3, 3))
+lr_models = {}
+for i, g_train in enumerate(GENERATORS):
+    X = np.vstack([S_real_tr, S_fake_tr[g_train]])
+    clf = make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000)).fit(X, labels(N_TRAIN, N_TRAIN))
+    lr_models[g_train] = clf
+    for j, g_test in enumerate(GENERATORS):
+        Xt = np.vstack([S_real_te, S_fake_te[g_test]])
+        auc_lr[i, j] = roc_auc_score(labels(N_TEST, N_TEST), clf.predict_proba(Xt)[:, 1])
+print(&quot;logistic regression on spectra, AUC (rows: trained on, columns: tested on)&quot;)
+for i, g in enumerate(GENERATORS):
+    print(f&quot;{g:&gt;11}: &quot; + &quot;  &quot;.join(f&quot;{v:.3f}&quot; for v in auc_lr[i]))</code></pre>
+<pre class="nbout">logistic regression on spectra, AUC (rows: trained on, columns: tested on)
+    nearest: 1.000  0.761  0.064
+   bilinear: 0.683  0.999  1.000
+ transposed: 0.288  0.498  1.000
+</pre>
+<p>Now a small CNN on the pixels themselves, trained for a few epochs with Adam. It sees the raw images and can learn any pattern that separates the two classes, including ones that are specific to the generator it was trained on.</p>
+<pre class="nbcode"><code>class SmallCNN(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.c1 = nn.Conv2d(3, 16, 3, padding=1)
+        self.c2 = nn.Conv2d(16, 32, 3, padding=1)
+        self.f1 = nn.Linear(32 * 8 * 8, 64)
+        self.f2 = nn.Linear(64, 1)
+
+    def forward(self, x):
+        x = F.max_pool2d(F.relu(self.c1(x)), 2)
+        x = F.max_pool2d(F.relu(self.c2(x)), 2)
+        return self.f2(F.relu(self.f1(x.flatten(1)))).squeeze(1)
+
+
+def to_tensor(X):
+    return torch.from_numpy(np.ascontiguousarray(X)).permute(0, 3, 1, 2).float()
+
+
+def train_cnn(X, y, seed=0, epochs=6, batch=128):
+    torch.manual_seed(seed)
+    net = SmallCNN()
+    opt = torch.optim.Adam(net.parameters(), lr=1e-3)
+    Xt, yt = to_tensor(X), torch.from_numpy(y).float()
+    g = torch.Generator().manual_seed(seed)
+    for _ in range(epochs):
+        perm = torch.randperm(len(Xt), generator=g)
+        for k in range(0, len(Xt), batch):
+            b = perm[k:k + batch]
+            opt.zero_grad()
+            F.binary_cross_entropy_with_logits(net(Xt[b]), yt[b]).backward()
+            opt.step()
+    net.eval()
+    return net
+
+
+def cnn_scores(net, X):
+    with torch.no_grad():
+        return torch.sigmoid(net(to_tensor(X))).numpy()
+
+
+auc_cnn = np.zeros((3, 3))
+cnn_models = {}
+for i, g_train in enumerate(GENERATORS):
+    net = train_cnn(np.concatenate([real_tr, fake_tr[g_train]]), labels(N_TRAIN, N_TRAIN))
+    cnn_models[g_train] = net
+    for j, g_test in enumerate(GENERATORS):
+        s = cnn_scores(net, np.concatenate([real_te, fake_te[g_test]]))
+        auc_cnn[i, j] = roc_auc_score(labels(N_TEST, N_TEST), s)
+print(&quot;CNN on pixels, AUC (rows: trained on, columns: tested on)&quot;)
+for i, g in enumerate(GENERATORS):
+    print(f&quot;{g:&gt;11}: &quot; + &quot;  &quot;.join(f&quot;{v:.3f}&quot; for v in auc_cnn[i]))
+print(f&quot;minutes so far: {(time.time() - t_start) / 60:.1f}&quot;)</code></pre>
+<pre class="nbout">CNN on pixels, AUC (rows: trained on, columns: tested on)
+    nearest: 1.000  0.979  1.000
+   bilinear: 0.617  0.994  0.000
+ transposed: 0.492  0.491  1.000
+minutes so far: 0.4
+</pre>
+<pre class="nbcode"><code>fig, axes = plt.subplots(1, 2, figsize=(9, 3.6))
+for ax, M, title in ((axes[0], auc_lr, &quot;logistic regression on spectra&quot;), (axes[1], auc_cnn, &quot;CNN on pixels&quot;)):
+    im = ax.imshow(M, vmin=0.0, vmax=1.0, cmap=&quot;RdBu&quot;)
+    for i in range(3):
+        for j in range(3):
+            ax.text(j, i, f&quot;{M[i, j]:.4f}&quot; if M[i, j] &lt; 0.005 else f&quot;{M[i, j]:.2f}&quot;, ha=&quot;center&quot;, va=&quot;center&quot;,
+                    color=&quot;white&quot; if (M[i, j] &gt; 0.85 or M[i, j] &lt; 0.15) else &quot;black&quot;)
+    ax.set_xticks(range(3), GENERATORS)
+    ax.set_yticks(range(3), GENERATORS)
+    ax.set_xlabel(&quot;tested on&quot;)
+    ax.set_ylabel(&quot;trained on&quot;)
+    ax.set_title(title)
+plt.tight_layout()
+plt.show()
+
+# share of the test fakes of each generator that each detector flags at the threshold 0.5
+flag_lr, flag_cnn = np.zeros((3, 3)), np.zeros((3, 3))
+for i, g_train in enumerate(GENERATORS):
+    for j, g_test in enumerate(GENERATORS):
+        flag_lr[i, j] = (lr_models[g_train].predict_proba(S_fake_te[g_test])[:, 1] &gt;= 0.5).mean()
+        flag_cnn[i, j] = (cnn_scores(cnn_models[g_train], fake_te[g_test]) &gt;= 0.5).mean()
+for name, M in ((&quot;logistic regression on spectra&quot;, flag_lr), (&quot;CNN on pixels&quot;, flag_cnn)):
+    print(f&quot;{name}, share of fakes flagged at 0.5 (rows: trained on, columns: tested on)&quot;)
+    for i, g in enumerate(GENERATORS):
+        print(f&quot;{g:&gt;11}: &quot; + &quot;  &quot;.join(f&quot;{v:.3f}&quot; for v in M[i]))</code></pre>
+<img class="nbimg" src="img/lab09-fingerprints-3.png" alt="Plot produced by the cell above" loading="lazy">
+<pre class="nbout">logistic regression on spectra, share of fakes flagged at 0.5 (rows: trained on, columns: tested on)
+    nearest: 1.000  0.013  0.000
+   bilinear: 0.034  0.993  0.999
+ transposed: 0.000  0.000  1.000
+CNN on pixels, share of fakes flagged at 0.5 (rows: trained on, columns: tested on)
+    nearest: 1.000  0.019  1.000
+   bilinear: 0.138  0.988  0.000
+ transposed: 0.000  0.000  1.000
+</pre>
+<p>Read the matrices row by row. A detector can be nearly perfect on the generator it was trained on and much weaker on another one. The drop is not symmetric, since training on one generator may transfer to a second but not the other way round.</p>
+<p>Some entries are far below 0.5. An AUC near 0 does not mean that the score is random. It means that the detector ranks almost every unseen fake as more real than almost every real photograph, so the score separates the two classes nearly perfectly but in the wrong direction. At the threshold of 0.5, the second printed table shows that such a detector flags almost none of these fakes. Reversing the score would require labeled fakes from the new generator, and the reversed detector would then fail on the generator it was trained on. The second table also shows that a high AUC off the diagonal does not mean that the new fakes are caught at the threshold. The CNN trained on nearest-neighbor fakes ranks bilinear fakes well above real images but flags few of them, because their scores, although higher than those of real images, mostly stay below 0.5.</p>
+<p>The mean spectra above suggest the reason for the inversions. Nearest-neighbor and bilinear fakes have less energy than real images in the last ring, while transposed-convolution fakes have more, so a detector that learned "weak high frequencies means fake" calls transposed-convolution fakes real. The spectral detector trained on bilinear fakes behaves differently from the CNN trained on the same fakes and flags almost all transposed-convolution fakes, which are also weak in rings 9 to 14. Which trace a detector picks up depends on the model as well as on the data. Lesson 9.2 relates these patterns to published results for real generators and manipulation methods.</p>
+<h2 id="4-jpeg-compression">4. JPEG compression</h2>
+<p>Images shared online are usually recompressed. JPEG discards high-frequency detail in 8-by-8 blocks, which is exactly where the fingerprints live, and it adds block artifacts of its own to real and fake images alike. We compress every test image, real and fake, with quality 75 and test the in-distribution detectors (the diagonal of each matrix) again, without retraining.</p>
+<pre class="nbcode"><code>def jpeg(X, quality=75):
+    out = np.empty_like(X)
+    for k, img in enumerate(X):
+        buf = io.BytesIO()
+        Image.fromarray((img * 255).round().astype(np.uint8)).save(buf, format=&quot;JPEG&quot;, quality=quality)
+        out[k] = np.asarray(Image.open(io.BytesIO(buf.getvalue())), dtype=np.float32) / 255.0
+    return out
+
+
+real_te_j = jpeg(real_te)
+fake_te_j = {g: jpeg(fake_te[g]) for g in GENERATORS}
+S_real_te_j = spectra(real_te_j)
+y_test = labels(N_TEST, N_TEST)
+jp = {}
+for g in GENERATORS:
+    s_lr = lr_models[g].predict_proba(np.vstack([S_real_te, S_fake_te[g]]))[:, 1]
+    s_lr_j = lr_models[g].predict_proba(np.vstack([S_real_te_j, spectra(fake_te_j[g])]))[:, 1]
+    s_cnn = cnn_scores(cnn_models[g], np.concatenate([real_te, fake_te[g]]))
+    s_cnn_j = cnn_scores(cnn_models[g], np.concatenate([real_te_j, fake_te_j[g]]))
+    for name, before, after in ((&quot;lr&quot;, s_lr, s_lr_j), (&quot;cnn&quot;, s_cnn, s_cnn_j)):
+        jp[(name, g)] = {
+            &quot;auc&quot;: roc_auc_score(y_test, after),
+            &quot;tpr&quot;: float((before[N_TEST:] &gt;= 0.5).mean()), &quot;tpr_jpeg&quot;: float((after[N_TEST:] &gt;= 0.5).mean()),
+            &quot;fpr&quot;: float((before[:N_TEST] &gt;= 0.5).mean()), &quot;fpr_jpeg&quot;: float((after[:N_TEST] &gt;= 0.5).mean()),
+        }
+    a, b = jp[(&quot;lr&quot;, g)], jp[(&quot;cnn&quot;, g)]
+    print(f&quot;{g:&gt;11}: spectra AUC {a[&#x27;auc&#x27;]:.3f}, fakes flagged {a[&#x27;tpr&#x27;]:.3f} -&gt; {a[&#x27;tpr_jpeg&#x27;]:.3f} | &quot;
+          f&quot;CNN AUC {b[&#x27;auc&#x27;]:.3f}, fakes flagged {b[&#x27;tpr&#x27;]:.3f} -&gt; {b[&#x27;tpr_jpeg&#x27;]:.3f}&quot;)
+
+s_before = lr_models[&quot;nearest&quot;].predict_proba(np.vstack([S_real_te, S_fake_te[&quot;nearest&quot;]]))[:, 1]
+s_after = lr_models[&quot;nearest&quot;].predict_proba(np.vstack([S_real_te_j, spectra(fake_te_j[&quot;nearest&quot;])]))[:, 1]
+coef = lr_models[&quot;nearest&quot;][-1].coef_[0]
+print(&quot;spectral detector trained on nearest-neighbor fakes&quot;)
+print(&quot;  standardized coefficients, rings 1 to 16:&quot;, &quot; &quot;.join(f&quot;{c:.2f}&quot; for c in coef))
+print(&quot;before -&gt; after JPEG&quot;)
+print(f&quot;  last ring, real images:   {S_real_te[:, -1].mean():7.3f} -&gt; {S_real_te_j[:, -1].mean():7.3f}&quot;)
+print(f&quot;  last ring, nearest fakes: {S_fake_te[&#x27;nearest&#x27;][:, -1].mean():7.3f} -&gt; {spectra(fake_te_j[&#x27;nearest&#x27;])[:, -1].mean():7.3f}&quot;)
+print(f&quot;  median score, real:  {np.median(s_before[:N_TEST]):.4f} -&gt; {np.median(s_after[:N_TEST]):.4f}&quot;)
+print(f&quot;  median score, fakes: {np.median(s_before[N_TEST:]):.4f} -&gt; {np.median(s_after[N_TEST:]):.4f}&quot;)</code></pre>
+<pre class="nbout">    nearest: spectra AUC 0.971, fakes flagged 1.000 -&gt; 0.005 | CNN AUC 1.000, fakes flagged 1.000 -&gt; 0.999
+</pre>
+<pre class="nbout">   bilinear: spectra AUC 0.999, fakes flagged 0.993 -&gt; 0.994 | CNN AUC 0.992, fakes flagged 0.988 -&gt; 0.983
+</pre>
+<pre class="nbout"> transposed: spectra AUC 1.000, fakes flagged 1.000 -&gt; 1.000 | CNN AUC 1.000, fakes flagged 1.000 -&gt; 1.000
+spectral detector trained on nearest-neighbor fakes
+  standardized coefficients, rings 1 to 16: -0.03 0.26 0.02 0.05 0.10 -0.17 -0.24 -0.82 -1.05 -0.80 -0.61 0.05 0.67 2.06 2.70 -6.24
+before -&gt; after JPEG
+  last ring, real images:    -0.875 -&gt;  -0.822
+  last ring, nearest fakes:  -2.027 -&gt;  -0.837
+  median score, real:  0.0004 -&gt; 0.0001
+  median score, fakes: 0.9995 -&gt; 0.0118
+</pre>
+<p>The first table gives, for each in-distribution detector, the AUC on compressed test images and the share of fakes flagged at the default threshold of 0.5 before and after compression. AUC measures only the ranking. A detector can keep most of its ranking and still miss most fakes at the threshold it was deployed with, which is what happens to the spectral detector trained on nearest-neighbor fakes. The last lines show why. The coefficient of the last ring is by far the largest in absolute value, and it is negative, so the detector reads low energy in that ring as the sign of a fake. JPEG compression adds energy to the last ring of the nearest-neighbor fakes, bringing it close to that of real images, so the median score of the fakes drops below the threshold, while the scores of real images change little and stay lower still. In this simulation the other detectors are hardly affected, because the simulated fingerprints span whole bands of frequencies; for real manipulation methods, the published results in Lesson 9.2 show larger losses under compression.</p>
+<p>Detectors trained only on uncompressed images see compressed inputs unlike anything in their training data. Wang et al. (2020) trained with blur and JPEG compression as augmentation and found that it improved detection on most of their test generators, though not on all; the first "Try this" item below lets you test the idea here.</p>
+<h2 id="try-this">Try this</h2>
+<ul>
+<li>Apply <code>jpeg()</code> to the training images as well and retrain the nearest-neighbor detectors. Predict which entries of the matrices improve.</li>
+<li>Replace the 3-by-3 transposed-convolution kernel by a 4-by-4 kernel with <code>padding=1</code> and no <code>output_padding</code>. The kernel size is then divisible by the stride, so every output pixel receives the same number of contributions. Before you run it, compute the sums of the four interleaved 2-by-2 sub-kernels (<code>KERNEL[:, :, 0::2, 0::2]</code> and so on) and predict whether the checkerboard disappears.</li>
+<li>Train one detector on fakes from two generators and test it on the third. Does seeing more generators help?</li>
+</ul>
+<h2 id="results-summary">Results summary</h2>
+<p>These are the numbers quoted in the lesson text.</p>
+<pre class="nbcode"><code>results = {&quot;n_train_real&quot;: N_TRAIN, &quot;n_test_real&quot;: N_TEST, &quot;minutes_total&quot;: float((time.time() - t_start) / 60)}
+for i, a in enumerate(GENERATORS):
+    for j, b in enumerate(GENERATORS):
+        results[f&quot;lr_{a}_{b}&quot;] = float(auc_lr[i, j])
+        results[f&quot;cnn_{a}_{b}&quot;] = float(auc_cnn[i, j])
+    for name in (&quot;lr&quot;, &quot;cnn&quot;):
+        r = jp[(name, a)]
+        results[f&quot;{name}_jpeg_auc_{a}&quot;] = float(r[&quot;auc&quot;])
+        results[f&quot;{name}_tpr_{a}&quot;] = r[&quot;tpr&quot;]
+        results[f&quot;{name}_jpeg_tpr_{a}&quot;] = r[&quot;tpr_jpeg&quot;]
+        results[f&quot;{name}_fpr_{a}&quot;] = r[&quot;fpr&quot;]
+        results[f&quot;{name}_jpeg_fpr_{a}&quot;] = r[&quot;fpr_jpeg&quot;]
+for i, a in enumerate(GENERATORS):
+    for j, b in enumerate(GENERATORS):
+        results[f&quot;lr_flag_{a}_{b}&quot;] = float(flag_lr[i, j])
+        results[f&quot;cnn_flag_{a}_{b}&quot;] = float(flag_cnn[i, j])
+results[&quot;lr_offdiag_min&quot;] = float(min(auc_lr[i, j] for i in range(3) for j in range(3) if i != j))
+results[&quot;cnn_offdiag_min&quot;] = float(min(auc_cnn[i, j] for i in range(3) for j in range(3) if i != j))
+results[&quot;lr_diag_min&quot;] = float(np.diag(auc_lr).min())
+results[&quot;cnn_diag_min&quot;] = float(np.diag(auc_cnn).min())
+export = {
+    &quot;generators&quot;: GENERATORS,
+    &quot;freq&quot;: freq.tolist(),
+    &quot;spectrum_real&quot;: S_real_te.mean(0).tolist(),
+    **{f&quot;spectrum_{g}&quot;: S_fake_te[g].mean(0).tolist() for g in GENERATORS},
+    &quot;spectrum_real_jpeg&quot;: S_real_te_j.mean(0).tolist(),
+    **{f&quot;spectrum_{g}_jpeg&quot;: spectra(fake_te_j[g]).mean(0).tolist() for g in GENERATORS},
+    &quot;auc_lr&quot;: auc_lr.tolist(),
+    &quot;auc_cnn&quot;: auc_cnn.tolist(),
+    &quot;auc_jpeg_lr&quot;: [float(jp[(&quot;lr&quot;, g)][&quot;auc&quot;]) for g in GENERATORS],
+    &quot;auc_jpeg_cnn&quot;: [float(jp[(&quot;cnn&quot;, g)][&quot;auc&quot;]) for g in GENERATORS],
+    &quot;tpr_lr&quot;: [jp[(&quot;lr&quot;, g)][&quot;tpr&quot;] for g in GENERATORS],
+    &quot;tpr_jpeg_lr&quot;: [jp[(&quot;lr&quot;, g)][&quot;tpr_jpeg&quot;] for g in GENERATORS],
+    &quot;tpr_cnn&quot;: [jp[(&quot;cnn&quot;, g)][&quot;tpr&quot;] for g in GENERATORS],
+    &quot;tpr_jpeg_cnn&quot;: [jp[(&quot;cnn&quot;, g)][&quot;tpr_jpeg&quot;] for g in GENERATORS],
+    &quot;example_original&quot;: (base_te[0] * 255).round().astype(int).tolist(),
+    **{f&quot;example_{g}&quot;: (fake_te[g][0] * 255).round().astype(int).tolist() for g in GENERATORS},
+}
+for k, v in results.items():
+    print(f&quot;{k:&lt;28} {v}&quot;)
+
+# When the course build runs this notebook, it saves the numbers for the lesson pages.
+if os.environ.get(&quot;COURSE_RESULTS&quot;):
+    import json
+    with open(os.environ[&quot;COURSE_RESULTS&quot;], &quot;w&quot;) as f:
+        json.dump({&quot;results&quot;: results, &quot;data&quot;: export}, f)</code></pre>
+<pre class="nbout">n_train_real                 3000
+n_test_real                  1000
+minutes_total                0.47319084803263345
+lr_nearest_nearest           1.0
+cnn_nearest_nearest          0.999996
+lr_nearest_bilinear          0.7609620000000001
+cnn_nearest_bilinear         0.978673
+lr_nearest_transposed        0.064239
+cnn_nearest_transposed       1.0
+lr_jpeg_auc_nearest          0.971243
+lr_tpr_nearest               1.0
+lr_jpeg_tpr_nearest          0.005
+lr_fpr_nearest               0.0
+lr_jpeg_fpr_nearest          0.0
+cnn_jpeg_auc_nearest         0.999985
+cnn_tpr_nearest              1.0
+cnn_jpeg_tpr_nearest         0.999
+cnn_fpr_nearest              0.002
+cnn_jpeg_fpr_nearest         0.002
+lr_bilinear_nearest          0.683444
+cnn_bilinear_nearest         0.616915
+lr_bilinear_bilinear         0.999321
+cnn_bilinear_bilinear        0.9941359999999999
+lr_bilinear_transposed       0.999772
+cnn_bilinear_transposed      0.00026500000000000004
+lr_jpeg_auc_bilinear         0.999123
+lr_tpr_bilinear              0.993
+lr_jpeg_tpr_bilinear         0.994
+lr_fpr_bilinear              0.015
+lr_jpeg_fpr_bilinear         0.014
+cnn_jpeg_auc_bilinear        0.992312
+cnn_tpr_bilinear             0.988
+cnn_jpeg_tpr_bilinear        0.983
+cnn_fpr_bilinear             0.071
+cnn_jpeg_fpr_bilinear        0.081
+lr_transposed_nearest        0.288421
+cnn_transposed_nearest       0.492002
+lr_transposed_bilinear       0.498025
+cnn_transposed_bilinear      0.490622
+lr_transposed_transposed     1.0
+cnn_transposed_transposed    1.0
+lr_jpeg_auc_transposed       1.0
+lr_tpr_transposed            1.0
+lr_jpeg_tpr_transposed       1.0
+lr_fpr_transposed            0.0
+lr_jpeg_fpr_transposed       0.0
+cnn_jpeg_auc_transposed      1.0
+cnn_tpr_transposed           1.0
+cnn_jpeg_tpr_transposed      1.0
+cnn_fpr_transposed           0.0
+cnn_jpeg_fpr_transposed      0.0
+lr_flag_nearest_nearest      1.0
+cnn_flag_nearest_nearest     1.0
+lr_flag_nearest_bilinear     0.013
+cnn_flag_nearest_bilinear    0.019
+lr_flag_nearest_transposed   0.0
+cnn_flag_nearest_transposed  1.0
+lr_flag_bilinear_nearest     0.034
+cnn_flag_bilinear_nearest    0.138
+lr_flag_bilinear_bilinear    0.993
+cnn_flag_bilinear_bilinear   0.988
+lr_flag_bilinear_transposed  0.999
+cnn_flag_bilinear_transposed 0.0
+lr_flag_transposed_nearest   0.0
+cnn_flag_transposed_nearest  0.0
+lr_flag_transposed_bilinear  0.0
+cnn_flag_transposed_bilinear 0.0
+lr_flag_transposed_transposed 1.0
+cnn_flag_transposed_transposed 1.0
+lr_offdiag_min               0.064239
+cnn_offdiag_min              0.00026500000000000004
+lr_diag_min                  0.999321
+cnn_diag_min                 0.9941359999999999
+</pre>
+
+<nav class="pager" aria-label="Course pages"><a href="../index.html">Contents</a>
+<a href="../unit-09/03-provenance-and-response.html" rel="prev">Previous: Provenance, watermarking and fraud response</a>
+<a href="../unit-09/exercises.html" rel="next">Next: Unit 9 exercises</a></nav>
+<footer><p>Text and figures under <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/CONTENT-LICENSE.md">CC BY 4.0</a>, code under the <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/LICENSE">MIT License</a>. To cite this course, see <a href="https://github.com/aalbata/machine-learning-for-cybersecurity#how-to-cite">How to cite</a>.</p></footer>
+</main>
+</body>
+</html>

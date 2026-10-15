@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 6b. Detecting anomalous log sequences with an LSTM | Machine Learning for Cybersecurity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+MathJax = {
+  tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  svg: { fontCache: "global" }
+};
+</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<div class="topbar"><a href="../index.html">Machine Learning for Cybersecurity</a><a class="gh" href="https://github.com/aalbata/machine-learning-for-cybersecurity">Source on GitHub</a></div>
+<main id="content">
+<header>
+  <p class="kicker"><a href="index.html">Unit 6</a> &middot; Lab 6b</p>
+  <h1>Detecting anomalous log sequences with an LSTM</h1>
+  <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
+</header>
+<div class="labcard"><p class="labcard-kind">Lab 6b</p><p class="labcard-title"><a href="../unit-06/lab06-log-lstm.html">Detecting anomalous log sequences with an LSTM</a></p><p class="labcard-links"><a href="https://colab.research.google.com/github/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-06/lab06-log-lstm.ipynb">Open in Colab</a><a href="../unit-06/lab06-log-lstm.html">Read with outputs</a><a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-06/lab06-log-lstm.ipynb">Notebook on GitHub</a><span>About 1 minute to run on a laptop CPU</span></p></div><pre class="nbcode"><code># On Google Colab, install the scikit-learn version the course was built with.
+# On your own computer, install requirements.txt instead; this cell then does nothing.
+import subprocess, sys
+if &quot;google.colab&quot; in sys.modules:
+    subprocess.run([sys.executable, &quot;-m&quot;, &quot;pip&quot;, &quot;install&quot;, &quot;-q&quot;, &quot;scikit-learn==1.9.0&quot;], check=True)</code></pre>
+<h1 id="lab-6b-detecting-anomalous-log-sequences-with-an-lstm">Lab 6b. Detecting anomalous log sequences with an LSTM</h1>
+<p>This lab builds a next-event model of system logs and uses it to flag anomalous sequences. It follows the idea behind DeepLog (Lesson 6.2), which learns what event usually follows a short history of events and flags any event that falls outside the model's top predictions. We compare a count-based n-gram baseline with a small LSTM, on synthetic logs with several kinds of injected anomalies, and report precision and recall.</p>
+<p>You will:</p>
+<ol>
+<li>generate normal log-event sequences from a stochastic workflow;</li>
+<li>inject three kinds of anomalous sequences;</li>
+<li>train an n-gram next-event model and an LSTM next-event model on normal data only;</li>
+<li>flag a sequence if any event falls outside the model's top-g predictions;</li>
+<li>report precision and recall for several g, and which anomaly kinds each method catches.</li>
+</ol>
+<p>The logs are synthetic. Public labeled security-log datasets are scarce, their templates are system specific, and a generator lets us control exactly which anomalies are present so that precision and recall are meaningful. The workflow below is a deliberately simple model of the activity of one user between login and logout and is not drawn from any real system. The lab runs in about a minute on a CPU.</p>
+<pre class="nbcode"><code>import os
+import warnings
+
+import numpy as np
+import torch
+import torch.nn as nn
+
+warnings.filterwarnings(&quot;ignore&quot;, category=UserWarning)
+torch.set_num_threads(4)
+SEED = 20251015
+rng = np.random.default_rng(SEED)
+torch.manual_seed(SEED)</code></pre>
+<pre class="nbout">&lt;torch._C.Generator at 0x1ceffd1c770&gt;</pre>
+<h2 id="1-a-workflow-that-emits-log-events">1. A workflow that emits log events</h2>
+<p>Each sequence is a sequence of event templates drawn from a small vocabulary. A user logs in, then performs a mix of file access, directory listing and, for some sequences, an authorized privileged action, then logs out. The next event depends on the current one, so the sequence has structure that a model can learn. We draw sequences from a first-order Markov chain over the events, with a dedicated start and end.</p>
+<pre class="nbcode"><code>EVENTS = [&quot;LOGIN&quot;, &quot;AUTH_OK&quot;, &quot;LIST_DIR&quot;, &quot;READ_FILE&quot;, &quot;WRITE_FILE&quot;,
+          &quot;REQUEST_PRIV&quot;, &quot;GRANT_PRIV&quot;, &quot;RUN_PRIV&quot;, &quot;LOGOUT&quot;]
+E = {name: i for i, name in enumerate(EVENTS)}
+V = len(EVENTS)
+BOS, EOS = V, V + 1  # begin and end markers
+VOCAB = V + 2
+
+# Transition probabilities for the normal workflow. Rows are the current event, columns the next.
+P = {
+    &quot;BOS&quot;: {&quot;LOGIN&quot;: 1.0},
+    &quot;LOGIN&quot;: {&quot;AUTH_OK&quot;: 1.0},
+    &quot;AUTH_OK&quot;: {&quot;LIST_DIR&quot;: 0.5, &quot;READ_FILE&quot;: 0.3, &quot;REQUEST_PRIV&quot;: 0.2},
+    &quot;LIST_DIR&quot;: {&quot;READ_FILE&quot;: 0.5, &quot;LIST_DIR&quot;: 0.2, &quot;WRITE_FILE&quot;: 0.1, &quot;LOGOUT&quot;: 0.2},
+    &quot;READ_FILE&quot;: {&quot;READ_FILE&quot;: 0.4, &quot;LIST_DIR&quot;: 0.2, &quot;WRITE_FILE&quot;: 0.2, &quot;LOGOUT&quot;: 0.2},
+    &quot;WRITE_FILE&quot;: {&quot;READ_FILE&quot;: 0.3, &quot;WRITE_FILE&quot;: 0.2, &quot;LOGOUT&quot;: 0.5},
+    &quot;REQUEST_PRIV&quot;: {&quot;GRANT_PRIV&quot;: 1.0},
+    &quot;GRANT_PRIV&quot;: {&quot;RUN_PRIV&quot;: 1.0},
+    &quot;RUN_PRIV&quot;: {&quot;READ_FILE&quot;: 0.3, &quot;WRITE_FILE&quot;: 0.3, &quot;LOGOUT&quot;: 0.4},
+    &quot;LOGOUT&quot;: {&quot;EOS&quot;: 1.0},
+}
+
+
+def sample_normal():
+    seq = [BOS]
+    cur = &quot;LOGIN&quot;
+    seq.append(E[cur])
+    steps = 0
+    while cur != &quot;LOGOUT&quot; and steps &lt; 30:
+        nxt = P[cur]
+        names = list(nxt)
+        probs = np.array([nxt[n] for n in names])
+        cur = names[rng.choice(len(names), p=probs)]
+        if cur == &quot;EOS&quot;:
+            break
+        seq.append(E[cur])
+        steps += 1
+    if seq[-1] != E[&quot;LOGOUT&quot;]:
+        seq.append(E[&quot;LOGOUT&quot;])
+    seq.append(EOS)
+    return seq
+
+
+normal_seqs = [sample_normal() for _ in range(6000)]
+print(f&quot;generated {len(normal_seqs)} normal sequences&quot;)
+print(&quot;example:&quot;, &quot; &quot;.join(EVENTS[i] if i &lt; V else (&quot;BOS&quot; if i == BOS else &quot;EOS&quot;) for i in normal_seqs[0]))</code></pre>
+<pre class="nbout">generated 6000 normal sequences
+example: BOS LOGIN AUTH_OK LIST_DIR LOGOUT EOS
+</pre>
+<h2 id="2-injecting-anomalies">2. Injecting anomalies</h2>
+<p>We build anomalous sequences of three kinds, each a plausible deviation an intruder might cause.</p>
+<ul>
+<li><code>out_of_order</code>: a normal sequence with two adjacent, different events swapped, for example a file written before the directory listing that should precede it. A swap is kept only if the resulting sequence contains at least one transition that the workflow cannot produce; otherwise the swapped sequence would be an ordinary normal sequence carrying an anomaly label.</li>
+<li><code>rare_transition</code>: the privileged step <code>RUN_PRIV</code> repeated three to five times directly after authentication, a transition the normal workflow never produces.</li>
+<li><code>priv_without_auth</code>: a privileged action (<code>RUN_PRIV</code>) reached without the preceding <code>REQUEST_PRIV</code> and <code>GRANT_PRIV</code>, modeling a privilege escalation that skips authorization.</li>
+</ul>
+<pre class="nbcode"><code>def event_name(i):
+    return &quot;BOS&quot; if i == BOS else (&quot;EOS&quot; if i == EOS else EVENTS[i])
+
+
+def workflow_can_produce(seq):
+    &quot;&quot;&quot;True if every transition in seq has positive probability in the normal workflow.&quot;&quot;&quot;
+    return all(P[event_name(a)].get(event_name(b), 0.0) &gt; 0 for a, b in zip(seq[:-1], seq[1:]))
+
+
+def make_out_of_order():
+    while True:
+        s = sample_normal()
+        positions = [i for i in range(2, len(s) - 3) if s[i] != s[i + 1]]
+        rng.shuffle(positions)
+        for i in positions:
+            t = list(s)
+            t[i], t[i + 1] = t[i + 1], t[i]
+            if not workflow_can_produce(t):
+                return t
+
+
+def make_rare_transition():
+    s = [BOS, E[&quot;LOGIN&quot;], E[&quot;AUTH_OK&quot;]]
+    for _ in range(rng.integers(3, 6)):
+        s.append(E[&quot;RUN_PRIV&quot;])  # running a privileged step repeatedly without ever requesting it
+    s += [E[&quot;LOGOUT&quot;], EOS]
+    return s
+
+
+def make_priv_without_auth():
+    s = [BOS, E[&quot;LOGIN&quot;], E[&quot;AUTH_OK&quot;], E[&quot;LIST_DIR&quot;]]
+    s += [E[&quot;RUN_PRIV&quot;], E[&quot;WRITE_FILE&quot;], E[&quot;LOGOUT&quot;], EOS]
+    return s
+
+
+KINDS = [&quot;out_of_order&quot;, &quot;rare_transition&quot;, &quot;priv_without_auth&quot;]
+MAKERS = {&quot;out_of_order&quot;: make_out_of_order,
+          &quot;rare_transition&quot;: make_rare_transition,
+          &quot;priv_without_auth&quot;: make_priv_without_auth}
+
+n_anom_each = 200
+anom_seqs, anom_kinds = [], []
+for k in KINDS:
+    for _ in range(n_anom_each):
+        anom_seqs.append(MAKERS[k]())
+        anom_kinds.append(k)
+print(f&quot;generated {len(anom_seqs)} anomalous sequences, {n_anom_each} of each kind&quot;)</code></pre>
+<pre class="nbout">generated 600 anomalous sequences, 200 of each kind
+</pre>
+<h2 id="3-train-and-test-sets">3. Train and test sets</h2>
+<p>The models see only normal sequences during training, as a detector would when normal behavior is known but attacks are not. The test set mixes held-out normal sequences with the anomalies.</p>
+<pre class="nbcode"><code>split = 4000
+train_seqs = normal_seqs[:split]
+test_normal = normal_seqs[split:]
+test_seqs = test_normal + anom_seqs
+test_labels = np.array([0] * len(test_normal) + [1] * len(anom_seqs))
+test_kinds = [&quot;normal&quot;] * len(test_normal) + anom_kinds
+print(f&quot;train: {len(train_seqs)} normal; test: {len(test_normal)} normal + {len(anom_seqs)} anomalous&quot;)</code></pre>
+<pre class="nbout">train: 4000 normal; test: 2000 normal + 600 anomalous
+</pre>
+<h2 id="4-an-n-gram-next-event-model">4. An n-gram next-event model</h2>
+<p>The baseline estimates the probability of the next event from the preceding <span class="arithmatex">\(w\)</span> events (<code>W</code> in the code) by counting how often each continuation appears in the training data. A sequence is flagged if, at any position, the true next event is not among the <code>g</code> most frequent continuations of its history. Unseen histories are treated as predicting nothing, so their next event always falls outside the top g. Only continuations observed after a history can be among its top g, so a history with fewer than g observed continuations has fewer than g candidates.</p>
+<pre class="nbcode"><code>W = 3  # history length w
+
+
+def ngram_counts(seqs, w):
+    table = {}
+    for s in seqs:
+        for t in range(len(s) - 1):
+            ctx = tuple(s[max(0, t - w + 1):t + 1])
+            nxt = s[t + 1]
+            table.setdefault(ctx, np.zeros(VOCAB))
+            table[ctx][nxt] += 1
+    return table
+
+
+ngram = ngram_counts(train_seqs, W)
+
+
+def ngram_topg(ctx, g):
+    counts = ngram.get(ctx)
+    if counts is None or counts.sum() == 0:
+        return set()
+    seen = np.flatnonzero(counts)  # continuations observed after this history
+    ranked = seen[np.argsort(-counts[seen], kind=&quot;stable&quot;)]
+    return set(ranked[:g].tolist())
+
+
+def ngram_flags(seq, g):
+    for t in range(len(seq) - 1):
+        ctx = tuple(seq[max(0, t - W + 1):t + 1])
+        if seq[t + 1] not in ngram_topg(ctx, g):
+            return True
+    return False</code></pre>
+<h2 id="5-an-lstm-next-event-model">5. An LSTM next-event model</h2>
+<p>The LSTM reads the history of events and outputs a probability distribution over the next event. Unlike the n-gram model, it shares information across histories through its hidden state, so a history it never saw exactly can still receive a sensible prediction. The n-gram model looks only at the last <code>H</code> events, whereas the LSTM reads the whole prefix of the sequence. We train it to predict each event from those before it, on normal sequences only.</p>
+<pre class="nbcode"><code>class NextEvent(nn.Module):
+    def __init__(self, vocab=VOCAB, emb=24, hidden=48):
+        super().__init__()
+        self.emb = nn.Embedding(vocab, emb)
+        self.lstm = nn.LSTM(emb, hidden, batch_first=True)
+        self.out = nn.Linear(hidden, vocab)
+
+    def forward(self, x):
+        e = self.emb(x)
+        h, _ = self.lstm(e)
+        return self.out(h)
+
+
+def make_batches(seqs, batch=128):
+    order = rng.permutation(len(seqs))
+    for i in range(0, len(seqs), batch):
+        chunk = [seqs[j] for j in order[i:i + batch]]
+        maxlen = max(len(s) for s in chunk)
+        X = np.full((len(chunk), maxlen - 1), EOS, dtype=np.int64)
+        Y = np.full((len(chunk), maxlen - 1), -100, dtype=np.int64)
+        for r, s in enumerate(chunk):
+            X[r, :len(s) - 1] = s[:-1]
+            Y[r, :len(s) - 1] = s[1:]
+        yield torch.from_numpy(X), torch.from_numpy(Y)
+
+
+model = NextEvent()
+opt = torch.optim.Adam(model.parameters(), lr=5e-3)
+loss_fn = nn.CrossEntropyLoss(ignore_index=-100)
+EPOCHS = 6
+for ep in range(EPOCHS):
+    model.train()
+    total = 0.0
+    for X, Y in make_batches(train_seqs):
+        opt.zero_grad()
+        logits = model(X)
+        loss = loss_fn(logits.reshape(-1, VOCAB), Y.reshape(-1))
+        loss.backward()
+        opt.step()
+        total += loss.item()
+    print(f&quot;epoch {ep + 1}: mean batch loss {total / (len(train_seqs) // 128 + 1):.4f}&quot;)
+
+
+@torch.no_grad()
+def lstm_flags(seq, g):
+    model.eval()
+    x = torch.tensor(seq[:-1], dtype=torch.long).unsqueeze(0)
+    logits = model(x)[0]
+    topg = logits.topk(g, dim=-1).indices.numpy()
+    targets = np.array(seq[1:])
+    for t in range(len(targets)):
+        if targets[t] not in topg[t]:
+            return True
+    return False</code></pre>
+<pre class="nbout">epoch 1: mean batch loss 1.4204
+</pre>
+<pre class="nbout">epoch 2: mean batch loss 0.7393
+</pre>
+<pre class="nbout">epoch 3: mean batch loss 0.7078
+</pre>
+<pre class="nbout">epoch 4: mean batch loss 0.7037
+</pre>
+<pre class="nbout">epoch 5: mean batch loss 0.7042
+</pre>
+<pre class="nbout">epoch 6: mean batch loss 0.7011
+</pre>
+<h2 id="6-precision-and-recall-for-several-g">6. Precision and recall for several g</h2>
+<p>A larger <code>g</code> makes each model more permissive, because more continuations count as normal and fewer sequences are flagged. We sweep g and report precision and recall for both models, treating a flagged sequence as a positive prediction.</p>
+<pre class="nbcode"><code>def evaluate(flag_fn, g):
+    preds = np.array([1 if flag_fn(s, g) else 0 for s in test_seqs])
+    tp = int(((preds == 1) &amp; (test_labels == 1)).sum())
+    fp = int(((preds == 1) &amp; (test_labels == 0)).sum())
+    fn = int(((preds == 0) &amp; (test_labels == 1)).sum())
+    precision = tp / (tp + fp) if tp + fp else 0.0
+    recall = tp / (tp + fn) if tp + fn else 0.0
+    by_kind = {}
+    for k in KINDS:
+        mask = np.array([kk == k for kk in test_kinds])
+        by_kind[k] = float(preds[mask].mean())
+    return precision, recall, by_kind, preds
+
+
+G_VALUES = [1, 2, 3, 4]
+ngram_rows, lstm_rows = {}, {}
+for g in G_VALUES:
+    pn, rn, kn, _ = evaluate(ngram_flags, g)
+    pl, rl, kl, _ = evaluate(lstm_flags, g)
+    ngram_rows[g] = (pn, rn, kn)
+    lstm_rows[g] = (pl, rl, kl)
+    print(f&quot;g={g}  n-gram P={pn:.3f} R={rn:.3f}   LSTM P={pl:.3f} R={rl:.3f}&quot;)</code></pre>
+<pre class="nbout">g=1  n-gram P=0.231 R=1.000   LSTM P=0.231 R=1.000
+</pre>
+<pre class="nbout">g=2  n-gram P=0.253 R=1.000   LSTM P=0.285 R=1.000
+</pre>
+<pre class="nbout">g=3  n-gram P=0.431 R=1.000   LSTM P=0.462 R=1.000
+</pre>
+<pre class="nbout">g=4  n-gram P=1.000 R=1.000   LSTM P=1.000 R=0.953
+</pre>
+<p>Recall per anomaly kind shows which deviations each model catches. The cell below prints it at g = 2 and at g = 4, the largest number of successors any event has in the workflow.</p>
+<pre class="nbcode"><code>_, _, kn2, _ = evaluate(ngram_flags, 2)
+_, _, kl2, _ = evaluate(lstm_flags, 2)
+_, _, kn4, _ = evaluate(ngram_flags, 4)
+_, _, kl4, _ = evaluate(lstm_flags, 4)
+for k in KINDS:
+    print(f&quot;{k:&lt;18} g=2: n-gram {kn2[k]:.2f}  LSTM {kl2[k]:.2f}   g=4: n-gram {kn4[k]:.2f}  LSTM {kl4[k]:.2f}&quot;)</code></pre>
+<pre class="nbout">out_of_order       g=2: n-gram 1.00  LSTM 1.00   g=4: n-gram 1.00  LSTM 0.86
+rare_transition    g=2: n-gram 1.00  LSTM 1.00   g=4: n-gram 1.00  LSTM 1.00
+priv_without_auth  g=2: n-gram 1.00  LSTM 1.00   g=4: n-gram 1.00  LSTM 1.00
+</pre>
+<h2 id="try-this">Try this</h2>
+<ul>
+<li>Change the history length <code>W</code> of the n-gram model to 1 and see how its recall on out-of-order anomalies changes.</li>
+<li>Add a fourth anomaly kind that repeats a normal event many more times than usual and check which model notices.</li>
+<li>Reduce the training set to 500 sequences and compare how the two models degrade.</li>
+</ul>
+<h2 id="results-summary">Results summary</h2>
+<p>These are the numbers quoted in the lesson text.</p>
+<pre class="nbcode"><code>def row(d, g):
+    p, r, _ = d[g]
+    return float(p), float(r)
+
+
+results = {
+    &quot;n_train&quot;: len(train_seqs),
+    &quot;n_test_normal&quot;: len(test_normal),
+    &quot;n_test_anom&quot;: len(anom_seqs),
+    &quot;n_anom_each&quot;: n_anom_each,
+    &quot;history&quot;: W,
+    &quot;vocab&quot;: V,
+    &quot;ngram_p_g1&quot;: row(ngram_rows, 1)[0], &quot;ngram_r_g1&quot;: row(ngram_rows, 1)[1],
+    &quot;ngram_p_g2&quot;: row(ngram_rows, 2)[0], &quot;ngram_r_g2&quot;: row(ngram_rows, 2)[1],
+    &quot;lstm_p_g1&quot;: row(lstm_rows, 1)[0], &quot;lstm_r_g1&quot;: row(lstm_rows, 1)[1],
+    &quot;lstm_p_g2&quot;: row(lstm_rows, 2)[0], &quot;lstm_r_g2&quot;: row(lstm_rows, 2)[1],
+    &quot;lstm_p_g3&quot;: row(lstm_rows, 3)[0], &quot;lstm_r_g3&quot;: row(lstm_rows, 3)[1],
+    &quot;lstm_p_g4&quot;: row(lstm_rows, 4)[0], &quot;lstm_r_g4&quot;: row(lstm_rows, 4)[1],
+    &quot;ngram_p_g4&quot;: row(ngram_rows, 4)[0], &quot;ngram_r_g4&quot;: row(ngram_rows, 4)[1],
+    &quot;ngram_p_g3&quot;: row(ngram_rows, 3)[0], &quot;ngram_r_g3&quot;: row(ngram_rows, 3)[1],
+    &quot;ngram_recall_ooo_g2&quot;: float(kn2[&quot;out_of_order&quot;]),
+    &quot;ngram_recall_rare_g2&quot;: float(kn2[&quot;rare_transition&quot;]),
+    &quot;ngram_recall_priv_g2&quot;: float(kn2[&quot;priv_without_auth&quot;]),
+    &quot;lstm_recall_ooo_g2&quot;: float(kl2[&quot;out_of_order&quot;]),
+    &quot;lstm_recall_rare_g2&quot;: float(kl2[&quot;rare_transition&quot;]),
+    &quot;lstm_recall_priv_g2&quot;: float(kl2[&quot;priv_without_auth&quot;]),
+    &quot;ngram_recall_ooo_g4&quot;: float(kn4[&quot;out_of_order&quot;]),
+    &quot;ngram_recall_rare_g4&quot;: float(kn4[&quot;rare_transition&quot;]),
+    &quot;ngram_recall_priv_g4&quot;: float(kn4[&quot;priv_without_auth&quot;]),
+    &quot;lstm_recall_ooo_g4&quot;: float(kl4[&quot;out_of_order&quot;]),
+    &quot;lstm_recall_rare_g4&quot;: float(kl4[&quot;rare_transition&quot;]),
+    &quot;lstm_recall_priv_g4&quot;: float(kl4[&quot;priv_without_auth&quot;]),
+}
+for k, v in results.items():
+    print(f&quot;{k:&lt;22} {v}&quot;)
+
+export = {
+    &quot;g_values&quot;: G_VALUES,
+    &quot;ngram_precision&quot;: [row(ngram_rows, g)[0] for g in G_VALUES],
+    &quot;ngram_recall&quot;: [row(ngram_rows, g)[1] for g in G_VALUES],
+    &quot;lstm_precision&quot;: [row(lstm_rows, g)[0] for g in G_VALUES],
+    &quot;lstm_recall&quot;: [row(lstm_rows, g)[1] for g in G_VALUES],
+    &quot;kinds&quot;: KINDS,
+    &quot;ngram_by_kind_g2&quot;: [float(kn2[k]) for k in KINDS],
+    &quot;lstm_by_kind_g2&quot;: [float(kl2[k]) for k in KINDS],
+    &quot;ngram_by_kind_g4&quot;: [float(kn4[k]) for k in KINDS],
+    &quot;lstm_by_kind_g4&quot;: [float(kl4[k]) for k in KINDS],
+    &quot;events&quot;: EVENTS,
+}
+
+if os.environ.get(&quot;COURSE_RESULTS&quot;):
+    import json
+    with open(os.environ[&quot;COURSE_RESULTS&quot;], &quot;w&quot;) as f:
+        json.dump({&quot;results&quot;: results, &quot;data&quot;: export}, f)</code></pre>
+<pre class="nbout">n_train                4000
+n_test_normal          2000
+n_test_anom            600
+n_anom_each            200
+history                3
+vocab                  9
+ngram_p_g1             0.23076923076923078
+ngram_r_g1             1.0
+ngram_p_g2             0.2528445006321112
+ngram_r_g2             1.0
+lstm_p_g1              0.23076923076923078
+lstm_r_g1              1.0
+lstm_p_g2              0.285442435775452
+lstm_r_g2              1.0
+lstm_p_g3              0.4618937644341801
+lstm_r_g3              1.0
+lstm_p_g4              1.0
+lstm_r_g4              0.9533333333333334
+ngram_p_g4             1.0
+ngram_r_g4             1.0
+ngram_p_g3             0.43103448275862066
+ngram_r_g3             1.0
+ngram_recall_ooo_g2    1.0
+ngram_recall_rare_g2   1.0
+ngram_recall_priv_g2   1.0
+lstm_recall_ooo_g2     1.0
+lstm_recall_rare_g2    1.0
+lstm_recall_priv_g2    1.0
+ngram_recall_ooo_g4    1.0
+ngram_recall_rare_g4   1.0
+ngram_recall_priv_g4   1.0
+lstm_recall_ooo_g4     0.86
+lstm_recall_rare_g4    1.0
+lstm_recall_priv_g4    1.0
+</pre>
+
+<nav class="pager" aria-label="Course pages"><a href="../index.html">Contents</a>
+<a href="../unit-06/lab06-cnn.html" rel="prev">Previous: Lab 6a. A convolutional network and transfer learning</a>
+<a href="../unit-06/lab06-qlearning.html" rel="next">Next: Lab 6c. Q-learning on a small network</a></nav>
+<footer><p>Text and figures under <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/CONTENT-LICENSE.md">CC BY 4.0</a>, code under the <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/LICENSE">MIT License</a>. To cite this course, see <a href="https://github.com/aalbata/machine-learning-for-cybersecurity#how-to-cite">How to cite</a>.</p></footer>
+</main>
+</body>
+</html>

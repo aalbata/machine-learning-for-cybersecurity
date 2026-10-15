@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Python primer | Machine Learning for Cybersecurity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<script>
+MathJax = {
+  tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  svg: { fontCache: "global" }
+};
+</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<div class="topbar"><a href="index.html">Machine Learning for Cybersecurity</a><a class="gh" href="https://github.com/aalbata/machine-learning-for-cybersecurity">Source on GitHub</a></div>
+<main id="content">
+<header>
+  <p class="kicker"><a href="index.html">Contents</a></p>
+  <h1>Python primer</h1>
+  <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
+</header>
+<p>This primer covers the parts of Python and its scientific libraries that the labs use: core Python, reading errors, virtual environments, NumPy, pandas, Matplotlib and scikit-learn, and the use of random seeds. It assumes you have written some Python before. The examples use the course dataset, <code>data/flows.csv</code>, which Lesson 1.3 describes, so by the end you will have loaded it, explored it and trained a first detector on it.</p>
+<p>Run the code yourself as you read, in a Colab notebook or in Jupyter on your own computer (see How to use this course). The blocks build on each other, so run them in order. The output of each line is shown as a comment after it, or in a comment block below the code. These outputs were produced with the package versions in <code>requirements.txt</code>; with other versions the last digits of some numbers may differ.</p>
+<h2 id="core-python">Core Python</h2>
+<p>Lists hold ordered sequences and are indexed from 0. Negative indices count from the end, and a slice <code>a[i:j]</code> takes the items from position <code>i</code> up to, but not including, position <code>j</code>. Dictionaries map keys to values.</p>
+<div class="code"><pre><span></span><code><span class="n">ports</span> <span class="o">=</span> <span class="p">[</span><span class="mi">22</span><span class="p">,</span> <span class="mi">80</span><span class="p">,</span> <span class="mi">443</span><span class="p">,</span> <span class="mi">3389</span><span class="p">]</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">ports</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>           <span class="c1"># 22</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">ports</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>          <span class="c1"># 3389</span>
+<span class="nb">print</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">ports</span><span class="p">))</span>         <span class="c1"># 4</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">ports</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="mi">3</span><span class="p">])</span>         <span class="c1"># [80, 443]</span>
+
+<span class="n">service</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"ssh"</span><span class="p">:</span> <span class="mi">22</span><span class="p">,</span> <span class="s2">"http"</span><span class="p">:</span> <span class="mi">80</span><span class="p">,</span> <span class="s2">"https"</span><span class="p">:</span> <span class="mi">443</span><span class="p">}</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">service</span><span class="p">[</span><span class="s2">"https"</span><span class="p">])</span>   <span class="c1"># 443</span>
+<span class="n">service</span><span class="p">[</span><span class="s2">"rdp"</span><span class="p">]</span> <span class="o">=</span> <span class="mi">3389</span>
+<span class="nb">print</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">service</span><span class="p">))</span>    <span class="c1"># ['http', 'https', 'rdp', 'ssh']</span>
+</code></pre></div>
+
+<p>A loop and a list comprehension can build the same list. The comprehension can also filter.</p>
+<div class="code"><pre><span></span><code><span class="n">squares</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">ports</span><span class="p">:</span>
+    <span class="n">squares</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">p</span> <span class="o">*</span> <span class="n">p</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">squares</span><span class="p">)</span>                         <span class="c1"># [484, 6400, 196249, 11485321]</span>
+<span class="nb">print</span><span class="p">([</span><span class="n">p</span> <span class="o">*</span> <span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">ports</span><span class="p">])</span>          <span class="c1"># [484, 6400, 196249, 11485321]</span>
+<span class="nb">print</span><span class="p">([</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">ports</span> <span class="k">if</span> <span class="n">p</span> <span class="o">&gt;</span> <span class="mi">100</span><span class="p">])</span>   <span class="c1"># [443, 3389]</span>
+</code></pre></div>
+
+<p>Functions take positional and keyword arguments, and keyword arguments can have defaults. An f-string formats values inside text, and a format specification after a colon controls how a number is shown, for example <code>:,</code> for thousands separators or <code>:.2%</code> for a percentage with two decimals.</p>
+<div class="code"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">is_large</span><span class="p">(</span><span class="n">byte_count</span><span class="p">,</span> <span class="n">threshold</span><span class="o">=</span><span class="mi">1_000_000</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Return True if a transfer is larger than the threshold."""</span>
+    <span class="k">return</span> <span class="n">byte_count</span> <span class="o">&gt;</span> <span class="n">threshold</span>
+
+<span class="n">n</span> <span class="o">=</span> <span class="mi">2_500_000</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">n</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2"> bytes large? </span><span class="si">{</span><span class="n">is_large</span><span class="p">(</span><span class="n">n</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="c1"># 2,500,000 bytes large? True</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">n</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2"> bytes large at 5 MB? </span><span class="si">{</span><span class="n">is_large</span><span class="p">(</span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="n">threshold</span><span class="o">=</span><span class="mi">5_000_000</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="c1"># 2,500,000 bytes large at 5 MB? False</span>
+</code></pre></div>
+
+<p>Libraries are imported once at the top of a notebook, usually under short conventional names: <code>import numpy as np</code>, <code>import pandas as pd</code> and <code>import matplotlib.pyplot as plt</code>.</p>
+<h2 id="reading-errors">Reading errors</h2>
+<p>When something goes wrong, Python stops and prints a <em>traceback</em>. Read it from the bottom up. The last line names the type of error and gives a message, and the lines above it show the chain of calls that led there, ending with the line of your own code that failed. Asking a dictionary for a key it does not contain produces this traceback (file paths shortened).</p>
+<div class="code"><pre><span></span><code>Traceback (most recent call last):
+  File "ports.py", line 2, in &lt;module&gt;
+    print(service["telnet"])
+          ~~~~~~~^^^^^^^^^^
+KeyError: 'telnet'
+</code></pre></div>
+
+<p>The last line says that the key <code>'telnet'</code> is missing, and the line above points at the expression that asked for it. Misspelling a column name in pandas gives the same kind of error, <code>KeyError: 'src_byte'</code>, after a longer traceback that passes through the internals of pandas. In that case skip the frames inside the library and look for the last frame that shows your own code. Three other errors are common when working in notebooks. A <code>NameError</code> means a variable was used before it was defined, often because a notebook cell above it was not run. A <code>ModuleNotFoundError</code> means a package is not installed in the environment the notebook is using. A <code>ValueError</code> or <code>TypeError</code> usually means a function received data of the wrong shape or type, and printing the <code>.shape</code> or <code>type()</code> of its inputs usually shows which.</p>
+<h2 id="virtual-environments-and-pinned-versions">Virtual environments and pinned versions</h2>
+<p>A <em>virtual environment</em> is a folder that holds its own Python interpreter and its own installed packages, so that the packages of one project do not interfere with those of another. On your own computer, create one for this course in the top folder of the repository with <code>python -m venv .venv</code>, activate it (<code>.venv\Scripts\activate</code> on Windows, <code>source .venv/bin/activate</code> on macOS and Linux), and install the packages with <code>python -m pip install -r requirements.txt</code>. The file <code>requirements.txt</code> pins the exact version of each package, such as <code>numpy==2.5.2</code>. Pinning matters because a new release of a library can change a default or a numerical routine and with it the printed results. To see what is installed, run <code>python -m pip list</code>, and to check one package from Python, print its <code>__version__</code> attribute, for example <code>np.__version__</code>.</p>
+<h2 id="numpy">NumPy</h2>
+<p>NumPy's array holds many numbers of one type and applies arithmetic to all of them at once, without a Python loop. This is called <em>vectorization</em>, and it is both shorter to write and much faster than a loop.</p>
+<div class="code"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="n">sizes</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mi">120</span><span class="p">,</span> <span class="mi">540</span><span class="p">,</span> <span class="mi">80</span><span class="p">,</span> <span class="mi">1500</span><span class="p">,</span> <span class="mi">240</span><span class="p">])</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">sizes</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>            <span class="c1"># (5,)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">sizes</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>            <span class="c1"># int64</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">sizes</span> <span class="o">*</span> <span class="mi">2</span><span class="p">)</span>              <span class="c1"># [ 240 1080  160 3000  480]</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">sizes</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span>           <span class="c1"># 496.0</span>
+<span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">sizes</span><span class="o">.</span><span class="n">std</span><span class="p">(),</span> <span class="mi">1</span><span class="p">))</span>  <span class="c1"># 527.2</span>
+</code></pre></div>
+
+<p>A two-dimensional array is a table with rows and columns, which is how a dataset of several features is stored. The index <code>X[i]</code> selects row <code>i</code>, <code>X[:, j]</code> selects column <code>j</code>, and the argument <code>axis=0</code> makes an aggregate run down the rows, giving one value per column.</p>
+<div class="code"><pre><span></span><code><span class="n">X</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">120</span><span class="p">],</span>
+              <span class="p">[</span><span class="mi">5</span><span class="p">,</span> <span class="mi">540</span><span class="p">],</span>
+              <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">80</span><span class="p">]])</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>         <span class="c1"># (3, 2)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">X</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>            <span class="c1"># [  1 120]</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">X</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">])</span>         <span class="c1"># [120 540  80]</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">X</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">))</span>  <span class="c1"># [  2.         246.66666667]</span>
+</code></pre></div>
+
+<p>A comparison on an array gives a <em>boolean mask</em>, an array of True and False values. Indexing with the mask keeps the elements where it is True. Because True counts as 1 and False as 0, the sum of a mask counts the matches and its mean gives their share.</p>
+<div class="code"><pre><span></span><code><span class="n">big</span> <span class="o">=</span> <span class="n">sizes</span> <span class="o">&gt;</span> <span class="mi">500</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">big</span><span class="p">)</span>          <span class="c1"># [False  True False  True False]</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">sizes</span><span class="p">[</span><span class="n">big</span><span class="p">])</span>   <span class="c1"># [ 540 1500]</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">big</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>    <span class="c1"># 2</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">big</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span>   <span class="c1"># 0.4</span>
+</code></pre></div>
+
+<p>Random numbers in the course come from a <em>generator</em> object created with <code>np.random.default_rng(seed)</code>. The seed fixes the sequence, so the same seed gives the same numbers on every run, while successive calls on one generator continue the sequence.</p>
+<div class="code"><pre><span></span><code><span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">42</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">integers</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">100</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mi">5</span><span class="p">))</span>   <span class="c1"># [ 8 77 65 43 43]</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">integers</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">100</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mi">5</span><span class="p">))</span>   <span class="c1"># [85  8 69 20  9]</span>
+
+<span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">42</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">integers</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">100</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mi">5</span><span class="p">))</span>   <span class="c1"># [ 8 77 65 43 43]</span>
+
+<span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+<span class="n">coin</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">(</span><span class="mi">10_000</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">0.03</span>      <span class="c1"># 10,000 draws, each True with probability 0.03</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">coin</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span>                    <span class="c1"># 0.0297</span>
+</code></pre></div>
+
+<p>Older code calls <code>np.random.seed(42)</code> and then functions such as <code>np.random.rand</code>, which use a hidden global generator. Do not mix the two styles in one program, since it becomes unclear which stream a result came from. The labs use generator objects only, and pass the generator, or a seed, to every function that needs randomness.</p>
+<h2 id="pandas">pandas</h2>
+<p>pandas stores tables as a <em>DataFrame</em>, whose columns are named and may have different types. Each column is a <em>Series</em>. The labs load the course dataset from a local copy if it exists and from GitHub otherwise, so the same code runs in Colab and on your own computer.</p>
+<div class="code"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+
+<span class="n">LOCAL</span> <span class="o">=</span> <span class="s2">"../../data/flows.csv"</span>
+<span class="n">URL</span> <span class="o">=</span> <span class="s2">"https://raw.githubusercontent.com/aalbata/machine-learning-for-cybersecurity/main/data/flows.csv"</span>
+<span class="n">flows</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="n">LOCAL</span> <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">LOCAL</span><span class="p">)</span> <span class="k">else</span> <span class="n">URL</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">flows</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>                 <span class="c1"># (37873, 21)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">flows</span><span class="o">.</span><span class="n">columns</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span>   <span class="c1"># output wrapped here to fit the page</span>
+<span class="c1"># ['timestamp', 'day', 'hour', 'site', 'src_host', 'protocol', 'service', 'duration',</span>
+<span class="c1">#  'src_bytes', 'dst_bytes', 'packets', 'failed_logins', 'count', 'srv_count',</span>
+<span class="c1">#  'serror_rate', 'rerror_rate', 'same_srv_rate', 'dst_host_count', 'ticket_opened',</span>
+<span class="c1">#  'attack_type', 'label']</span>
+</code></pre></div>
+
+<p>The first things to do with a new table are to look at a few rows, the column types and summary statistics. Double brackets select several columns as a smaller DataFrame. In pandas 3, text columns have the type <code>str</code>.</p>
+<div class="code"><pre><span></span><code><span class="nb">print</span><span class="p">(</span><span class="n">flows</span><span class="p">[[</span><span class="s2">"timestamp"</span><span class="p">,</span> <span class="s2">"site"</span><span class="p">,</span> <span class="s2">"service"</span><span class="p">,</span> <span class="s2">"src_bytes"</span><span class="p">,</span> <span class="s2">"attack_type"</span><span class="p">,</span> <span class="s2">"label"</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">3</span><span class="p">))</span>
+<span class="c1">#               timestamp site service  src_bytes attack_type  label</span>
+<span class="c1"># 0  2025-03-03T00:03:05Z    B   https    8539765      normal      0</span>
+<span class="c1"># 1  2025-03-03T00:04:24Z    A     dns         65      normal      0</span>
+<span class="c1"># 2  2025-03-03T00:05:51Z    A     dns         37      normal      0</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="n">flows</span><span class="o">.</span><span class="n">dtypes</span><span class="o">.</span><span class="n">value_counts</span><span class="p">())</span>
+<span class="c1"># int64      11</span>
+<span class="c1"># str         6</span>
+<span class="c1"># float64     4</span>
+<span class="c1"># Name: count, dtype: int64</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="n">flows</span><span class="p">[[</span><span class="s2">"duration"</span><span class="p">,</span> <span class="s2">"src_bytes"</span><span class="p">,</span> <span class="s2">"failed_logins"</span><span class="p">]]</span><span class="o">.</span><span class="n">describe</span><span class="p">()</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
+<span class="c1">#        duration    src_bytes  failed_logins</span>
+<span class="c1"># count   37873.0      37873.0        37873.0</span>
+<span class="c1"># mean       19.4     211119.4            0.0</span>
+<span class="c1"># std       113.4    2839253.2            0.3</span>
+<span class="c1"># min         0.0          2.0            0.0</span>
+<span class="c1"># 25%         0.3        106.0            0.0</span>
+<span class="c1"># 50%         1.1        447.0            0.0</span>
+<span class="c1"># 75%         2.9       1210.0            0.0</span>
+<span class="c1"># max      7926.4  201223301.0            6.0</span>
+</code></pre></div>
+
+<p>The summary already says something about security data. The mean of <code>src_bytes</code> is far above its median and its maximum is enormous, because a few connections, such as backups, transfer vastly more than the rest. Such skewed features are usually transformed with a logarithm before modeling.</p>
+<p>The next question for any detection dataset is how rare the attacks are. The method <code>value_counts</code> counts each distinct value, and the mean of a 0/1 column is the share of ones.</p>
+<div class="code"><pre><span></span><code><span class="nb">print</span><span class="p">(</span><span class="n">flows</span><span class="p">[</span><span class="s2">"label"</span><span class="p">]</span><span class="o">.</span><span class="n">value_counts</span><span class="p">())</span>
+<span class="c1"># label</span>
+<span class="c1"># 0    36807</span>
+<span class="c1"># 1     1066</span>
+<span class="c1"># Name: count, dtype: int64</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">flows</span><span class="p">[</span><span class="s1">'label'</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.2%</span><span class="si">}</span><span class="s2"> of records are attacks"</span><span class="p">)</span>
+<span class="c1"># 2.81% of records are attacks</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">flows</span><span class="p">[</span><span class="s2">"attack_type"</span><span class="p">]</span><span class="o">.</span><span class="n">value_counts</span><span class="p">())</span>
+<span class="c1"># attack_type</span>
+<span class="c1"># normal        36807</span>
+<span class="c1"># scan            338</span>
+<span class="c1"># bruteforce      266</span>
+<span class="c1"># c2beacon        185</span>
+<span class="c1"># dos             165</span>
+<span class="c1"># exfil           112</span>
+<span class="c1"># Name: count, dtype: int64</span>
+</code></pre></div>
+
+<p>Rows are filtered with a boolean mask, just as in NumPy. Conditions are combined with <code>&amp;</code> (and), <code>|</code> (or) and <code>~</code> (not), and each condition must be wrapped in parentheses.</p>
+<div class="code"><pre><span></span><code><span class="n">ssh</span> <span class="o">=</span> <span class="n">flows</span><span class="p">[</span><span class="n">flows</span><span class="p">[</span><span class="s2">"service"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"ssh"</span><span class="p">]</span>
+<span class="nb">print</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">ssh</span><span class="p">))</span>                                       <span class="c1"># 1728</span>
+
+<span class="n">night_uploads</span> <span class="o">=</span> <span class="n">flows</span><span class="p">[(</span><span class="n">flows</span><span class="p">[</span><span class="s2">"src_bytes"</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">100_000</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">flows</span><span class="p">[</span><span class="s2">"hour"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">5</span><span class="p">)]</span>
+<span class="nb">print</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">night_uploads</span><span class="p">))</span>                             <span class="c1"># 430</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">night_uploads</span><span class="p">[</span><span class="s2">"attack_type"</span><span class="p">]</span><span class="o">.</span><span class="n">value_counts</span><span class="p">())</span>
+<span class="c1"># attack_type</span>
+<span class="c1"># normal    397</span>
+<span class="c1"># exfil      33</span>
+<span class="c1"># Name: count, dtype: int64</span>
+</code></pre></div>
+
+<p>Large uploads at night are mostly normal records, the nightly backups described in Lesson 1.3, with some exfiltration among them. A rule that alerted on every large night-time upload would bury the analysts in backups.</p>
+<p>The parentheses are needed because <code>&amp;</code> binds more tightly than <code>&gt;</code> and <code>&lt;</code> in Python. Without them, <code>flows["src_bytes"] &gt; 100_000 &amp; flows["hour"] &lt; 5</code> is read as a chained comparison around <code>100_000 &amp; flows["hour"]</code>, and pandas stops with <code>ValueError: The truth value of a Series is ambiguous</code>. The message is confusing the first time you see it, and missing parentheses are a frequent cause.</p>
+<p>The indexer <code>.loc</code> selects by row label and column name at the same time, and it also accepts a boolean mask in place of row labels. After <code>read_csv</code>, the row labels are the integers 0, 1, 2 and so on. With <code>.loc</code>, a slice of labels includes its end point, unlike a Python slice.</p>
+<div class="code"><pre><span></span><code><span class="nb">print</span><span class="p">(</span><span class="n">flows</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="s2">"service"</span><span class="p">])</span>                       <span class="c1"># https</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">flows</span><span class="o">.</span><span class="n">loc</span><span class="p">[:</span><span class="mi">2</span><span class="p">,</span> <span class="p">[</span><span class="s2">"site"</span><span class="p">,</span> <span class="s2">"service"</span><span class="p">,</span> <span class="s2">"label"</span><span class="p">]])</span>
+<span class="c1">#   site service  label</span>
+<span class="c1"># 0    B   https      0</span>
+<span class="c1"># 1    A     dns      0</span>
+<span class="c1"># 2    A     dns      0</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">flows</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">flows</span><span class="p">[</span><span class="s2">"failed_logins"</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="mi">5</span><span class="p">,</span> <span class="p">[</span><span class="s2">"src_host"</span><span class="p">,</span> <span class="s2">"service"</span><span class="p">,</span> <span class="s2">"failed_logins"</span><span class="p">,</span> <span class="s2">"attack_type"</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">4</span><span class="p">))</span>
+<span class="c1">#      src_host service  failed_logins attack_type</span>
+<span class="c1"># 2525     B036     ssh              5  bruteforce</span>
+<span class="c1"># 4496     A026     ssh              6  bruteforce</span>
+<span class="c1"># 4919     A089     ssh              5  bruteforce</span>
+<span class="c1"># 5114     B014     ssh              6  bruteforce</span>
+</code></pre></div>
+
+<p>Use <code>.loc</code> whenever you assign values to a subset of rows, as in <code>flows.loc[mask, "column"] = value</code>. Assigning through two separate indexing steps, such as <code>flows[mask]["column"] = value</code>, modifies a temporary copy and leaves <code>flows</code> unchanged; pandas 3 warns with a <code>ChainedAssignmentError</code> when this happens.</p>
+<p>The method <code>groupby</code> splits the rows by the values of a column, applies an aggregate to each group, and combines the results.</p>
+<div class="code"><pre><span></span><code><span class="nb">print</span><span class="p">(</span><span class="n">flows</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="s2">"site"</span><span class="p">)[</span><span class="s2">"label"</span><span class="p">]</span><span class="o">.</span><span class="n">agg</span><span class="p">([</span><span class="s2">"size"</span><span class="p">,</span> <span class="s2">"sum"</span><span class="p">,</span> <span class="s2">"mean"</span><span class="p">])</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">))</span>
+<span class="c1">#        size  sum    mean</span>
+<span class="c1"># site</span>
+<span class="c1"># A     25512  504  0.0198</span>
+<span class="c1"># B     12361  562  0.0455</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">flows</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="s2">"attack_type"</span><span class="p">)[</span><span class="s2">"src_bytes"</span><span class="p">]</span><span class="o">.</span><span class="n">median</span><span class="p">())</span>
+<span class="c1"># attack_type</span>
+<span class="c1"># bruteforce        776.5</span>
+<span class="c1"># c2beacon          419.0</span>
+<span class="c1"># dos                29.0</span>
+<span class="c1"># exfil         3415089.5</span>
+<span class="c1"># normal            454.0</span>
+<span class="c1"># scan               59.5</span>
+<span class="c1"># Name: src_bytes, dtype: float64</span>
+</code></pre></div>
+
+<p>The base rate at site B is more than twice that at site A, a difference Unit 11 returns to. New columns are computed from existing ones, which is how features are engineered. Adding 1 before taking a logarithm or dividing avoids errors on zeros.</p>
+<div class="code"><pre><span></span><code><span class="n">flows</span><span class="p">[</span><span class="s2">"log_src_bytes"</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">log10</span><span class="p">(</span><span class="n">flows</span><span class="p">[</span><span class="s2">"src_bytes"</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+<span class="n">flows</span><span class="p">[</span><span class="s2">"bytes_ratio"</span><span class="p">]</span> <span class="o">=</span> <span class="n">flows</span><span class="p">[</span><span class="s2">"src_bytes"</span><span class="p">]</span> <span class="o">/</span> <span class="p">(</span><span class="n">flows</span><span class="p">[</span><span class="s2">"dst_bytes"</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">flows</span><span class="p">[[</span><span class="s2">"src_bytes"</span><span class="p">,</span> <span class="s2">"dst_bytes"</span><span class="p">,</span> <span class="s2">"log_src_bytes"</span><span class="p">,</span> <span class="s2">"bytes_ratio"</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">))</span>
+<span class="c1">#    src_bytes  dst_bytes  log_src_bytes  bytes_ratio</span>
+<span class="c1"># 0    8539765        682          6.931    12503.316</span>
+<span class="c1"># 1         65        165          1.820        0.392</span>
+<span class="c1"># 2         37        428          1.580        0.086</span>
+</code></pre></div>
+
+<p>Finally, check for missing values and duplicates. The course dataset has no missing values, but it does contain records that were logged twice.</p>
+<div class="code"><pre><span></span><code><span class="nb">print</span><span class="p">(</span><span class="n">flows</span><span class="o">.</span><span class="n">isna</span><span class="p">()</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>    <span class="c1"># 0</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">flows</span><span class="o">.</span><span class="n">duplicated</span><span class="p">()</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>    <span class="c1"># 1103</span>
+</code></pre></div>
+
+<p>Real data usually has gaps. The method <code>isna</code> marks them, and <code>fillna</code> replaces them, here with the median of the column. Whether to fill, drop or flag missing values is a modeling decision that Unit 2 discusses.</p>
+<div class="code"><pre><span></span><code><span class="n">small</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">"host"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"A001"</span><span class="p">,</span> <span class="s2">"A002"</span><span class="p">,</span> <span class="s2">"A003"</span><span class="p">],</span> <span class="s2">"duration"</span><span class="p">:</span> <span class="p">[</span><span class="mf">1.5</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">]})</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">small</span><span class="o">.</span><span class="n">isna</span><span class="p">()</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>
+<span class="c1"># host        0</span>
+<span class="c1"># duration    1</span>
+<span class="c1"># dtype: int64</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">small</span><span class="p">[</span><span class="s2">"duration"</span><span class="p">]</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="n">small</span><span class="p">[</span><span class="s2">"duration"</span><span class="p">]</span><span class="o">.</span><span class="n">median</span><span class="p">()))</span>
+<span class="c1"># 0    1.50</span>
+<span class="c1"># 1    0.85</span>
+<span class="c1"># 2    0.20</span>
+<span class="c1"># Name: duration, dtype: float64</span>
+</code></pre></div>
+
+<h2 id="matplotlib">Matplotlib</h2>
+<p>Matplotlib draws figures through a figure object and one or more axes. The following code compares the distribution of the logarithm of bytes sent for normal and attack records. Because there are far more normal records, <code>density=True</code> scales each histogram to unit area so that the shapes can be compared.</p>
+<div class="code"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+
+<span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">6</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
+<span class="k">for</span> <span class="n">label</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">[(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">"normal"</span><span class="p">),</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="s2">"attack"</span><span class="p">)]:</span>
+    <span class="n">values</span> <span class="o">=</span> <span class="n">flows</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">flows</span><span class="p">[</span><span class="s2">"label"</span><span class="p">]</span> <span class="o">==</span> <span class="n">label</span><span class="p">,</span> <span class="s2">"log_src_bytes"</span><span class="p">]</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">hist</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">bins</span><span class="o">=</span><span class="mi">40</span><span class="p">,</span> <span class="n">density</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">histtype</span><span class="o">=</span><span class="s2">"step"</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">name</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s2">"log10(src_bytes + 1)"</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s2">"density within class"</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">()</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</code></pre></div>
+
+<p>The two distributions overlap over most of their range, which is why a detector cannot rely on this feature alone. Lesson 1.3 shows the same comparison as a figure. A bar chart shows counts per category, here the number of records of each attack family.</p>
+<div class="code"><pre><span></span><code><span class="n">counts</span> <span class="o">=</span> <span class="n">flows</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">flows</span><span class="p">[</span><span class="s2">"label"</span><span class="p">]</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"attack_type"</span><span class="p">]</span><span class="o">.</span><span class="n">value_counts</span><span class="p">()</span>
+<span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">6</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">bar</span><span class="p">(</span><span class="n">counts</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">counts</span><span class="o">.</span><span class="n">values</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s2">"attack family"</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s2">"records"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</code></pre></div>
+
+<p>Label every axis with the quantity and its unit, and avoid titles that repeat what the axes already say.</p>
+<h2 id="scikit-learn">scikit-learn</h2>
+<p>Every scikit-learn model follows the same pattern. You create it with its settings, call <code>fit</code> on training data, and call <code>predict</code> or <code>predict_proba</code> on new data. The features are a table <code>X</code> with one row per example, and the labels are a vector <code>y</code>.</p>
+<p>A detector learns from the past and is used on the future, so the course splits the data by time. Here the first ten days are used for training and the last four for testing. The features are eleven numeric measurements of each connection, all known when the connection ends. They leave out <code>ticket_opened</code>, which an analyst fills in later, the identifiers and times (<code>src_host</code>, <code>timestamp</code>, <code>day</code> and <code>hour</code>), the categorical columns, and of course <code>label</code> and <code>attack_type</code>.</p>
+<div class="code"><pre><span></span><code><span class="n">features</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"duration"</span><span class="p">,</span> <span class="s2">"src_bytes"</span><span class="p">,</span> <span class="s2">"dst_bytes"</span><span class="p">,</span> <span class="s2">"packets"</span><span class="p">,</span> <span class="s2">"failed_logins"</span><span class="p">,</span> <span class="s2">"count"</span><span class="p">,</span>
+            <span class="s2">"srv_count"</span><span class="p">,</span> <span class="s2">"serror_rate"</span><span class="p">,</span> <span class="s2">"rerror_rate"</span><span class="p">,</span> <span class="s2">"same_srv_rate"</span><span class="p">,</span> <span class="s2">"dst_host_count"</span><span class="p">]</span>
+<span class="n">train</span> <span class="o">=</span> <span class="n">flows</span><span class="p">[</span><span class="n">flows</span><span class="p">[</span><span class="s2">"day"</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="mi">9</span><span class="p">]</span>
+<span class="n">test</span> <span class="o">=</span> <span class="n">flows</span><span class="p">[</span><span class="n">flows</span><span class="p">[</span><span class="s2">"day"</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="mi">10</span><span class="p">]</span>
+<span class="n">X_train</span><span class="p">,</span> <span class="n">y_train</span> <span class="o">=</span> <span class="n">train</span><span class="p">[</span><span class="n">features</span><span class="p">],</span> <span class="n">train</span><span class="p">[</span><span class="s2">"label"</span><span class="p">]</span>
+<span class="n">X_test</span><span class="p">,</span> <span class="n">y_test</span> <span class="o">=</span> <span class="n">test</span><span class="p">[</span><span class="n">features</span><span class="p">],</span> <span class="n">test</span><span class="p">[</span><span class="s2">"label"</span><span class="p">]</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">X_train</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">X_test</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>          <span class="c1"># (27039, 11) (10834, 11)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">y_train</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">y_test</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>   <span class="c1"># 0.0231 0.0408</span>
+</code></pre></div>
+
+<p>A <em>pipeline</em> chains preprocessing steps and a model into one object. Here it takes the logarithm of one plus each feature (<code>np.log1p</code>), standardizes the result to mean 0 and variance 1, and fits a logistic regression. Because the scaling is part of the pipeline, its means and variances are learned from the training data only.</p>
+<div class="code"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.linear_model</span><span class="w"> </span><span class="kn">import</span> <span class="n">LogisticRegression</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.pipeline</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_pipeline</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.preprocessing</span><span class="w"> </span><span class="kn">import</span> <span class="n">FunctionTransformer</span><span class="p">,</span> <span class="n">StandardScaler</span>
+
+<span class="n">model</span> <span class="o">=</span> <span class="n">make_pipeline</span><span class="p">(</span><span class="n">FunctionTransformer</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">log1p</span><span class="p">),</span> <span class="n">StandardScaler</span><span class="p">(),</span>
+                      <span class="n">LogisticRegression</span><span class="p">(</span><span class="n">max_iter</span><span class="o">=</span><span class="mi">1000</span><span class="p">))</span>
+<span class="n">model</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_train</span><span class="p">,</span> <span class="n">y_train</span><span class="p">)</span>
+<span class="n">pred</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">X_test</span><span class="p">)</span>               <span class="c1"># 0 or 1 for each test record</span>
+<span class="n">score</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">predict_proba</span><span class="p">(</span><span class="n">X_test</span><span class="p">)[:,</span> <span class="mi">1</span><span class="p">]</span>  <span class="c1"># estimated probability of an attack</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">pred</span><span class="p">[:</span><span class="mi">10</span><span class="p">])</span>                           <span class="c1"># [0 0 0 0 0 0 0 0 0 0]</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">score</span><span class="p">[:</span><span class="mi">3</span><span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">))</span>                  <span class="c1"># [0.0026 0.0033 0.053 ]</span>
+</code></pre></div>
+
+<p>The label in this dataset depends on the features, because the generator gives each kind of behavior its own distributions, so the model has something real to learn. Accuracy would say little here (Lesson 1.2), so the evaluation uses the confusion matrix, recall, precision and the false positive rate.</p>
+<div class="code"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.metrics</span><span class="w"> </span><span class="kn">import</span> <span class="n">confusion_matrix</span><span class="p">,</span> <span class="n">precision_score</span><span class="p">,</span> <span class="n">recall_score</span>
+
+<span class="n">tn</span><span class="p">,</span> <span class="n">fp</span><span class="p">,</span> <span class="n">fn</span><span class="p">,</span> <span class="n">tp</span> <span class="o">=</span> <span class="n">confusion_matrix</span><span class="p">(</span><span class="n">y_test</span><span class="p">,</span> <span class="n">pred</span><span class="p">)</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"TP=</span><span class="si">{</span><span class="n">tp</span><span class="si">}</span><span class="s2"> FN=</span><span class="si">{</span><span class="n">fn</span><span class="si">}</span><span class="s2"> FP=</span><span class="si">{</span><span class="n">fp</span><span class="si">}</span><span class="s2"> TN=</span><span class="si">{</span><span class="n">tn</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>       <span class="c1"># TP=146 FN=296 FP=13 TN=10379</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"recall    </span><span class="si">{</span><span class="n">recall_score</span><span class="p">(</span><span class="n">y_test</span><span class="p">,</span><span class="w"> </span><span class="n">pred</span><span class="p">)</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>      <span class="c1"># recall    0.330</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"precision </span><span class="si">{</span><span class="n">precision_score</span><span class="p">(</span><span class="n">y_test</span><span class="p">,</span><span class="w"> </span><span class="n">pred</span><span class="p">)</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>   <span class="c1"># precision 0.918</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"FPR       </span><span class="si">{</span><span class="n">fp</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="p">(</span><span class="n">fp</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">tn</span><span class="p">)</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>                  <span class="c1"># FPR       0.0013</span>
+</code></pre></div>
+
+<p>The method <code>predict</code> applies a threshold of 0.5 to the score. A lower threshold catches more attacks and raises more false alerts.</p>
+<div class="code"><pre><span></span><code><span class="n">pred_low</span> <span class="o">=</span> <span class="p">(</span><span class="n">score</span> <span class="o">&gt;=</span> <span class="mf">0.1</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
+<span class="n">tn</span><span class="p">,</span> <span class="n">fp</span><span class="p">,</span> <span class="n">fn</span><span class="p">,</span> <span class="n">tp</span> <span class="o">=</span> <span class="n">confusion_matrix</span><span class="p">(</span><span class="n">y_test</span><span class="p">,</span> <span class="n">pred_low</span><span class="p">)</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"TP=</span><span class="si">{</span><span class="n">tp</span><span class="si">}</span><span class="s2"> FN=</span><span class="si">{</span><span class="n">fn</span><span class="si">}</span><span class="s2"> FP=</span><span class="si">{</span><span class="n">fp</span><span class="si">}</span><span class="s2"> TN=</span><span class="si">{</span><span class="n">tn</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>       <span class="c1"># TP=205 FN=237 FP=148 TN=10244</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"recall </span><span class="si">{</span><span class="n">tp</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="p">(</span><span class="n">tp</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">fn</span><span class="p">)</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">, precision </span><span class="si">{</span><span class="n">tp</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="p">(</span><span class="n">tp</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">fp</span><span class="p">)</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="c1"># recall 0.464, precision 0.581</span>
+</code></pre></div>
+
+<p>Choosing the threshold from the costs of errors or from an alert budget is the subject of Lessons 1.2 and 2.3. This model differs slightly from the one in Lab 1, which also uses the categorical columns <code>protocol</code> and <code>service</code> and the hour of the day, so its numbers differ too.</p>
+<h2 id="reproducibility-with-seeds">Reproducibility with seeds</h2>
+<p>Many models and utilities use randomness, and each accepts a <code>random_state</code> argument that fixes it. With the same seed, the same data and the same package versions, a random forest is identical from run to run. A different seed gives a slightly different model, which may or may not show in a given measure, so the loop below prints both recall and precision.</p>
+<div class="code"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.ensemble</span><span class="w"> </span><span class="kn">import</span> <span class="n">RandomForestClassifier</span>
+
+<span class="k">for</span> <span class="n">seed</span> <span class="ow">in</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">]:</span>
+    <span class="n">forest</span> <span class="o">=</span> <span class="n">RandomForestClassifier</span><span class="p">(</span><span class="n">n_estimators</span><span class="o">=</span><span class="mi">50</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="n">seed</span><span class="p">,</span> <span class="n">n_jobs</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">forest</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_train</span><span class="p">,</span> <span class="n">y_train</span><span class="p">)</span>
+    <span class="n">pred_rf</span> <span class="o">=</span> <span class="n">forest</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">X_test</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">seed</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">recall_score</span><span class="p">(</span><span class="n">y_test</span><span class="p">,</span> <span class="n">pred_rf</span><span class="p">),</span> <span class="mi">4</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="n">precision_score</span><span class="p">(</span><span class="n">y_test</span><span class="p">,</span> <span class="n">pred_rf</span><span class="p">),</span> <span class="mi">4</span><span class="p">))</span>
+<span class="c1"># 0 0.4774 0.9769</span>
+<span class="c1"># 0 0.4774 0.9769</span>
+<span class="c1"># 1 0.4774 0.9814</span>
+</code></pre></div>
+
+<p>Seeds 0 and 1 happen to give the same recall, but the two forests flag different test records and their precision differs. The variation across seeds is a reminder that a single run is one sample. When two models differ by less than the variation across seeds, the difference should not be reported as an improvement.</p>
+<p>The function <code>train_test_split</code> makes random splits and also takes <code>random_state</code>. Its argument <code>stratify</code> keeps the share of each class equal in both parts.</p>
+<div class="code"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.model_selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">train_test_split</span>
+
+<span class="n">X_a</span><span class="p">,</span> <span class="n">X_b</span><span class="p">,</span> <span class="n">y_a</span><span class="p">,</span> <span class="n">y_b</span> <span class="o">=</span> <span class="n">train_test_split</span><span class="p">(</span><span class="n">flows</span><span class="p">[</span><span class="n">features</span><span class="p">],</span> <span class="n">flows</span><span class="p">[</span><span class="s2">"label"</span><span class="p">],</span> <span class="n">test_size</span><span class="o">=</span><span class="mf">0.3</span><span class="p">,</span>
+                                      <span class="n">random_state</span><span class="o">=</span><span class="mi">42</span><span class="p">,</span> <span class="n">stratify</span><span class="o">=</span><span class="n">flows</span><span class="p">[</span><span class="s2">"label"</span><span class="p">])</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">X_a</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">X_b</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>                  <span class="c1"># (26511, 11) (11362, 11)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">y_a</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">y_b</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>  <span class="c1"># 0.0281 0.0282</span>
+</code></pre></div>
+
+<p>A random split like this is reproducible, but it is the wrong split for this dataset. It mixes future days into training and places copies of duplicated records on both sides, so the test overstates how the detector would perform. Use it only when the examples really are independent of time, and prefer a split by time for detection data (Lesson 1.3 and Unit 2). A seed makes a result repeatable, and only a sound design makes it meaningful. In PyTorch, used from Unit 5 on, the equivalent call is <code>torch.manual_seed(seed)</code>.</p>
+<h2 id="quick-reference">Quick reference</h2>
+<p>The table below collects the operations of this primer, in the order they appear, with the code that performs each.</p>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Code</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Load a CSV file</td>
+<td><code>pd.read_csv(path)</code></td>
+</tr>
+<tr>
+<td>Look at a table</td>
+<td><code>df.head()</code>, <code>df.dtypes</code>, <code>df.describe()</code></td>
+</tr>
+<tr>
+<td>Count values and class shares</td>
+<td><code>df["label"].value_counts()</code>, <code>df["label"].mean()</code></td>
+</tr>
+<tr>
+<td>Filter rows</td>
+<td><code>df[(df["a"] &gt; 1) &amp; (df["b"] == "x")]</code></td>
+</tr>
+<tr>
+<td>Select rows and columns by label</td>
+<td><code>df.loc[mask, ["a", "b"]]</code></td>
+</tr>
+<tr>
+<td>Aggregate by group</td>
+<td><code>df.groupby("site")["label"].mean()</code></td>
+</tr>
+<tr>
+<td>Make a feature</td>
+<td><code>df["log_a"] = np.log10(df["a"] + 1)</code></td>
+</tr>
+<tr>
+<td>Check missing values and duplicates</td>
+<td><code>df.isna().sum()</code>, <code>df.duplicated().sum()</code></td>
+</tr>
+<tr>
+<td>Random numbers with a seed</td>
+<td><code>rng = np.random.default_rng(seed)</code></td>
+</tr>
+<tr>
+<td>Plot a distribution</td>
+<td><code>ax.hist(values, bins=40, density=True)</code></td>
+</tr>
+<tr>
+<td>Split by time</td>
+<td><code>train = df[df["day"] &lt;= 9]</code></td>
+</tr>
+<tr>
+<td>Train and score a model</td>
+<td><code>model.fit(X_train, y_train)</code>, <code>model.predict_proba(X_test)[:, 1]</code></td>
+</tr>
+<tr>
+<td>Evaluate a detector</td>
+<td><code>confusion_matrix</code>, <code>recall_score</code>, <code>precision_score</code></td>
+</tr>
+<tr>
+<td>Fix a model's randomness</td>
+<td><code>random_state=seed</code></td>
+</tr>
+</tbody>
+</table>
+
+<nav class="pager" aria-label="Course pages"><a href="index.html">Contents</a>
+<a href="start.html" rel="prev">Previous: How to use this course</a>
+<a href="unit-01/index.html" rel="next">Next: Unit 1. Machine learning meets security</a></nav>
+<footer><p>Text and figures under <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/CONTENT-LICENSE.md">CC BY 4.0</a>, code under the <a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/LICENSE">MIT License</a>. To cite this course, see <a href="https://github.com/aalbata/machine-learning-for-cybersecurity#how-to-cite">How to cite</a>.</p></footer>
+</main>
+</body>
+</html>
