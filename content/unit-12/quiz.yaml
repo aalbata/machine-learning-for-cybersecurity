@@ -21,7 +21,7 @@
     - "About 0.03"
     - "About 0.95, the true positive rate"
   answer: 1
-  explain: "Precision is \\(0.95 \\times 0.01/(0.95 \\times 0.01 + 0.03 \\times 0.99) = 0.0095/0.0392 = 0.24\\). Precision depends on the base rate; the true and false positive rates do not. About 0.03 is the answer for a base rate of 0.1%, not 1%."
+  explain: "As shares of all records, true alerts are \\(0.95 \\times 0.01 = 0.0095\\) and false alerts \\(0.03 \\times 0.99 = 0.0297\\), so precision is \\(0.0095/0.0392 = 0.24\\). Precision depends on the base rate; the true and false positive rates do not. About 0.03 is the answer for a base rate of 0.1%, not 1%."
 - q: "Which practice is an ablation?"
   options:
     - "Running the same model with five different seeds"
@@ -38,7 +38,7 @@
     - "The user names should have been hashed first, after which no permission would be needed"
   answer: 1
   explain: "Authorization comes before modeling. Logs belong to their owner and describe people, so a learning purpose does not make their use acceptable. Hashing user names is pseudonymization, which protects the people in the data but does not replace the owner's permission, and the visited URLs can still identify people. Noise and split choices are real issues but secondary."
-- q: "Which item belongs in a reproducibility package for a capstone project?"
+- q: "Which package lets someone else rerun a capstone project and obtain the same numbers?"
   options:
     - "A list of dependencies with exact versions, the code that produces every number and figure, the seeds, data or a download script with a digest, and a README with run instructions"
     - "Only the final trained model, since it embodies the results"

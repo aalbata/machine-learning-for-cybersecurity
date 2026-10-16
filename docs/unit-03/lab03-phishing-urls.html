@@ -11,10 +11,11 @@
 <script>
 MathJax = {
   tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  output: { displayOverflow: "linebreak", linebreaks: { inline: true, width: "100%" } },
   svg: { fontCache: "global" }
 };
 </script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/4.1.3/tex-svg.js"></script>
 </head>
 <body>
 <a class="skip" href="#content">Skip to the content</a>
@@ -31,7 +32,7 @@ import subprocess, sys
 if &quot;google.colab&quot; in sys.modules:
     subprocess.run([sys.executable, &quot;-m&quot;, &quot;pip&quot;, &quot;install&quot;, &quot;-q&quot;, &quot;scikit-learn==1.9.0&quot;], check=True)</code></pre>
 <h1 id="lab-3b-detecting-phishing-urls-from-their-text">Lab 3b. Detecting phishing URLs from their text</h1>
-<p>This lab classifies URLs as phishing or legitimate using only the characters of the URL. It compares two text models from Unit 3, logistic regression on character n-gram TF-IDF features and multinomial naive Bayes on token counts, shows which n-grams carry the most weight, and examines the URLs that each model gets wrong or nearly wrong. It runs in under a minute on a laptop CPU.</p>
+<p>This lab classifies URLs as phishing or legitimate using only the characters of the URL. It compares logistic regression and multinomial naive Bayes from Unit 3, each on word tokens and on character n-grams (TF-IDF weights for logistic regression, counts for naive Bayes), shows which n-grams carry the most weight in the character n-gram logistic regression, and examines the URLs that this model gets wrong or nearly wrong. It runs in under a minute on a laptop CPU.</p>
 <p>You will:</p>
 <ol>
 <li>load the URLs and remove exact duplicates;</li>
@@ -39,7 +40,7 @@ if &quot;google.colab&quot; in sys.modules:
 <li>train and compare the models over five random splits;</li>
 <li>list the n-grams with the largest weights;</li>
 <li>inspect the legitimate URLs with the highest scores and the phishing URLs with the lowest;</li>
-<li>test on a brand that never appears in the training phishing URLs.</li>
+<li>test on a brand whose name never appears in the training phishing URLs.</li>
 </ol>
 <p>The data is synthetic. <code>data/make_dataset.py</code> builds every URL from templates. Legitimate URLs combine ordinary words and top-level domains, and phishing URLs imitate ten brands with lookalike hosts, hyphenated names, raw IP addresses and login paths. Some legitimate URLs also have login or account pages. Real phishing URLs are far more varied, so the scores here are much higher than you should expect on live data; the point of the lab is the method and the error analysis.</p>
 <pre class="nbcode"><code>import os
@@ -251,9 +252,9 @@ https://markethealth.edu/chase/login.html 0.301911
 share with a login, account or signin path: 100% of these ten, 28.8% of all legitimate test URLs
 at threshold 0.5 on this split: 0 false positives, 6 false negatives out of 167 phishing URLs
 </pre>
-<p>The legitimate URLs that come closest to an alert are pages with login, account or signin paths (the cell prints their share among these ten and among all legitimate test URLs), which the phishing templates also use. The phishing URLs that score lowest are those whose host looks ordinary, such as a host made of two common words with a brand only in the path, or a raw IP address. Lowering the threshold to catch them would first produce false alerts on legitimate login pages.</p>
+<p>The legitimate URLs that come closest to an alert are pages with login, account or signin paths (the cell prints their share among these ten and among all legitimate test URLs), which the phishing templates also use. The phishing URLs that score lowest are those whose host looks ordinary, such as a host made of two common words, usually with no brand name anywhere in the URL, or a raw IP address. On this split, five of the six phishing URLs missed at 0.5 still score above every legitimate test URL, so a somewhat lower threshold would catch them without a false alert. Only the lowest-scoring one falls below a legitimate login page, and catching it would also produce a false alert on that page.</p>
 <h2 id="5-a-brand-the-model-has-not-seen">5. A brand the model has not seen</h2>
-<p>A detector meets new targets all the time. Here we remove every phishing URL that mentions one brand from the training data and test on those URLs alone, alongside the usual legitimate test URLs.</p>
+<p>A detector meets new targets all the time. Here we drop from the training split every phishing URL that contains one brand name and test on the phishing URLs of the test split that contain it, together with all legitimate test URLs. Lookalike spellings such as <code>payp4l</code> do not contain the name and stay in the training data.</p>
 <pre class="nbcode"><code>brand = &quot;paypal&quot;
 mentions = urls[&quot;url&quot;].str.contains(brand)
 tr, te = train_test_split(urls, test_size=0.3, stratify=urls[&quot;label&quot;], random_state=0)
@@ -272,7 +273,7 @@ word counts + multinomial NB         AP 1.000, recall at 0.5 1.000 on 8 unseen-b
 <h2 id="try-this">Try this</h2>
 <ul>
 <li>Change <code>ngram_range</code> to <code>(1, 2)</code> for the character model. Which kinds of URL does it start to miss?</li>
-<li>Set <code>alpha=0.01</code> in the naive Bayes models. What happens to the scores of URLs that contain n-grams never seen in training?</li>
+<li>Set <code>alpha=0.01</code> in the naive Bayes models. What happens to the scores of URLs that contain a token or n-gram seen in the training URLs of only one class? (Tokens and n-grams never seen in training are not in the vocabulary, so the vectorizer drops them and <code>alpha</code> does not affect them.)</li>
 <li>Hold out a different brand, for example <code>"dhl"</code>, and compare.</li>
 </ul>
 <h2 id="results-summary">Results summary</h2>

@@ -35,7 +35,7 @@ def prep_order():
     ax.set_ylim(0, 5.2)
     ax.axis("off")
     _box(ax, 0.05, 1.7, 1.45, 1.6, "Raw records\n(logs, flows,\nURLs)", COLORS["gray"], size=8)
-    _box(ax, 1.9, 1.0, 2.75, 3.0, "Per-record steps\n\nremove exact duplicates\nfix units, time zones\n"
+    _box(ax, 1.9, 1.0, 2.75, 3.0, "Steps that learn nothing\n\nremove exact duplicates\nfix units, time zones\n"
          "drop impossible values\nlog(1 + x)", COLORS["accent"], fill="#EEF2F6", size=8)
     ax.text(3.27, 4.3, "may use all data", ha="center", fontsize=8.5, color=COLORS["accent"])
     _box(ax, 5.0, 1.95, 0.95, 1.1, "Split", COLORS["attack"], size=8.5)
@@ -205,7 +205,7 @@ def worked_curves():
     ax.fill_between(fpr, tpr, step=None, color=COLORS["light"], alpha=0.7, lw=0)
     ax.plot(fpr, tpr, "-o", color=COLORS["accent"], ms=4)
     ax.plot([0, 1], [0, 1], ":", color=COLORS["gray"])
-    ax.text(0.55, 0.3, "AUC = 11/15\n= 0.733", fontsize=9)
+    ax.text(0.55, 0.3, "AUC = 11/15\n$\\approx$ 0.733", fontsize=9)
     ax.set_xlabel("False positive rate")
     ax.set_ylabel("True positive rate (recall)")
     ax.set_title("(a) ROC curve", loc="left")

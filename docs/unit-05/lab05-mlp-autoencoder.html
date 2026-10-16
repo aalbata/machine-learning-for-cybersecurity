@@ -11,10 +11,11 @@
 <script>
 MathJax = {
   tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  output: { displayOverflow: "linebreak", linebreaks: { inline: true, width: "100%" } },
   svg: { fontCache: "global" }
 };
 </script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/4.1.3/tex-svg.js"></script>
 </head>
 <body>
 <a class="skip" href="#content">Skip to the content</a>
@@ -70,7 +71,7 @@ print(f&quot;records after removing exact duplicates: {len(flows):,}&quot;)</cod
 <pre class="nbout">records after removing exact duplicates: 36,770
 </pre>
 <h2 id="1-features-and-split">1. Features and split</h2>
-<p>Neural networks are trained by gradient descent, which converges slowly when features have very different scales, so every numeric feature is standardized after a <code>log1p</code> transform of the heavy-tailed ones. The service and protocol are one-hot encoded. As in every lab, <code>label</code>, <code>attack_type</code> and <code>ticket_opened</code> are not features.</p>
+<p>Neural networks are trained by gradient descent, which converges slowly when features have very different scales, so every numeric feature is standardized after a <code>log1p</code> transform of the heavy-tailed ones. The service and protocol are one-hot encoded. As in Lab 4, <code>label</code>, <code>attack_type</code> and <code>ticket_opened</code> are not features.</p>
 <p>Days 0 to 7 are used for fitting, days 8 and 9 for validation (the end of the training period, so the validation data comes after the data the model learns from), and days 10 to 13 for the final test. Scalers are fitted on days 0 to 7 only.</p>
 <pre class="nbcode"><code>LOG_COLS = [&quot;duration&quot;, &quot;src_bytes&quot;, &quot;dst_bytes&quot;, &quot;packets&quot;, &quot;count&quot;, &quot;srv_count&quot;, &quot;dst_host_count&quot;]
 PLAIN_COLS = [&quot;failed_logins&quot;, &quot;serror_rate&quot;, &quot;rerror_rate&quot;, &quot;same_srv_rate&quot;]
@@ -97,7 +98,7 @@ features: 22
 </pre>
 <h2 id="2-a-baseline-and-an-mlp">2. A baseline and an MLP</h2>
 <p>Logistic regression on the same features is the baseline. The MLP has two hidden layers of 64 ReLU units and one output unit whose value is a logit; <code>BCEWithLogitsLoss</code> applies the sigmoid and the cross-entropy together, which is numerically safer than doing them separately.</p>
-<p>One epoch is one pass over the fitting data in mini-batches of 256. With <span class="arithmatex">\(N\)</span> records and batch size <span class="arithmatex">\(B\)</span>, an epoch has <span class="arithmatex">\(\lceil N/B \rceil\)</span> iterations, because the last batch is smaller.</p>
+<p>One epoch is one pass over the fitting data in mini-batches of 256. With <span class="arithmatex">\(N\)</span> records and batch size <span class="arithmatex">\(B\)</span>, an epoch has <span class="arithmatex">\(\lceil N/B \rceil\)</span> iterations, because the last batch is smaller when <span class="arithmatex">\(B\)</span> does not divide <span class="arithmatex">\(N\)</span>.</p>
 <pre class="nbcode"><code>logreg = LogisticRegression(max_iter=3000).fit(X_fit, y_fit)
 ap_logreg = average_precision_score(y_test, logreg.decision_function(X_test))
 print(f&quot;logistic regression, test AP: {ap_logreg:.3f}&quot;)
@@ -186,7 +187,7 @@ print(&quot;recall per family among the 100 highest-scored test records:&quot;, 
 <pre class="nbout">recall per family among the 100 highest-scored test records: {&#x27;bruteforce&#x27;: 0.61, &#x27;c2beacon&#x27;: 0.0, &#x27;dos&#x27;: 0.7, &#x27;exfil&#x27;: 0.03, &#x27;scan&#x27;: 0.15}
 </pre>
 <h2 id="3-optimizers">3. Optimizers</h2>
-<p>The same network, from the same initial weights as the MLP above, trained with two further optimizers for 30 epochs. The Adam run is the MLP of section 2. The learning rates are common starting points, not tuned values.</p>
+<p>The same network, from the same initial weights as the MLP above, is trained with two further optimizers for 30 epochs. The Adam run is the MLP of section 2. The learning rates are common starting points, not tuned values.</p>
 <pre class="nbcode"><code>opt_specs = {
     &quot;SGD, lr 0.1&quot;: lambda p: torch.optim.SGD(p, lr=0.1),
     &quot;SGD with momentum 0.9, lr 0.01&quot;: lambda p: torch.optim.SGD(p, lr=0.01, momentum=0.9),
@@ -254,8 +255,9 @@ print(&quot;parameters in the large network:&quot;, n_big_params)
 
 fig, ax = plt.subplots(figsize=(7, 3.2))
 for name, o in over.items():
-    ax.plot(o[&quot;hist&quot;][&quot;val&quot;], label=f&quot;validation, {name}&quot;)
-ax.plot(over[&quot;no regularization&quot;][&quot;hist&quot;][&quot;train&quot;], color=&quot;k&quot;, lw=1, label=&quot;training, no regularization&quot;)
+    ax.plot(range(1, BIG_EPOCHS + 1), o[&quot;hist&quot;][&quot;val&quot;], label=f&quot;validation, {name}&quot;)
+ax.plot(range(1, BIG_EPOCHS + 1), over[&quot;no regularization&quot;][&quot;hist&quot;][&quot;train&quot;],
+        color=&quot;k&quot;, lw=1, label=&quot;training, no regularization&quot;)
 ax.set_xlabel(&quot;epoch&quot;); ax.set_ylabel(&quot;cross-entropy&quot;); ax.set_ylim(0, 0.25); ax.legend(fontsize=8)
 plt.show()</code></pre>
 <pre class="nbout">small training set: 600 records, 19 attacks
@@ -336,7 +338,7 @@ base rate in the test period: 0.041
 </pre>
 <p>The nonlinear autoencoder reconstructs normal validation records with a smaller error than PCA. Whether that makes it a better detector is a separate question, which the AP values answer for this data.</p>
 <h2 id="7-a-linear-autoencoder-learns-the-principal-subspace">7. A linear autoencoder learns the principal subspace</h2>
-<p>Remove the ReLUs and the autoencoder is a composition of linear maps, so its reconstruction is a rank-3 linear map of the input. Baldi and Hornik (1989) showed that the minimum of the squared error is then the projection onto the subspace of the first three principal components. We train one and measure the principal angles between the subspace spanned by its decoder and the PCA subspace (0 degrees means the subspaces coincide).</p>
+<p>Remove the ReLUs and the autoencoder is a composition of affine maps (each <code>nn.Linear</code> adds a bias), so its reconstruction is a linear map of rank at most 3 applied to the input, plus a constant vector. Baldi and Hornik (1989) showed that the minimum of the squared error is then the projection onto the subspace of the first three principal components. We train one and measure the principal angles between the subspace spanned by its decoder and the PCA subspace (0 degrees means the subspaces coincide). If the columns of <span class="arithmatex">\(Q_1\)</span> and <span class="arithmatex">\(Q_2\)</span> are orthonormal bases of two 3-dimensional subspaces, the cosines of their three principal angles are the singular values of <span class="arithmatex">\(Q_1^\top Q_2\)</span>. All three angles are 0 degrees when the subspaces coincide, and an angle of 90 degrees means that some direction of one subspace is orthogonal to the whole of the other.</p>
 <pre class="nbcode"><code>torch.manual_seed(0)
 lin = make_ae(linear=True)
 hist_lin = train_ae(lin, epochs=40)
@@ -392,7 +394,7 @@ share of attack test records below the threshold: 0.815
 median score: normal 0.723, attack 2.406
 </pre>
 <img class="nbimg" src="img/lab05-mlp-autoencoder-3.png" alt="Plot produced by the cell above" loading="lazy">
-<p>The two distributions overlap heavily. Most attacks fall below the threshold and are not reported, and the alerts above it include normal records. Lesson 5.3 discusses why. Reconstruction error measures how unusual a record is relative to the normal training data, and several attack families, <code>c2beacon</code> above all, are not unusual in that sense.</p>
+<p>The two distributions overlap heavily. Most attacks fall below the threshold and are not reported, and the alerts above it include normal records. Lesson 5.3 discusses why. Reconstruction error measures how unusual a record is relative to the normal training data, and several attack families, <code>exfil</code> and <code>c2beacon</code> in particular, are not unusual in that sense (the autoencoder flags none of their records within the budget).</p>
 <h2 id="try-this">Try this</h2>
 <ul>
 <li>Change <code>CODE</code> to 2 and to 6. Predict whether the validation MSE and the test AP move in the same direction, then run it.</li>

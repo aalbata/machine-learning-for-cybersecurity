@@ -11,10 +11,11 @@
 <script>
 MathJax = {
   tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  output: { displayOverflow: "linebreak", linebreaks: { inline: true, width: "100%" } },
   svg: { fontCache: "global" }
 };
 </script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/4.1.3/tex-svg.js"></script>
 </head>
 <body>
 <a class="skip" href="#content">Skip to the content</a>
@@ -41,30 +42,42 @@ MathJax = {
 
 <p>The method needs many images of both people and a separate model for each pair. Rössler et al. note that it has to be trained for each pair of videos, which is time-consuming, whereas graphics-based face swapping can run in real time. Public datasets were made with several implementations and refinements of this method. Li et al. list, for example, one generated with an open-source tool called faceswap-GAN, and built their own Celeb-DF dataset with an improved synthesis algorithm that raises the resolution of the synthesized faces and reduces color mismatch, inaccurate face masks and temporal flickering (<a class="cite" href="#ref-li2020celebdf">Li et al., 2020</a>).</p>
 <h2 id="generative-adversarial-networks">Generative adversarial networks</h2>
-<p>A <em>generative adversarial network</em> (GAN) (<a class="cite" href="#ref-goodfellow2014">Goodfellow et al., 2014</a>) trains two networks against each other. The generator <span class="arithmatex">\(G\)</span> maps a random vector <span class="arithmatex">\(z\)</span> drawn from a simple distribution <span class="arithmatex">\(p_z\)</span> to a sample <span class="arithmatex">\(G(z)\)</span>, and the discriminator <span class="arithmatex">\(D\)</span> outputs the probability that its input came from the training data rather than from <span class="arithmatex">\(G\)</span>. They play the minimax game</p>
+<p>A <em>generative adversarial network</em> (GAN) (<a class="cite" href="#ref-goodfellow2014">Goodfellow et al., 2014</a>) trains two networks against each other. The generator <span class="arithmatex">\(G\)</span> maps a random vector <span class="arithmatex">\(z\)</span> drawn from a simple distribution <span class="arithmatex">\(p_z\)</span> to a sample <span class="arithmatex">\(G(z)\)</span>, and the discriminator <span class="arithmatex">\(D\)</span> outputs the probability that its input came from the training data, whose distribution is <span class="arithmatex">\(p_{\mathrm{data}}\)</span>, rather than from <span class="arithmatex">\(G\)</span>. They play the minimax game</p>
 <div class="arithmatex">\[
 \begin{aligned}
 &amp;\min_G \max_D \; V(D, G), \\
-&amp;V(D, G) = \mathbb{E}_{x \sim p_{\mathrm{data}}} \big[\log D(x)\big] + \mathbb{E}_{z \sim p_z} \big[\log \big(1 - D(G(z))\big)\big].
+&amp;V(D, G) = \mathbb{E}_{x \sim p_{\mathrm{data}}} \big[\log D(x)\big] \\
+&amp;\quad + \mathbb{E}_{z \sim p_z} \big[\log \big(1 - D(G(z))\big)\big].
 \end{aligned} \label{eq:gan}
 \]</div>
-<p>For a fixed generator whose samples have density <span class="arithmatex">\(p_g\)</span>, the best discriminator is <span class="arithmatex">\(D^*(x) = p_{\mathrm{data}}(x) / \big(p_{\mathrm{data}}(x) + p_g(x)\big)\)</span>, and Goodfellow et al. showed that the game's global optimum is reached when <span class="arithmatex">\(p_g = p_{\mathrm{data}}\)</span>, where <span class="arithmatex">\(D^* = 1/2\)</span> everywhere. As a numerical check, at a point where the data density is 0.3 and the generator density is 0.1, the optimal discriminator outputs <span class="arithmatex">\(0.3/0.4 = 0.75\)</span>; if the generator moves density toward that point until both densities are 0.2, the output falls to 0.5. In practice the generator is trained to maximize <span class="arithmatex">\(\log D(G(z))\)</span> instead of minimizing <span class="arithmatex">\(\log(1 - D(G(z)))\)</span>, which gives stronger gradients early in training. <a href="../unit-09/01-making-synthetic-media.html#fig-u09-gan">Figure 9.2</a> shows the training loop.</p>
+<p>For a fixed generator whose samples have density <span class="arithmatex">\(p_g\)</span>, the best discriminator is</p>
+<div class="arithmatex">\[
+D^*(x) = \frac{p_{\mathrm{data}}(x)}{p_{\mathrm{data}}(x) + p_g(x)}, \label{eq:dstar}
+\]</div>
+<p>and Goodfellow et al. showed that the game's global optimum is reached when <span class="arithmatex">\(p_g = p_{\mathrm{data}}\)</span>, where <span class="arithmatex">\(D^* = 1/2\)</span> everywhere. As a numerical check, at a point where the data density is 0.3 and the generator density is 0.1, the optimal discriminator outputs <span class="arithmatex">\(0.3/0.4 = 0.75\)</span>; if the generator moves density toward that point until its own density there also reaches 0.3, the output falls to <span class="arithmatex">\(0.3/0.6 = 0.5\)</span>. In practice the generator is trained to maximize <span class="arithmatex">\(\log D(G(z))\)</span> instead of minimizing <span class="arithmatex">\(\log(1 - D(G(z)))\)</span>, which gives stronger gradients early in training. <a href="../unit-09/01-making-synthetic-media.html#fig-u09-gan">Figure 9.2</a> shows the training loop.</p>
 <figure id="fig-u09-gan"><a href="../figures/u09-gan.svg"><img src="../figures/u09-gan.svg" alt="Figure 9.2. Training a generative adversarial network, equation \eqref{eq:gan}. The generator turns random noise \(z\) into a sample; the discriminator receives real training images and generated samples and outputs the probability that its input is real. The discriminator is updated to classify bet" loading="lazy"></a><figcaption><p><span class="fignum">Figure 9.2.</span> Training a generative adversarial network, equation \eqref{eq:gan}. The generator turns random noise <span class="arithmatex">\(z\)</span> into a sample; the discriminator receives real training images and generated samples and outputs the probability that its input is real. The discriminator is updated to classify better, and the generator is updated through the discriminator's gradient to make its samples classified as real. The two updates alternate.</p></figcaption></figure>
 
 <p>In the 2020 survey of Tolosana et al., <em>entire face synthesis</em> is usually performed with GANs (<a class="cite" href="#ref-tolosana2020">Tolosana et al., 2020</a>). StyleGAN (<a class="cite" href="#ref-karras2019">Karras et al., 2019</a>) generates high-resolution faces from a style-based generator, introduced the Flickr-Faces-HQ (FFHQ) dataset of face photographs, and was released with its source code and pretrained networks. Synthesized faces of this kind have been implicated in fraudulent social media profiles (<a class="cite" href="#ref-carlini2020evading">Carlini and Farid, 2020</a>). A GAN generator, like most image generators, starts from a small spatial representation and enlarges it through upsampling layers, either transposed convolutions or interpolation followed by convolution. That step matters for detection. <a class="cite" href="#ref-odena2016">Odena et al. (2016)</a> showed that a transposed convolution whose kernel size is not divisible by its stride produces uneven overlap and a checkerboard pattern, and that resizing followed by convolution avoids it in the image. Lab 9 simulates exactly this step.</p>
 <h2 id="diffusion-models">Diffusion models</h2>
 <p><em>Denoising diffusion probabilistic models</em> (<a class="cite" href="#ref-ho2020">Ho et al., 2020</a>) generate by learning to reverse a gradual noising process. The forward process adds Gaussian noise to a data point <span class="arithmatex">\(x_0\)</span> over <span class="arithmatex">\(T\)</span> steps according to a variance schedule <span class="arithmatex">\(\beta_1, \dots, \beta_T\)</span>,</p>
 <div class="arithmatex">\[
-q(x_t \mid x_{t-1}) = \mathcal{N}\big(x_t;\, \sqrt{1 - \beta_t}\, x_{t-1},\, \beta_t I\big), \label{eq:forward}
+\begin{aligned}
+&amp;q(x_t \mid x_{t-1}) \\
+&amp;= \mathcal{N}\big(x_t;\, \sqrt{1 - \beta_t}\, x_{t-1},\, \beta_t I\big),
+\end{aligned} \label{eq:forward}
 \]</div>
-<p>and with <span class="arithmatex">\(\alpha_t = 1 - \beta_t\)</span> and <span class="arithmatex">\(\bar\alpha_t = \prod_{s=1}^{t} \alpha_s\)</span> the noisy version at any step can be drawn directly,</p>
-<div class="arithmatex">\[
-q(x_t \mid x_0) = \mathcal{N}\big(x_t;\, \sqrt{\bar\alpha_t}\, x_0,\, (1 - \bar\alpha_t) I\big). \label{eq:closed-form}
-\]</div>
-<p>The reverse process <span class="arithmatex">\(p_\theta(x_{t-1} \mid x_t) = \mathcal{N}\big(x_{t-1};\, \mu_\theta(x_t, t),\, \Sigma_\theta(x_t, t)\big)\)</span> is learned. Ho et al. fix the covariance <span class="arithmatex">\(\Sigma_\theta(x_t, t) = \sigma_t^2 I\)</span> to untrained constants, parameterize the mean through a network <span class="arithmatex">\(\epsilon_\theta\)</span> that predicts the noise added to <span class="arithmatex">\(x_0\)</span>, and train it with the simplified objective</p>
+<p>where <span class="arithmatex">\(\mathcal{N}(x; \mu, \Sigma)\)</span> is the Gaussian density with mean <span class="arithmatex">\(\mu\)</span> and covariance <span class="arithmatex">\(\Sigma\)</span>, and <span class="arithmatex">\(I\)</span> is the identity matrix. With <span class="arithmatex">\(\alpha_t = 1 - \beta_t\)</span> and <span class="arithmatex">\(\bar\alpha_t = \prod_{s=1}^{t} \alpha_s\)</span>, the noisy version at any step can be drawn directly,</p>
 <div class="arithmatex">\[
 \begin{aligned}
-&amp;L_{\mathrm{simple}}(\theta) = \mathbb{E}_{t, x_0, \epsilon} \Big[ \big\lVert \epsilon - \epsilon_\theta(x_t, t) \big\rVert^2 \Big], \\
+&amp;q(x_t \mid x_0) \\
+&amp;= \mathcal{N}\big(x_t;\, \sqrt{\bar\alpha_t}\, x_0,\, (1 - \bar\alpha_t) I\big).
+\end{aligned} \label{eq:closed-form}
+\]</div>
+<p>The reverse step <span class="arithmatex">\(p_\theta(x_{t-1} \mid x_t)\)</span> is a Gaussian with mean <span class="arithmatex">\(\mu_\theta(x_t, t)\)</span> and covariance <span class="arithmatex">\(\Sigma_\theta(x_t, t)\)</span>, learned by a network with parameters <span class="arithmatex">\(\theta\)</span>. Ho et al. fix the covariance <span class="arithmatex">\(\Sigma_\theta(x_t, t) = \sigma_t^2 I\)</span> to untrained constants, parameterize the mean through a network <span class="arithmatex">\(\epsilon_\theta\)</span> that predicts the noise added to <span class="arithmatex">\(x_0\)</span>, and train it with the simplified objective</p>
+<div class="arithmatex">\[
+\begin{aligned}
+&amp;L_{\mathrm{simple}}(\theta) \\
+&amp;= \mathbb{E}_{t, x_0, \epsilon} \Big[ \big\lVert \epsilon - \epsilon_\theta(x_t, t) \big\rVert^2 \Big], \\
 &amp;x_t = \sqrt{\bar\alpha_t}\, x_0 + \sqrt{1 - \bar\alpha_t}\, \epsilon,
 \end{aligned} \label{eq:lsimple}
 \]</div>
@@ -74,12 +87,12 @@ q(x_t \mid x_0) = \mathcal{N}\big(x_t;\, \sqrt{\bar\alpha_t}\, x_0,\, (1 - \bar\
 <p>Running a diffusion model in pixel space is expensive. <em>Latent diffusion</em> (<a class="cite" href="#ref-rombach2022">Rombach et al., 2022</a>) trains the diffusion model in the latent space of a pretrained autoencoder, which reduces the cost while keeping image quality, and conditions the denoising network on text or other inputs through cross-attention layers, which Rombach et al. used for text-to-image synthesis among other tasks. A latent diffusion model ends with the autoencoder's decoder, which upsamples the latent representation to a full image; Lesson 9.3 describes a watermark that is built into that decoder.</p>
 <aside class="note"><p class="note-title">Check your understanding</p><p>In the forward process with the schedule of Ho et al., <span class="arithmatex">\(\sqrt{\bar\alpha_t} \approx 0.72\)</span> at <span class="arithmatex">\(t = 250\)</span>. What fraction of the variance of <span class="arithmatex">\(x_{250}\)</span> comes from the noise, for an image whose pixels have unit variance?</p></aside>
 
-<details class="answer"><summary>Show the answer</summary><p>From equation \eqref{eq:closed-form}, <span class="arithmatex">\(x_t = \sqrt{\bar\alpha_t}\, x_0 + \sqrt{1 - \bar\alpha_t}\, \epsilon\)</span>, so for independent <span class="arithmatex">\(x_0\)</span> and <span class="arithmatex">\(\epsilon\)</span> with unit variance, the variance is <span class="arithmatex">\(\bar\alpha_t + (1 - \bar\alpha_t) = 1\)</span> and the noise contributes <span class="arithmatex">\(1 - \bar\alpha_t\)</span>. With <span class="arithmatex">\(\sqrt{\bar\alpha_{250}} \approx 0.72\)</span>, <span class="arithmatex">\(\bar\alpha_{250} \approx 0.52\)</span>, so about 48% of the variance is noise. The schedule is designed so that the total variance stays at 1 while the share of signal decays.</p></details>
+<details class="answer"><summary>Show the answer</summary><p>From equation \eqref{eq:closed-form}, <span class="arithmatex">\(x_t = \sqrt{\bar\alpha_t}\, x_0 + \sqrt{1 - \bar\alpha_t}\, \epsilon\)</span>, so for independent <span class="arithmatex">\(x_0\)</span> and <span class="arithmatex">\(\epsilon\)</span> with unit variance, the variance is <span class="arithmatex">\(\bar\alpha_t + (1 - \bar\alpha_t) = 1\)</span> and the noise contributes <span class="arithmatex">\(1 - \bar\alpha_t\)</span>. With <span class="arithmatex">\(\sqrt{\bar\alpha_{250}} \approx 0.72\)</span>, <span class="arithmatex">\(\bar\alpha_{250} \approx 0.52\)</span>, so about 48% of the variance is noise. The factor <span class="arithmatex">\(\sqrt{1 - \beta_t}\)</span> in \eqref{eq:forward} keeps the total variance at 1 for any schedule, and the schedule sets how fast the share of signal decays.</p></details>
 
 <h2 id="face-reenactment">Face reenactment</h2>
 <p>Reenactment changes what a target person appears to do while keeping who they are. <em>Face2Face</em> (<a class="cite" href="#ref-thies2016">Thies et al., 2016</a>) reconstructs a three-dimensional face model of the target from a monocular video, tracks the expressions of a source actor captured live with a webcam, transfers the expression to the target model, and re-renders the target's face, retrieving a matching mouth interior from the target video. It runs in real time on commodity hardware. <em>NeuralTextures</em>, one of the four FaceForensics++ methods, learns a neural texture of the target together with a rendering network, trained with a photometric reconstruction loss and an adversarial loss (<a class="cite" href="#ref-rossler2019">Rössler et al., 2019</a>). In the FaceForensics++ user study, reenactment methods such as Face2Face and NeuralTextures were particularly hard for people to detect, because they change only expressions and leave subtle artifacts. Real-time reenactment is the capability that a live video call with a fabricated participant requires.</p>
 <h2 id="voice-cloning-and-text-to-speech">Voice cloning and text-to-speech</h2>
-<p>Voice cloning synthesizes speech in a particular person's voice. <a class="cite" href="#ref-jia2018">Jia et al. (2018)</a> built a text-to-speech system from three separately trained parts. The first is a speaker encoder trained on a speaker verification task, which maps a few seconds of reference speech to a fixed-length embedding of the speaker's voice. The second is a sequence-to-sequence network based on Tacotron 2, which produces a spectrogram from text conditioned on that embedding, and the third is a WaveNet-based vocoder that converts the spectrogram to a waveform. Because the speaker encoder generalizes, the system can speak in the voice of people unseen during training, from a short untranscribed sample and without retraining. The authors noted the potential for misuse, such as impersonating someone's voice without consent. For an attacker, the implication is that a short recording of a person, from a public talk, a voicemail greeting or a social media video, can be enough material to start from.</p>
+<p>Voice cloning synthesizes speech in a particular person's voice. <a class="cite" href="#ref-jia2018">Jia et al. (2018)</a> built a text-to-speech (TTS) system from three separately trained parts. The first is a speaker encoder trained on a speaker verification task (deciding whether a recording comes from a claimed speaker), which maps a few seconds of reference speech to a fixed-length embedding of the speaker's voice. The second is a sequence-to-sequence network based on Tacotron 2, which produces a spectrogram (the energy of the speech in each frequency band over time) from text conditioned on that embedding, and the third is a WaveNet-based vocoder that converts the spectrogram to a waveform. Because the speaker encoder generalizes, the system can speak in the voice of people unseen during training, from a short untranscribed sample and without retraining. The authors noted the potential for misuse, such as impersonating someone's voice without consent. For an attacker, the implication is that a short recording of a person, from a public talk, a voicemail greeting or a social media video, can be enough material to start from.</p>
 <aside class="note"><p class="note-title">Check your understanding</p><p>An analyst says that a suspicious video "must be a GAN deepfake, because deepfakes are made with GANs, so our GAN detector should catch it." Identify two problems with the reasoning.</p></aside>
 
 <details class="answer"><summary>Show the answer</summary><p>First, the original identity-swap deepfakes are made with autoencoders that share an encoder, not with GANs. Reenactment methods such as Face2Face are based on three-dimensional face models and rendering, and newer content may come from diffusion models. Second, even within a family, a detector trained on the traces of one generator often fails on another (Lesson 9.2). The video's generation method is unknown, so no single detector's silence is evidence that it is authentic.</p></details>
@@ -90,17 +103,17 @@ q(x_t \mid x_0) = \mathcal{N}\big(x_t;\, \sqrt{\bar\alpha_t}\, x_0,\, (1 - \bar\
 <thead>
 <tr>
 <th>Method</th>
-<th>What it changes</th>
-<th>What the attacker needs</th>
+<th>Changes</th>
+<th>Attacker needs</th>
 <th>Live use</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Identity swap with shared-encoder autoencoders</td>
+<td>Identity swap with autoencoders</td>
 <td>whose face appears</td>
-<td>many face images of both people, a model trained per pair</td>
-<td>after training, frame by frame</td>
+<td>many face images of both people, a model per pair</td>
+<td>after per-pair training; speed not reported in the cited papers</td>
 </tr>
 <tr>
 <td>GAN face synthesis</td>
@@ -109,19 +122,19 @@ q(x_t \mid x_0) = \mathcal{N}\big(x_t;\, \sqrt{\bar\alpha_t}\, x_0,\, (1 - \bar\
 <td>not needed</td>
 </tr>
 <tr>
-<td>Diffusion and latent diffusion</td>
+<td>Diffusion (pixel or latent)</td>
 <td>creates or edits whole images from text</td>
 <td>a trained model and a text prompt</td>
-<td>slow; Ho et al. use 1,000 network evaluations per image</td>
+<td>1,000 steps in Ho et al.; distilled models need 1 to 4 (<a class="cite" href="#ref-sauer2024">Sauer et al., 2024</a>)</td>
 </tr>
 <tr>
-<td>Reenactment (Face2Face, NeuralTextures)</td>
+<td>Reenactment</td>
 <td>expressions and mouth of a real person</td>
 <td>video of the target; a webcam for the source actor</td>
 <td>real time for Face2Face</td>
 </tr>
 <tr>
-<td>Voice cloning (speaker-embedding TTS)</td>
+<td>Voice cloning (TTS)</td>
 <td>the voice saying a given text</td>
 <td>seconds of the target's speech</td>
 <td>depends on the synthesis speed</td>
@@ -136,7 +149,7 @@ q(x_t \mid x_0) = \mathcal{N}\big(x_t;\, \sqrt{\bar\alpha_t}\, x_0,\, (1 - \bar\
 
 <p>Lab 9 does not generate faces. It isolates one step that most generators share, upsampling a small representation to a full-size image, and simulates three variants on CIFAR-10 photographs (nearest-neighbor, bilinear and a transposed convolution with a fixed kernel). Each variant leaves a different trace in the frequency spectrum, and the lab then measures how detectors trained on one trace fare on the others, which is the subject of Lesson 9.2.</p>
 <h2 id="summary">Summary</h2>
-<p>Identity-swap deepfakes are produced by autoencoders with a shared encoder and one decoder per person, applied across identities and blended into the target frame. GANs train a generator against a discriminator and, in the 2020 survey of Tolosana et al., were the usual tool for synthesizing faces of people who do not exist. Diffusion models learn to reverse a fixed noising process and, run in the latent space of an autoencoder and conditioned on text, power text-to-image systems. Reenactment changes expressions in real time from a three-dimensional face model, and voice cloning conditions a text-to-speech system on a speaker embedding computed from seconds of audio. Each pipeline leaves different traces, which is both what makes detection possible and why a detector built for one pipeline may not see another.</p>
+<p>The original identity-swap deepfakes are produced by autoencoders with a shared encoder and one decoder per person; one person's decoder is applied to the encoding of the other person's face, and the result is blended into the target frame. GANs train a generator against a discriminator and, in the 2020 survey of Tolosana et al., were the usual tool for synthesizing faces of people who do not exist. Diffusion models learn to reverse a fixed noising process and, run in the latent space of an autoencoder and conditioned on text, power text-to-image systems. Reenactment changes expressions using a tracked three-dimensional face model, in real time in the case of Face2Face, and voice cloning conditions a text-to-speech system on a speaker embedding computed from seconds of audio. Each pipeline leaves different traces, which is both what makes detection possible and why a detector built for one pipeline may not see another.</p>
 <section class="references"><h2 id="references">References</h2><ol class="refs"><li id="ref-carlini2020evading">Carlini, N., and Farid, H. (2020). Evading deepfake-image detectors with white- and black-box attacks. <i>2020 IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops (CVPRW)</i>, 2804-2813. <a href="https://doi.org/10.1109/CVPRW50498.2020.00337">https://doi.org/10.1109/CVPRW50498.2020.00337</a></li>
 <li id="ref-goodfellow2014">Goodfellow, I. J., Pouget-Abadie, J., Mirza, M., Xu, B., Warde-Farley, D., Ozair, S., Courville, A., and Bengio, Y. (2014). Generative adversarial nets. <i>Advances in Neural Information Processing Systems</i>, 27. <a href="https://proceedings.neurips.cc/paper_files/paper/2014/hash/f033ed80deb0234979a61f95710dbe25-Abstract.html">https://proceedings.neurips.cc/paper_files/paper/2014/hash/f033ed80deb0234979a61f95710dbe25-Abstract.html</a></li>
 <li id="ref-ho2020">Ho, J., Jain, A., and Abbeel, P. (2020). Denoising diffusion probabilistic models. <i>Advances in Neural Information Processing Systems</i>, 33, 6840-6851. <a href="https://proceedings.neurips.cc/paper_files/paper/2020/hash/4c5bcfec8584af0d967f1ab10179ca4b-Abstract.html">https://proceedings.neurips.cc/paper_files/paper/2020/hash/4c5bcfec8584af0d967f1ab10179ca4b-Abstract.html</a></li>
@@ -146,6 +159,7 @@ q(x_t \mid x_0) = \mathcal{N}\big(x_t;\, \sqrt{\bar\alpha_t}\, x_0,\, (1 - \bar\
 <li id="ref-odena2016">Odena, A., Dumoulin, V., and Olah, C. (2016). Deconvolution and checkerboard artifacts. <i>Distill</i>, 1(10). <a href="https://doi.org/10.23915/distill.00003">https://doi.org/10.23915/distill.00003</a></li>
 <li id="ref-rombach2022">Rombach, R., Blattmann, A., Lorenz, D., Esser, P., and Ommer, B. (2022). High-resolution image synthesis with latent diffusion models. <i>2022 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)</i>, 10674-10685. <a href="https://doi.org/10.1109/CVPR52688.2022.01042">https://doi.org/10.1109/CVPR52688.2022.01042</a></li>
 <li id="ref-rossler2019">Rössler, A., Cozzolino, D., Verdoliva, L., Riess, C., Thies, J., and Nießner, M. (2019). FaceForensics++: Learning to detect manipulated facial images. <i>2019 IEEE/CVF International Conference on Computer Vision (ICCV)</i>, 1-11. <a href="https://doi.org/10.1109/ICCV.2019.00009">https://doi.org/10.1109/ICCV.2019.00009</a></li>
+<li id="ref-sauer2024">Sauer, A., Lorenz, D., Blattmann, A., and Rombach, R. (2024). Adversarial diffusion distillation. <i>Computer Vision, ECCV 2024, Lecture Notes in Computer Science 15144</i>, 87-103. <a href="https://doi.org/10.1007/978-3-031-73016-0_6">https://doi.org/10.1007/978-3-031-73016-0_6</a></li>
 <li id="ref-thies2016">Thies, J., Zollhöfer, M., Stamminger, M., Theobalt, C., and Nießner, M. (2016). Face2Face: Real-time face capture and reenactment of RGB videos. <i>2016 IEEE Conference on Computer Vision and Pattern Recognition (CVPR)</i>, 2387-2395. <a href="https://doi.org/10.1109/CVPR.2016.262">https://doi.org/10.1109/CVPR.2016.262</a></li>
 <li id="ref-tolosana2020">Tolosana, R., Vera-Rodriguez, R., Fierrez, J., Morales, A., and Ortega-Garcia, J. (2020). Deepfakes and beyond: A survey of face manipulation and fake detection. <i>Information Fusion</i>, 64, 131-148. <a href="https://doi.org/10.1016/j.inffus.2020.06.014">https://doi.org/10.1016/j.inffus.2020.06.014</a></li></ol></section>
 <nav class="pager" aria-label="Course pages"><a href="../index.html">Contents</a>

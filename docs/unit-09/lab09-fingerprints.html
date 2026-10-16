@@ -11,10 +11,11 @@
 <script>
 MathJax = {
   tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  output: { displayOverflow: "linebreak", linebreaks: { inline: true, width: "100%" } },
   svg: { fontCache: "global" }
 };
 </script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/4.1.3/tex-svg.js"></script>
 </head>
 <body>
 <a class="skip" href="#content">Skip to the content</a>
@@ -86,7 +87,9 @@ print(X_tr_all.shape, X_te_all.shape)</code></pre>
 <p>Half of the images in each split are used as real images and the other half are turned into fakes, so that no fake has a real twin in the same split.</p>
 <pre class="nbcode"><code>torch.manual_seed(1)
 KERNEL = torch.rand(3, 1, 3, 3)                                  # one fixed random kernel per color channel
-KERNEL = KERNEL / KERNEL.sum(dim=(2, 3), keepdim=True) * 4       # kernel sum 4 keeps the mean brightness, since each input pixel maps to a 2-by-2 output block
+# kernel sum 4 matches the four output pixels per input pixel; the cropped border
+# and the clamp to [0, 1] still make these fakes darker on average
+KERNEL = KERNEL / KERNEL.sum(dim=(2, 3), keepdim=True) * 4
 
 
 def generate(X, kind):
@@ -117,7 +120,7 @@ for ax, (name, img) in zip(axes, [(&quot;original&quot;, base_te[0])] + [(g, fak
 plt.show()</code></pre>
 <img class="nbimg" src="img/lab09-fingerprints-1.png" alt="Plot produced by the cell above" loading="lazy">
 <h2 id="2-azimuthally-averaged-spectra">2. Azimuthally averaged spectra</h2>
-<p>For each image we take the gray-scale version, compute its two-dimensional discrete Fourier transform, and average the log magnitude over rings of equal distance from the zero frequency, as Durall et al. (2020) do with the power spectrum. The result is a vector of 16 numbers, from the lowest to the highest spatial frequency (the Nyquist frequency of half a cycle per pixel). The rings have equal width, and the last ring also collects the corners of the spectrum, whose frequencies reach about 0.71 cycles per pixel. Upsampling leaves its signature mainly at high frequencies.</p>
+<p>For each image we take the gray-scale version, compute its two-dimensional discrete Fourier transform, and average the log magnitude over rings of equal distance from the zero frequency, as Durall et al. (2020) do with the power spectrum. Before taking the logarithm we add 0.001 to the magnitude, which keeps the logarithm finite where the magnitude is exactly zero, as happens for nearest-neighbor fakes. The result is a vector of 16 numbers, one per ring, with the rings running from zero frequency to the Nyquist frequency of half a cycle per pixel. The rings have equal width, and the last ring also collects the corners of the spectrum, whose frequencies reach about 0.71 cycles per pixel. Upsampling leaves its signature mainly at high frequencies.</p>
 <pre class="nbcode"><code>N_BINS = 16
 _fy, _fx = np.meshgrid(np.fft.fftfreq(32), np.fft.fftfreq(32), indexing=&quot;ij&quot;)
 RADIUS = np.sqrt(_fx ** 2 + _fy ** 2)                           # cycles per pixel, 0 to about 0.71
@@ -159,7 +162,7 @@ for name, S in [(&quot;real&quot;, S_real_te)] + [(g, S_fake_te[g]) for g in GEN
    bilinear: rings 9 to 14  -0.799   last ring  -2.609
  transposed: rings 9 to 14  -0.539   last ring   0.209
 </pre>
-<p>Shrinking and enlarging removes detail, so all three kinds of fake have less energy than real photographs in rings 9 to 14, the upper half of the band below its last ring. They differ in the last ring. Nearest-neighbor copies keep part of the image content as aliased copies at high frequencies, but almost nothing in the last ring; bilinear interpolation suppresses the whole upper band more strongly; and the transposed convolution adds a periodic pattern that leaves more energy than real photographs in the last ring. The printed averages show both effects.</p>
+<p>Shrinking and enlarging removes detail, so on average over rings 9 to 14, which cover 0.25 to about 0.44 cycles per pixel, all three kinds of fake have less energy than real photographs. They differ in the last ring. Nearest-neighbor copies repeat each pixel in a 2-by-2 block, so the pixels come in equal pairs along each axis and the spectrum is exactly zero at the 63 frequencies of the last ring whose horizontal or vertical component is 0.5 cycles per pixel. The floor of 0.001 inside the logarithm turns these zeros into values of about -6.9, which pull the ring average far below that of real photographs, although the other 264 frequencies of the ring keep about as much magnitude as in real photographs. Bilinear interpolation suppresses the whole upper band more strongly, and the transposed convolution adds a periodic pattern that leaves more energy than real photographs in the last ring. The printed averages show both effects.</p>
 <h2 id="3-detectors-and-the-3-by-3-generalization-matrix">3. Detectors and the 3-by-3 generalization matrix</h2>
 <p>A detector is trained on real images against fakes from one generator and then tested on real images against fakes from each generator in turn. We report the area under the ROC curve (AUC) on the test images. The diagonal of the matrix is the usual in-distribution result; the off-diagonal entries measure generalization to a generator the detector never saw.</p>
 <pre class="nbcode"><code>def labels(n_real, n_fake):
@@ -178,12 +181,13 @@ for i, g_train in enumerate(GENERATORS):
 print(&quot;logistic regression on spectra, AUC (rows: trained on, columns: tested on)&quot;)
 for i, g in enumerate(GENERATORS):
     print(f&quot;{g:&gt;11}: &quot; + &quot;  &quot;.join(f&quot;{v:.3f}&quot; for v in auc_lr[i]))</code></pre>
-<pre class="nbout">logistic regression on spectra, AUC (rows: trained on, columns: tested on)
+<pre class="nbout">logistic regression on spectra, AUC (rows: trained on, columns: tested on)</pre>
+<pre class="nbout">
     nearest: 1.000  0.761  0.064
    bilinear: 0.683  0.999  1.000
  transposed: 0.288  0.498  1.000
 </pre>
-<p>Now a small CNN on the pixels themselves, trained for a few epochs with Adam. It sees the raw images and can learn any pattern that separates the two classes, including ones that are specific to the generator it was trained on.</p>
+<p>Next we train a small CNN on the pixels themselves for a few epochs with Adam. It sees the raw images and can learn spatial patterns that the 16 ring averages do not capture, including ones that are specific to the generator it was trained on.</p>
 <pre class="nbcode"><code>class SmallCNN(nn.Module):
     def __init__(self):
         super().__init__()
@@ -279,7 +283,7 @@ CNN on pixels, share of fakes flagged at 0.5 (rows: trained on, columns: tested 
 </pre>
 <p>Read the matrices row by row. A detector can be nearly perfect on the generator it was trained on and much weaker on another one. The drop is not symmetric, since training on one generator may transfer to a second but not the other way round.</p>
 <p>Some entries are far below 0.5. An AUC near 0 does not mean that the score is random. It means that the detector ranks almost every unseen fake as more real than almost every real photograph, so the score separates the two classes nearly perfectly but in the wrong direction. At the threshold of 0.5, the second printed table shows that such a detector flags almost none of these fakes. Reversing the score would require labeled fakes from the new generator, and the reversed detector would then fail on the generator it was trained on. The second table also shows that a high AUC off the diagonal does not mean that the new fakes are caught at the threshold. The CNN trained on nearest-neighbor fakes ranks bilinear fakes well above real images but flags few of them, because their scores, although higher than those of real images, mostly stay below 0.5.</p>
-<p>The mean spectra above suggest the reason for the inversions. Nearest-neighbor and bilinear fakes have less energy than real images in the last ring, while transposed-convolution fakes have more, so a detector that learned "weak high frequencies means fake" calls transposed-convolution fakes real. The spectral detector trained on bilinear fakes behaves differently from the CNN trained on the same fakes and flags almost all transposed-convolution fakes, which are also weak in rings 9 to 14. Which trace a detector picks up depends on the model as well as on the data. Lesson 9.2 relates these patterns to published results for real generators and manipulation methods.</p>
+<p>The mean spectra above suggest the reason for the inversions. Nearest-neighbor and bilinear fakes have a lower mean log magnitude than real images in the last ring (for nearest-neighbor fakes because of the exact zeros at a horizontal or vertical frequency of 0.5 cycles per pixel), while transposed-convolution fakes have a higher one, so a detector that learned "weak high frequencies means fake" calls transposed-convolution fakes real. The spectral detector trained on bilinear fakes behaves differently from the CNN trained on the same fakes and flags almost all transposed-convolution fakes, which are also weak in rings 9 to 14. Which trace a detector picks up depends on the model as well as on the data. Lesson 9.2 relates these patterns to published results for real generators and manipulation methods.</p>
 <h2 id="4-jpeg-compression">4. JPEG compression</h2>
 <p>Images shared online are usually recompressed. JPEG discards high-frequency detail in 8-by-8 blocks, which is exactly where the fingerprints live, and it adds block artifacts of its own to real and fake images alike. We compress every test image, real and fake, with quality 75 and test the in-distribution detectors (the diagonal of each matrix) again, without retraining.</p>
 <pre class="nbcode"><code>def jpeg(X, quality=75):
@@ -334,12 +338,12 @@ before -&gt; after JPEG
   median score, real:  0.0004 -&gt; 0.0001
   median score, fakes: 0.9995 -&gt; 0.0118
 </pre>
-<p>The first table gives, for each in-distribution detector, the AUC on compressed test images and the share of fakes flagged at the default threshold of 0.5 before and after compression. AUC measures only the ranking. A detector can keep most of its ranking and still miss most fakes at the threshold it was deployed with, which is what happens to the spectral detector trained on nearest-neighbor fakes. The last lines show why. The coefficient of the last ring is by far the largest in absolute value, and it is negative, so the detector reads low energy in that ring as the sign of a fake. JPEG compression adds energy to the last ring of the nearest-neighbor fakes, bringing it close to that of real images, so the median score of the fakes drops below the threshold, while the scores of real images change little and stay lower still. In this simulation the other detectors are hardly affected, because the simulated fingerprints span whole bands of frequencies; for real manipulation methods, the published results in Lesson 9.2 show larger losses under compression.</p>
+<p>The first table gives, for each in-distribution detector, the AUC on compressed test images and the share of fakes flagged at the default threshold of 0.5 before and after compression. AUC measures only the ranking. A detector can keep most of its ranking and still miss most fakes at the threshold it was deployed with, which is what happens to the spectral detector trained on nearest-neighbor fakes. The last lines show why. The coefficient of the last ring is by far the largest in absolute value, and it is negative, so the detector reads a low mean log magnitude in that ring as the sign of a fake. JPEG compression puts nonzero values at the frequencies of 0.5 cycles per pixel where the spectrum of the nearest-neighbor fakes was exactly zero, and so raises the mean log magnitude of their last ring close to that of real images, while the rest of the ring changes little. As a result, the median score of the fakes drops below the threshold, while the scores of real images change little and stay lower still. In this simulation the other detectors are hardly affected, because the simulated fingerprints span whole bands of frequencies; for real manipulation methods, the published results in Lesson 9.2 show larger losses under compression.</p>
 <p>Detectors trained only on uncompressed images see compressed inputs unlike anything in their training data. Wang et al. (2020) trained with blur and JPEG compression as augmentation and found that it improved detection on most of their test generators, though not on all; the first "Try this" item below lets you test the idea here.</p>
 <h2 id="try-this">Try this</h2>
 <ul>
 <li>Apply <code>jpeg()</code> to the training images as well and retrain the nearest-neighbor detectors. Predict which entries of the matrices improve.</li>
-<li>Replace the 3-by-3 transposed-convolution kernel by a 4-by-4 kernel with <code>padding=1</code> and no <code>output_padding</code>. The kernel size is then divisible by the stride, so every output pixel receives the same number of contributions. Before you run it, compute the sums of the four interleaved 2-by-2 sub-kernels (<code>KERNEL[:, :, 0::2, 0::2]</code> and so on) and predict whether the checkerboard disappears.</li>
+<li>Replace the 3-by-3 transposed-convolution kernel by a 4-by-4 kernel with <code>padding=1</code> and no <code>output_padding</code>. The kernel size is then divisible by the stride, so every interior output pixel receives the same number of contributions. Before you run it, compute the sums of the four interleaved 2-by-2 sub-kernels (<code>KERNEL[:, :, 0::2, 0::2]</code> and so on) and predict whether the checkerboard disappears.</li>
 <li>Train one detector on fakes from two generators and test it on the third. Does seeing more generators help?</li>
 </ul>
 <h2 id="results-summary">Results summary</h2>
@@ -392,7 +396,7 @@ if os.environ.get(&quot;COURSE_RESULTS&quot;):
         json.dump({&quot;results&quot;: results, &quot;data&quot;: export}, f)</code></pre>
 <pre class="nbout">n_train_real                 3000
 n_test_real                  1000
-minutes_total                0.47319084803263345
+minutes_total                0.4873330116271973
 lr_nearest_nearest           1.0
 cnn_nearest_nearest          0.999996
 lr_nearest_bilinear          0.7609620000000001

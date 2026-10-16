@@ -17,7 +17,17 @@ A detector has a true positive rate of 0.95 and a false positive rate of 0.002. 
 
 (b) Precision is \(9.5/(9.5 + 399.98) \approx 0.023\). About one alert in 43 is real.
 
-(c) Precision reaches one half when true and false alerts are equal, which by the bound of Lesson 1.2 requires \(\mathrm{FPR} \le \mathrm{TPR}\,\pi/(1 - \pi) = 0.95 \times 5 \times 10^{-5}/0.99995 \approx 4.75 \times 10^{-5}\). That is about 42 times smaller than the current rate of 0.002, and it allows about 9.5 false alerts a day, matching the 9.5 true ones.
+(c) Precision reaches one half when true and false alerts are equal. By the bound of Lesson 1.2 this requires
+
+\[
+\begin{aligned}
+\mathrm{FPR} &\le \frac{\mathrm{TPR}\,\pi}{1 - \pi} \\
+&= \frac{0.95 \times 5 \times 10^{-5}}{0.99995} \\
+&\approx 4.75 \times 10^{-5}.
+\end{aligned}
+\]
+
+That is about 42 times smaller than the current rate of 0.002, and it allows about 9.5 false alerts a day, matching the 9.5 true ones.
 :::
 
 ## Exercise 2. Choosing a threshold from an alert budget
@@ -41,13 +51,14 @@ The analysts can investigate at most 60 alerts a day.
 ::: answer
 (a) With 499,950 normal connections and 50 attacks, the expected alerts are the false alerts \(499{,}950 \times \mathrm{FPR}\) plus the true alerts \(50 \times \mathrm{TPR}\), as the table below shows.
 
-| Threshold | False alerts | True alerts | Total | Precision |
-|---|---|---|---|---|
-| 0.5 | 199.98 | 45 | 244.98 | 0.18 |
-| 0.7 | 50.00 | 40 | 90.00 | 0.44 |
-| 0.9 | 10.00 | 30 | 40.00 | 0.75 |
+| Threshold | 0.5 | 0.7 | 0.9 |
+|---|---|---|---|
+| False alerts | 199.98 | 50.00 | 10.00 |
+| True alerts | 45 | 40 | 30 |
+| Total | 244.98 | 90.00 | 40.00 |
+| Precision | 0.18 | 0.44 | 0.75 |
 
-(b) Only the threshold 0.9 keeps the expected load, about 40 alerts, within the budget of 60. Its recall is 0.60, so 20 of the 50 daily attacks go unnoticed. The thresholds 0.5 and 0.7 would detect more attacks on paper, but the analysts could not examine their alerts, so in practice most of their detections would never be read. The table also shows that the budget is set almost entirely by the false positive rate, because false alerts dominate at the lower thresholds.
+(b) Only the threshold 0.9 keeps the expected load, about 40 alerts, within the budget of 60. Its recall is 0.60, so 20 of the 50 daily attacks go unnoticed. The thresholds 0.5 and 0.7 would detect more attacks on paper, but the analysts could examine only 60 of the roughly 245 and 90 alerts they raise each day, so about three quarters of the detections at 0.5 and a third of those at 0.7 would never be read. If the analysts read 60 alerts in arbitrary order, they would find about 11 attacks at 0.5 and 27 at 0.7, fewer than the 30 found at 0.9. The table also shows that the alert load changes across thresholds almost entirely through the false alerts, which fall from about 200 to 10 while the true alerts fall only from 45 to 30.
 
 (c) At a true positive rate of 0.80 the detector raises 40 true alerts, which leaves room for \(60 - 40 = 20\) false alerts. The false positive rate must then satisfy \(499{,}950 \times \mathrm{FPR} \le 20\), so \(\mathrm{FPR} \le 4.0 \times 10^{-5}\), two and a half times smaller than the current \(10^{-4}\) at that threshold.
 :::
@@ -61,13 +72,16 @@ Lesson 1.1 combined a signature system and a learned detector by alerting when e
 (b) Apply the bounds to the variants in the worked example of Lesson 1.1 (\(p_{\mathrm{s}} = 0.10\), \(p_{\mathrm{l}} = 0.60\)) and to normal events (\(p_{\mathrm{s}} = 2 \times 10^{-6}\), \(p_{\mathrm{l}} = 10^{-4}\)). What does the comparison say about the benefit and the cost of combining the detectors?
 
 ::: answer
-(a) By inclusion and exclusion, \(P(S \cup L) = p_{\mathrm{s}} + p_{\mathrm{l}} - P(S \cap L)\). The intersection is at least 0 and at most \(\min(p_{\mathrm{s}}, p_{\mathrm{l}})\), so
+(a) By inclusion and exclusion, \(P(S \cup L) = p_{\mathrm{s}} + p_{\mathrm{l}} - P(S \cap L)\). The intersection is at least \(\max(0, p_{\mathrm{s}} + p_{\mathrm{l}} - 1)\), because the union cannot exceed 1, and at most \(\min(p_{\mathrm{s}}, p_{\mathrm{l}})\), so
 
 \[
-\max(p_{\mathrm{s}}, p_{\mathrm{l}}) \le P(S \cup L) \le \min(1, p_{\mathrm{s}} + p_{\mathrm{l}}).
+\begin{aligned}
+&\max(p_{\mathrm{s}}, p_{\mathrm{l}}) \le P(S \cup L) \\
+&\qquad \le \min(1, p_{\mathrm{s}} + p_{\mathrm{l}}).
+\end{aligned}
 \]
 
-The lower bound is reached when one detector fires on every event on which the other fires (the events caught by the weaker detector are a subset of those caught by the stronger), so the second detector adds nothing. The upper bound is reached when the two never fire on the same event, so their detections simply add. Independence, \(P(S \cap L) = p_{\mathrm{s}} p_{\mathrm{l}}\), lies in between.
+The lower bound is reached when one detector fires on every event on which the other fires (the events caught by the weaker detector are a subset of those caught by the stronger), so the second detector adds nothing. When \(p_{\mathrm{s}} + p_{\mathrm{l}} \le 1\), the upper bound is reached when the two never fire on the same event, so their detections simply add. When the sum exceeds 1, the bound of 1 is reached when every event triggers at least one of the detectors. Independence, \(P(S \cap L) = p_{\mathrm{s}} p_{\mathrm{l}}\), lies in between.
 
 (b) For variants the union lies between 0.60 and 0.70, and independence gives 0.64. For normal events it lies between \(1.00 \times 10^{-4}\) and \(1.02 \times 10^{-4}\). The gain in recall depends strongly on how the two detectors' misses are related, from nothing at all to 0.10, while the cost in false alarms is close to the sum of the two rates whatever their relationship, because the signature system's false positive rate is so small. In practice the attacks that evade one detector often evade the other for the same reason, so the realistic gain is nearer the lower bound than the independence calculation suggests, and it should be measured on data rather than assumed.
 :::
@@ -82,13 +96,23 @@ The following code, run from the folder `labs/unit-01` like the lab, does the th
 ```python
 import pandas as pd
 
-flows = pd.read_csv("../../data/flows.csv")
+path = "../../data/flows.csv"
+flows = pd.read_csv(path)
 unique = flows.drop_duplicates()
-print(len(flows), len(unique), len(flows) - len(unique))
-print(f"base rate with duplicates:    {flows['label'].mean():.4f}")
-print(f"base rate without duplicates: {unique['label'].mean():.4f}")
-print(unique.groupby("site")["label"].agg(["size", "sum", "mean"]))
-print(pd.crosstab(unique["attack_type"], unique["site"]))
+n_dup = len(flows) - len(unique)
+print(len(flows), len(unique), n_dup)
+rate_all = flows["label"].mean()
+rate_unique = unique["label"].mean()
+print("base rate with duplicates:   ",
+      f"{rate_all:.4f}")
+print("base rate without duplicates:",
+      f"{rate_unique:.4f}")
+by_site = unique.groupby("site")
+stats = ["size", "sum", "mean"]
+print(by_site["label"].agg(stats))
+family = unique["attack_type"]
+site = unique["site"]
+print(pd.crosstab(family, site))
 ```
 
 Removing the {{res:lab01-first-look.n_duplicates:,}} duplicates leaves {{res:lab01-first-look.n_unique_records:,}} records, of which {{res:lab01-first-look.n_attacks_dedup:,}} are attacks. The base rate moves from {{res:lab01-first-look.prevalence:.2%}} to {{res:lab01-first-look.prevalence_dedup:.2%}}. Whether it rises or falls depends on whether duplicates are more or less common among attacks than among normal records. Here {{res:lab01-first-look.n_duplicate_attacks}} of the {{res:lab01-first-look.n_duplicates:,}} duplicates are attacks, a lower share than in the data as a whole, so removing them raises the base rate a little. Because the generator duplicated records at random, without regard to their label, the best prediction was "almost no change". The per-site table shows that site B keeps a base rate more than twice that of site A, and the cross-tabulation shows which families are concentrated at site B. Duplicates matter far more for how a split is made than for the base rate, as Lesson 1.3 explains.
@@ -105,7 +129,7 @@ In Lab 1, the logistic regression trained on the first ten days has a recall of 
 (c) The analysts' alert budget is 150 a day. Would you deploy this detector at its current threshold? Give one reason for and one against.
 
 ::: answer
-(a) By the expected-alerts formula of Lesson 1.3, the site has 100 attacks and 99,900 normal connections a day. The detector raises \(100 \times\) recall \(=\) {{res:lab01-first-look.true_alerts_100k_0_1pct:.1f}} true alerts and \(99{,}900 \times \mathrm{FPR} =\) {{res:lab01-first-look.false_alerts_100k_0_1pct:.1f}} false alerts, {{res:lab01-first-look.alerts_100k_0_1pct:.1f}} in total.
+(a) By the expected-alerts formula of Lesson 1.3, the site has 100 attacks and 99,900 normal connections a day. The detector raises \(100 \times\) recall \(=\) {{res:lab01-first-look.true_alerts_100k_0_1pct:.1f}} true alerts and \(99{,}900 \times \mathrm{FPR} =\) {{res:lab01-first-look.false_alerts_100k_0_1pct:.1f}} false alerts, about {{res:lab01-first-look.alerts_100k_0_1pct:.0f}} in total.
 
 (b) Precision is the share of true alerts, {{res:lab01-first-look.precision_at_0_1pct:.3f}}, which is the value Lab 1 prints for a base rate of 0.1%. Most alerts would be false, although on the test days, where the base rate is {{res:lab01-first-look.test_base_rate:.1%}}, the same detector had a precision of {{res:lab01-first-look.precision:.2f}}.
 

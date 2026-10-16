@@ -6,7 +6,7 @@
 # You will:
 #
 # 1. train a detector on days 0 to 9 and test it on days 10 to 13, choosing its threshold from out-of-fold scores on the training days;
-# 2. measure, for each site, the base rate, true positive rate, false positive rate, precision, alert rate and calibration, with bootstrap 95% intervals;
+# 2. measure, for each site, the base rate, the true positive rate, false positive rate, precision and alert rate with bootstrap 95% intervals, and the calibration of the scores;
 # 3. see how one global threshold distributes errors between the sites;
 # 4. compute per-site thresholds that equalize the false positive rate, then the true positive rate, and measure what each choice costs;
 # 5. check whether thresholds equalized on past data stay equalized on new data;
@@ -60,7 +60,7 @@ n_test_attacks = {s: int(test.loc[test["site"] == s, "label"].sum()) for s in "A
 # %% [markdown]
 # ## 2. Train the detector and choose a threshold without touching the test days
 #
-# The detector is the logistic regression of Lab 1, with the same features and preprocessing. To choose a threshold we need scores on data the model was not fitted to. Out-of-fold scores provide them. The ten training days are split into five folds of whole days, each fold is scored by a model trained on the other four (Lesson 2.2), and the threshold is read from these scores. The final model is then refitted on all ten days and applied to the test days.
+# The detector is the logistic regression of Lab 1, with the same features and preprocessing. To choose a threshold we need scores on data the model was not fitted to. Out-of-fold scores provide them. The ten training days are split into five folds of whole days, each fold is scored by a model trained on the other four (Lesson 2.2), and the threshold is read from these scores. The folds are not ordered in time, so some training days are scored by models fitted on later days. This is less strict than the time-ordered validation that Lesson 2.2 recommends for choosing a threshold, but the test days, which follow all ten training days, never influence the choice. The final model is then refitted on all ten days and applied to the test days.
 
 # %%
 def make_model():
@@ -137,7 +137,7 @@ global_audit = audit({"A": t_global, "B": t_global}, "global")
 print(global_audit[cols].round(4).to_string(index=False))
 
 # %% [markdown]
-# Both sites face the same threshold. The cell above prints, for each site, the counts of true and false alerts, the two error rates with their bootstrap intervals, precision and the share of connections that raise an alert. Read the false positive rates first, since they say how often a person at each site is disturbed for nothing. The rate at site B is higher than at site A, and so is its true positive rate, but each difference rests on a few dozen alerts and the intervals overlap. An audit reports the rates, the counts behind them and the intervals together. The alert rates also differ, partly because site B has more attacks; equal alert rates (demographic parity) would require the detector to alert on site B's connections no more often than on site A's despite that difference.
+# Both sites face the same threshold. The cell above prints, for each site, the counts of true and false alerts, the two error rates with their bootstrap intervals, precision and the share of connections that raise an alert. Read the false positive rates first, since they say how often a person at each site is disturbed for nothing. The rate at site B is higher than at site A, and so is its true positive rate. The false positive rates, however, rest on a few dozen false alerts and the true positive rates on about two hundred attacks at each site, and both pairs of intervals overlap. An audit reports the rates, the counts behind them and the intervals together. The alert rates also differ, partly because site B has more attacks; equal alert rates (demographic parity) would require the detector to alert on site B's connections no more often than on site A's despite that difference.
 #
 # The overall false positive rate on the test days is also only about half of the 1% chosen on the training days. Section 6 explains why.
 #
@@ -184,7 +184,7 @@ ax.set_xlabel("Mean score in bin"); ax.set_ylabel("Share of attacks in bin"); ax
 plt.tight_layout(); plt.show()
 
 # %% [markdown]
-# Points below the diagonal mean the scores overstate the risk; points above mean they understate it. In the test days the detector misses two families entirely, so many attacks receive low scores and the share of attacks in the lowest bin exceeds the mean score there. Attacks make up a larger share of site B's connections, so the missed ones are a larger share of its low-score bins, and its curve lies further above the diagonal.
+# Points below the diagonal mean the scores overstate the risk; points above mean they understate it. In the test days the detector misses two families entirely, so many attacks receive low scores and the share of attacks in the lowest bin exceeds the mean score there. Attacks make up a larger share of site B's connections, so the missed ones are a larger share of its low-score bins, and in the four lowest bins (scores below 0.4) its points lie further above the diagonal than site A's. The lowest bin holds almost all connections and therefore dominates the ECE, and site B's gap there is the larger one, which is why site B has the larger ECE.
 #
 # ## 5. Per-site thresholds and what equalization would have cost
 #
@@ -250,7 +250,7 @@ print("days of the scanner host's false alerts:", sorted(set(train.loc[fa_all & 
 #
 # ## 7. A model card generated from the results
 #
-# The card below follows the sections proposed by Mitchell et al. (2019). Every number in it is read from the variables computed above, so rerunning the lab rewrites the card.
+# The card below follows the sections proposed by Mitchell et al. (2019), with the training data summarized under model details instead of in a section of its own. Every number in it is read from the variables computed above, so rerunning the lab rewrites the card.
 
 # %%
 def pct(x, d=1):
@@ -277,7 +277,7 @@ Logistic regression (scikit-learn `LogisticRegression`) on twelve numeric featur
 
 #### Intended use
 
-Ranking connection records for analyst review within an alert budget of about one false alert per 100 normal connections. Not intended for automated blocking, or for any action against a person, without review by an analyst.
+Ranking connection records for analyst review at a target false positive rate of {pct(TARGET_FPR)} (about one false alert per {round(1 / TARGET_FPR):,} normal connections). Not intended for automated blocking, or for any action against a person, without review by an analyst.
 
 #### Factors
 
@@ -316,7 +316,7 @@ display(Markdown(card))
 # %% [markdown]
 # ## Try this
 #
-# - Lower the alert budget to `TARGET_FPR = 0.005` and rerun. Predict whether the ratio of the false positive rates of the two sites grows or shrinks, then check.
+# - Lower the target false positive rate to `TARGET_FPR = 0.005` and rerun. Predict whether the ratio of the false positive rates of the two sites grows or shrinks, then check.
 # - Add `site` to the features. Does the gap in the false positive rate at a global threshold change? Would you deploy that model, and what would you have to document?
 # - Replace connection-level resampling in `bootstrap` with resampling of whole days (four test days). How wide do the intervals become, and what does that say about evidence from four days?
 #

@@ -1,6 +1,6 @@
 # Model extraction and membership inference
 
-A deployed model answers queries, and every answer carries information about the model and, indirectly, about the data it was trained on. This lesson covers attacks that turn query access into something the owner did not intend to release. Model extraction copies the model's behavior. Membership inference decides whether a particular record was used for training. Model inversion and training-data extraction reconstruct training inputs, which is a different and stronger goal. Each attack has its own threat model and its own evaluation, and the lesson keeps them separate.
+A deployed model answers queries, and every answer carries information about the model and, indirectly, about the data it was trained on. This lesson covers attacks that turn query access into something the owner did not intend to release. Model extraction copies the model's behavior. Membership inference decides whether a particular record was used for training. Model inversion produces a representative input for a class, and training-data extraction recovers verbatim training examples; both reconstruct data, which is a different and stronger goal. Each attack has its own threat model and its own evaluation, and the lesson keeps them separate.
 
 ## What a prediction API reveals
 
@@ -26,13 +26,14 @@ from sklearn.linear_model import LogisticRegression
 
 rng = np.random.default_rng(0)
 X = rng.normal(size=(500, 5))
-y = (X @ [1.0, -2.0, 0.5, 0.0, 3.0] + rng.normal(size=500) > 0).astype(int)
-victim = LogisticRegression().fit(X, y)          # the model behind the API
+y = (X @ [1.0, -2.0, 0.5, 0.0, 3.0]
+     + rng.normal(size=500) > 0).astype(int)
+victim = LogisticRegression().fit(X, y)  # the model behind the API
 
-def api(queries):                                # all the attacker can call
+def api(queries):  # all the attacker can call
     return victim.predict_proba(queries)[:, 1]
 
-Q = rng.normal(size=(6, 5))                      # d + 1 = 6 random queries
+Q = rng.normal(size=(6, 5))  # d + 1 = 6 random queries
 p = api(Q)
 A = np.hstack([Q, np.ones((6, 1))])
 stolen = np.linalg.solve(A, np.log(p / (1 - p)))
@@ -66,26 +67,33 @@ Its authors also state its limits. An attacker can pad its stream with dummy que
 
 A *membership inference* attack takes a trained model and a candidate record \(z\) that the attacker already holds, and decides whether \(z\) was in the training set. It recovers no data. It leaks one bit about one record, and that bit can be sensitive. If a model was trained on the records of patients with a particular condition, learning that a person's record was in the training set reveals that the person has the condition, and [+@shokri2017] evaluated their attacks on a hospital discharge dataset for this reason.
 
-[+@yeom2018] defined the attack as a game. A training set \(S\) is drawn from the data distribution \(\mathcal{D}\) and the model \(A_S\) is trained on it. A fair coin \(b\) is flipped; if \(b = 0\) the challenger draws \(z\) from \(S\), otherwise from \(\mathcal{D}\). The adversary sees \(z\) and the model and outputs a guess. Its *membership advantage* is the difference between its true positive rate and its false positive rate,
+[+@yeom2018] defined the attack as a game. A training set \(S\) is drawn from the data distribution \(\mathcal{D}\) and the model \(A_S\) is trained on it. A fair coin \(c\) is flipped; if \(c = 0\) the challenger draws \(z\) from \(S\), otherwise from \(\mathcal{D}\). The adversary sees \(z\) and the model and outputs a guess. Its *membership advantage* is the difference between its true positive rate and its false positive rate,
 
 \[
-\mathrm{Adv} = \Pr[\text{guess member} \mid b = 0] - \Pr[\text{guess member} \mid b = 1] = \mathrm{TPR} - \mathrm{FPR}, \label{eq:advantage}
+\begin{aligned}
+\mathrm{Adv} &= \Pr[\text{guess member} \mid c = 0] \\
+&\quad - \Pr[\text{guess member} \mid c = 1] \\
+&= \mathrm{TPR} - \mathrm{FPR},
+\end{aligned} \label{eq:advantage}
 \]
 
 which is 0 for an adversary who guesses blindly and at most 1. The *balanced accuracy* of the attack, its accuracy when members and non-members are equally likely, equals \((1 + \mathrm{Adv})/2\).
 
-Two lines of work established how such attacks are built. Shokri et al. introduced *shadow models*. The attacker trains several models that imitate the target on data it controls, so that it knows which records each shadow model was trained on, and then trains an attack classifier to tell members from non-members using the shadow models' outputs. Against models trained by Google's and Amazon's machine learning services on retail purchase records, their attack reached median accuracies of 94% and 74%. [+@yeom2018] showed that a much simpler attack, which guesses "member" when the model's loss on \(z\) is below a threshold, exploits the same signal, and they proved that overfitting is sufficient for membership inference. For a loss bounded by a constant \(B\), an adversary that guesses "non-member" with probability equal to the loss divided by \(B\) has an advantage equal to the generalization error divided by \(B\). They also showed that overfitting is not necessary, because a training algorithm can be modified to leak membership while still generalizing well.
+Two lines of work established how such attacks are built. Shokri et al. introduced *shadow models*. The attacker trains several models that imitate the target on data it controls, so that it knows which records each shadow model was trained on, and then trains an attack classifier to tell members from non-members using the shadow models' outputs. Against models trained by Google's and Amazon's machine learning services on retail purchase records, their attack reached median accuracies of 94% and 74%. [+@yeom2018] showed that a much simpler attack, which guesses "member" when the model's loss on \(z\) is below a threshold, exploits the same signal, and they proved that overfitting is sufficient for membership inference. For a loss bounded by a constant \(B\), an adversary that guesses "non-member" with probability equal to the loss divided by \(B\) has an advantage equal to the generalization error divided by \(B\), where Yeom et al. define the generalization error as the expected loss on records drawn from \(\mathcal{D}\) minus the expected loss on the training set. They also showed that overfitting is not necessary, because a training algorithm can be modified to leak membership while still generalizing well.
 
 ## Measuring an attack at low false positive rates
 
-Average measures such as balanced accuracy or the area under the ROC curve (AUC) hide what matters for privacy. [+@carlini2022] argued that membership inference should be evaluated, as most attacks in security are, by the true positive rate at a low false positive rate such as 0.1%, with full ROC curves on logarithmic axes. An attack that confidently identifies a small set of members violates their privacy even if it guesses at random on everyone else, while an attack that is only slightly better than chance on everyone cannot reliably say of any particular record that it was used. On their CIFAR-10 model, the loss-threshold attack had a balanced accuracy of 60% but a true positive rate of 0% at a false positive rate of 0.1%, and among the 1% of samples with the lowest loss it was correct only 48% of the time.
+Average measures such as balanced accuracy or the area under the ROC curve (AUC) hide what matters for privacy. [+@carlini2022] argued that membership inference should be evaluated, as is typical in many areas of computer security, by the true positive rate at a low false positive rate such as 0.1%, with full ROC curves on logarithmic axes. An attack that confidently identifies a small set of members violates their privacy even if it guesses at random on everyone else, while an attack that is only slightly better than chance on everyone cannot reliably say of any particular record that it was used. On their CIFAR-10 model, the loss-threshold attack had a balanced accuracy of 60% but a true positive rate of 0% at a false positive rate of 0.1%, and among the 1% of samples with the lowest loss it was correct only 48% of the time.
 
 A small worked example shows why. Suppose an attacker scores ten records by their loss under the target model, five members with losses 0.02, 0.05, 0.08, 0.30 and 0.90, and five non-members with losses 0.01, 0.10, 0.25, 0.60 and 1.50. The attack guesses "member" when the loss is at most a threshold \(\tau\). With \(\tau = 0.08\) it labels three of the five members and one of the five non-members as members, so the true positive rate is 0.6, the false positive rate is 0.2, and the advantage from \eqref{eq:advantage} is 0.4, the best over all thresholds. The balanced accuracy is 0.7 and the AUC, the share of member and non-member pairs in which the member has the lower loss, is 15 out of 25, or 0.6. Yet the lowest loss of all, 0.01, belongs to a non-member, an image so easy that any model classifies it confidently. Every threshold that catches at least one member therefore also produces a false positive, and the true positive rate at a false positive rate of zero is zero.
 
 Carlini et al. fixed this with per-example calibration. Some records have low loss whether or not they were trained on, and others have high loss unless they were memorized, so the right comparison is between the target model's score on \(z\) and the scores that models trained without \(z\) give it. Their *likelihood ratio attack* (LiRA) trains shadow models with and without each candidate, fits a Gaussian to the candidate's logit-scaled confidence \(\phi = \log\big(p_y/(1-p_y)\big)\) under each case, where \(p_y\) is the probability assigned to the true label, and computes
 
 \[
-\Lambda(z) = \frac{\mathcal{N}\big(\phi(z);\, \mu_{\mathrm{in}}(z), \sigma^2_{\mathrm{in}}(z)\big)}{\mathcal{N}\big(\phi(z);\, \mu_{\mathrm{out}}(z), \sigma^2_{\mathrm{out}}(z)\big)}, \label{eq:lira}
+\begin{aligned}
+\Lambda(z) &= \mathcal{N}\big(\phi(z);\, \mu_{\mathrm{in}}(z), \sigma^2_{\mathrm{in}}(z)\big) \\
+&\quad \Big/\, \mathcal{N}\big(\phi(z);\, \mu_{\mathrm{out}}(z), \sigma^2_{\mathrm{out}}(z)\big),
+\end{aligned} \label{eq:lira}
 \]
 
 with \(\mathcal{N}(\cdot\,; \mu, \sigma^2)\) the Gaussian density and \(\mu, \sigma\) estimated separately for every \(z\). Their offline variant uses only the models trained without \(z\) and asks how far \(\phi(z)\) lies above \(\mu_{\mathrm{out}}(z)\) in units of \(\sigma_{\mathrm{out}}(z)\). They report that LiRA is ten times more powerful than earlier attacks at low false positive rates. In the worked example, the easy non-member with loss 0.01 would score near its usual out-of-training value and drop down the ranking, while a hard member whose loss of 0.30 is far below what models that never saw it produce would rise to the top.
@@ -119,7 +127,7 @@ A vendor says that its malware classifier cannot leak training data because "mem
 :::
 
 ::: answer
-The statement about membership inference is correct, it reveals one bit about a record the attacker already holds. The conclusion does not follow, for two reasons. That bit can itself be sensitive, for example whether a customer's confidential file was submitted for analysis, which reveals that the customer was attacked. And membership inference is not the only attack; inversion and extraction attacks reconstruct training inputs, and extraction attacks use membership scores to decide which generated candidates are real. A privacy claim has to name the attacks and the threat model it covers.
+The statement about membership inference is correct. It reveals one bit about a record the attacker already holds. The conclusion does not follow, for two reasons. That bit can itself be sensitive, for example whether a customer's confidential file was submitted for analysis, which reveals that the customer was attacked. And membership inference is not the only attack. Model inversion produces representative inputs for a class, and training-data extraction recovers verbatim training examples, using membership scores to decide which generated candidates are real. A privacy claim has to name the attacks and the threat model it covers.
 :::
 
 ## What the lab shows

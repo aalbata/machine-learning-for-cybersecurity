@@ -4,9 +4,9 @@ Security decisions are made about people as well as about packets. A fraud model
 
 ## Where error rates differ
 
-The clearest evidence of unequal errors in a security technology comes from face recognition. NIST's evaluation of demographic effects, NISTIR 8280 (December 2019), found that false positive rates of contemporary algorithms often varied across demographic groups by factors of 10 to beyond 100, while false negative rates tended to vary by factors below 3 and were more specific to the algorithm [@grother2019]. The report also notes that in cooperative access control a false negative can usually be remedied by a second attempt, while a false positive in verification admits an impostor and a false positive in surveillance by one-to-many identification may lead to a false accusation. Which error matters, and for whom, depends on the application.
+Large-scale evidence of unequal errors in a security technology comes from face recognition. NIST's evaluation of demographic effects, NISTIR 8280 (December 2019), found that false positive rates of contemporary algorithms often varied across demographic groups by factors of 10 to beyond 100, while false negative rates tended to vary by factors below 3 and were more specific to the algorithm [@grother2019]. The report also notes that in cooperative access control a false negative can usually be remedied by a second attempt, while a false positive in verification admits an impostor and a false positive in surveillance by one-to-many identification may lead to a false accusation. Which error matters, and for whom, depends on the application.
 
-Security data make such gaps likely for structural reasons. Groups can differ in base rate, as the two sites of the course dataset do, since site B, the branch office, has more compromised hosts. They can differ in normal behavior that resembles attacks, as site B's heavier remote administration does. And labels come from past investigations, which happen where someone already looked. None of this requires a protected attribute to be a model input. Lab 11 audits a detector whose inputs do not include the site, and its error rates still differ between the two sites, although under one global threshold the intervals around them overlap.
+Security data make such gaps likely for structural reasons. Groups can differ in base rate, as the two sites of the course dataset do, since site B, the branch office, has weaker patching and a higher share of attack records (Lesson 1.3). They can differ in normal behavior that resembles attacks, as site B's heavier remote administration does. And labels come from past investigations, which happen where someone already looked. None of this requires a protected attribute to be a model input. Lab 11 audits a detector whose inputs do not include the site, and its error rates still differ between the two sites, although under one global threshold the intervals around them overlap.
 
 ## Notation and the main criteria
 
@@ -15,19 +15,28 @@ Let \(A \in \{a, b\}\) be the group, \(Y \in \{0, 1\}\) the true class (1 for an
 *Demographic parity* requires equal alert rates,
 
 \[
-P(\hat{Y} = 1 \mid A = a) = P(\hat{Y} = 1 \mid A = b). \label{eq:dp}
+\begin{aligned}
+&P(\hat{Y} = 1 \mid A = a) \\
+&\quad = P(\hat{Y} = 1 \mid A = b).
+\end{aligned} \label{eq:dp}
 \]
 
 *Equal opportunity*, defined by [+@hardt2016], requires equal true positive rates,
 
 \[
-P(\hat{Y} = 1 \mid Y = 1, A = a) = P(\hat{Y} = 1 \mid Y = 1, A = b). \label{eq:eo}
+\begin{aligned}
+&P(\hat{Y} = 1 \mid Y = 1, A = a) \\
+&\quad = P(\hat{Y} = 1 \mid Y = 1, A = b).
+\end{aligned} \label{eq:eo}
 \]
 
 *Equalized odds*, also from [+@hardt2016], requires the decision to be independent of the group given the true class, which for a binary decision means two separate equalities, one for each class \(y \in \{0, 1\}\),
 
 \[
-P(\hat{Y} = 1 \mid Y = y, A = a) = P(\hat{Y} = 1 \mid Y = y, A = b), \label{eq:eodds}
+\begin{aligned}
+&P(\hat{Y} = 1 \mid Y = y, A = a) \\
+&\quad = P(\hat{Y} = 1 \mid Y = y, A = b),
+\end{aligned} \label{eq:eodds}
 \]
 
 that is, equal true positive rates and equal false positive rates. It is not a condition on their sum. A detector with a true positive rate of 0.9 and a false positive rate of 0.1 for one group and 0.8 and 0.2 for the other has equal sums and unequal odds.
@@ -35,13 +44,16 @@ that is, equal true positive rates and equal false positive rates. It is not a c
 *Predictive parity*, in the terminology of [+@chouldechova2017], requires equal precision (positive predictive value),
 
 \[
-P(Y = 1 \mid \hat{Y} = 1, A = a) = P(Y = 1 \mid \hat{Y} = 1, A = b). \label{eq:pp}
+\begin{aligned}
+&P(Y = 1 \mid \hat{Y} = 1, A = a) \\
+&\quad = P(Y = 1 \mid \hat{Y} = 1, A = b).
+\end{aligned} \label{eq:pp}
 \]
 
-*Calibration within groups*, the first condition of [+@kleinberg2017], applies to scores. It requires that among the members of each group who receive score \(s\), a fraction \(s\) are positive,
+*Calibration within groups*, the first condition of [+@kleinberg2017], applies to scores. It requires, for every score value \(s\) and every group \(g\), that among the members of group \(g\) who receive score \(s\), a fraction \(s\) are positive,
 
 \[
-P(Y = 1 \mid S = s, A = g) = s \quad \text{for every } s \text{ and every group } g. \label{eq:calib}
+P(Y = 1 \mid S = s, A = g) = s. \label{eq:calib}
 \]
 
 Each criterion encodes a different view of what is owed to whom. In an account-protection system, equal false positive rates mean that legitimate users of both groups are locked out equally often, and equal true positive rates mean that both groups' accounts are equally well protected against takeover. Equal precision means that an analyst who sees an alert can trust it equally whichever group it concerns. Calibration means that a score of 0.3 carries the same meaning for everyone, which is what a downstream decision rule such as the cost threshold of Lesson 1.2 assumes.
@@ -53,26 +65,29 @@ Several criteria cannot hold simultaneously except in special cases. The results
 *Predictive parity and equalized odds.* From the confusion matrix of one group, [+@chouldechova2017] derives the identity
 
 \[
-\mathrm{FPR} = \frac{\pi}{1 - \pi} \cdot \frac{1 - \mathrm{PPV}}{\mathrm{PPV}} \cdot (1 - \mathrm{FNR}), \label{eq:chouldechova}
+\begin{aligned}
+\mathrm{FPR} &= \frac{\pi}{1 - \pi} \cdot \frac{1 - \mathrm{PPV}}{\mathrm{PPV}} \\
+&\quad \cdot (1 - \mathrm{FNR}),
+\end{aligned} \label{eq:chouldechova}
 \]
 
-where PPV is precision and FNR = 1 − TPR. If two groups have equal precision and equal false negative rates but different base rates, the right-hand side differs between them, so their false positive rates must differ. With a precision of 0.75 and a false negative rate of 0.2 in both groups, base rates of 3% and 6% force false positive rates of 0.82% and 1.70%. The identity is arithmetic, so it holds for any binary decision; the only escapes are equal base rates or extreme classifiers whose precision is 1 or whose true positive rate is 0.
+where \(\pi\) is the group's base rate, PPV its precision and FNR = 1 − TPR its false negative rate. If two groups have equal precision and equal false negative rates but different base rates, the right-hand side differs between them, so their false positive rates must differ. With a precision of 0.75 and a false negative rate of 0.2 in both groups, base rates of 3% and 6% force false positive rates of 0.82% and 1.70%. The identity is arithmetic, so it holds for any binary decision; the only escapes are equal base rates or extreme classifiers whose precision is 1 or whose true positive rate is 0.
 
 *Calibration and balance.* [+@kleinberg2017] consider risk scores and three conditions: calibration within groups \eqref{eq:calib}; balance for the negative class, meaning equal average scores for the negatives of both groups; and balance for the positive class, meaning equal average scores for the positives. The last two are score-based counterparts of equal false positive and true positive rates. They prove that a way of assigning scores that satisfies all three exists only if perfect prediction is possible (every feature vector determines the class with certainty, so every score can be 0 or 1) or the groups have equal base rates, and that satisfying all three approximately requires the data to be close to one of those two special cases. The result holds however the scores are computed.
 
 *Calibration and one error rate.* [+@pleiss2017] show that calibration is compatible with only a single error constraint, such as equal false negative rates (in their generalized, score-based sense), and that any algorithm achieving calibration together with that relaxation is no better than randomizing a share of the predictions of an existing classifier.
 
-*Demographic parity and equal opportunity can hold together.* Nothing forbids equal alert rates and equal true positive rates at the same time, even with different base rates. The alert rate of group \(g\) is \(\mathrm{TPR}\,\pi_g + \mathrm{FPR}_g(1 - \pi_g)\). Take \(\pi_a = 0.02\), \(\pi_b = 0.06\), a common true positive rate of 0.8 and \(\mathrm{FPR}_a = 0.05\). Group \(a\)'s alert rate is \(0.016 + 0.049 = 0.065\), and group \(b\) has the same alert rate if \(0.048 + \mathrm{FPR}_b \times 0.94 = 0.065\), that is \(\mathrm{FPR}_b = 0.0181\). Both criteria hold. What fails is equalized odds, because the group with more attacks must have fewer false alerts for its alert rate to stay at the common level.
+*Demographic parity and equal opportunity can hold together.* Nothing forbids equal alert rates and equal true positive rates at the same time, even with different base rates. The alert rate of group \(g\) is \(\mathrm{TPR}\,\pi_g + \mathrm{FPR}_g(1 - \pi_g)\). Take \(\pi_a = 0.02\), \(\pi_b = 0.06\), a common true positive rate of 0.8 and \(\mathrm{FPR}_a = 0.05\). Group \(a\)'s alert rate is \(0.016 + 0.049 = 0.065\), and group \(b\) has the same alert rate if \(0.048 + 0.94\,\mathrm{FPR}_b\) equals 0.065, that is \(\mathrm{FPR}_b = 0.0181\). Both criteria hold. What fails is equalized odds, because the group with more attacks must have fewer false alerts for its alert rate to stay at the common level.
 
 The table below collects these statements.
 
-| Pair of criteria | Can both hold when base rates differ? | Source |
+| Pair of criteria | Both hold if base rates differ? | Source |
 |---|---|---|
-| Demographic parity and equal opportunity | Yes, with different false positive rates | Worked example above |
-| Predictive parity and equalized odds | No, unless precision is 1 or the true positive rate is 0 | [+@chouldechova2017], equation \eqref{eq:chouldechova} |
+| Demographic parity and equal opportunity | Yes, with unequal false positive rates | Worked example |
+| Predictive parity and equalized odds | No, unless precision is 1 or TPR is 0 | [+@chouldechova2017], \eqref{eq:chouldechova} |
 | Calibration within groups and both balance conditions | No, unless prediction is perfect | [+@kleinberg2017] |
 | Calibration within groups and one error-rate condition | Yes, but no better than randomizing part of an existing classifier | [+@pleiss2017] |
-| Equalized odds and demographic parity | No, unless the classifier ignores the true class (equal TPR and FPR) | Alert rate formula above |
+| Equalized odds and demographic parity | No, unless TPR = FPR (a chance-level detector) | Alert-rate formula |
 
 The last row follows from the alert-rate formula. If both error rates are equal across groups, the alert rates are \(\mathrm{TPR}\,\pi_g + \mathrm{FPR}(1 - \pi_g)\), which differ when the base rates differ unless \(\mathrm{TPR} = \mathrm{FPR}\), a detector no better than chance.
 
@@ -85,14 +100,14 @@ For group a, true alerts are \(0.8 \times 0.03 = 0.024\) and false alerts \(0.01
 :::
 
 ::: figure u11-precision-base-rate
-Precision as a function of the base rate for a detector whose true positive rate (0.8) and false positive rate (0.01) are the same in every group, computed from Bayes' rule as in Lesson 1.2. Markers show the two groups of the worked example, with base rates of 3% and 6%. Because precision rises with the base rate, equal error rates imply unequal precision whenever base rates differ, which is the content of equation \eqref{eq:chouldechova}.
+Precision as a function of the base rate for a detector whose true positive rate (0.8) and false positive rate (0.01) are the same in every group, computed from Bayes' rule as in Lesson 1.2. Markers show the two groups of the first Check your understanding question above, with base rates of 3% and 6%. Because precision rises with the base rate, equal error rates imply unequal precision whenever base rates differ, which is the content of equation \eqref{eq:chouldechova}.
 :::
 
 The impossibility results do not say that fairness is meaningless or that any choice is as good as any other. They say that a system's designers must choose which property to equalize, given who bears which error, and must report the others.
 
 ## Per-group thresholds
 
-The simplest intervention leaves the model untouched and chooses a separate threshold for each group. [+@hardt2016] showed how to find, among all predictors derived from a score \(R\) and the group attribute \(A\) alone, the one that satisfies equalized odds or equal opportunity with the smallest expected loss. Each group's achievable pairs of false and true positive rates form the region under its ROC curve. Equalized odds requires both groups to operate at the same point, so the feasible points lie in the intersection of the two regions, and the best one lies on the upper-left boundary of that intersection. A point on that boundary may lie strictly below one group's ROC curve, in which case that group's decision must randomize between two thresholds. Equal opportunity constrains only the true positive rate and needs no randomization, just a threshold per group.
+One intervention, post-processing, leaves the model untouched and chooses a separate threshold for each group. [+@hardt2016] showed how to find, among all predictors derived from the score \(S\) and the group attribute \(A\) alone, the one that satisfies equalized odds or equal opportunity with the smallest expected loss. Each group's achievable pairs of false and true positive rates form the convex hull of its ROC curve, which for a concave curve is the region under the curve and above the main diagonal. Equalized odds requires both groups to operate at the same point, so the feasible points lie in the intersection of the two hulls, and the best one lies on the upper-left boundary of that intersection. A point on that boundary may lie strictly below one group's ROC curve, in which case that group's decision must randomize between two thresholds. Equal opportunity constrains only the true positive rate and, when the ROC curves are continuous, needs no randomization, just a threshold per group.
 
 Two cautions apply in security. Per-group thresholds require the group attribute at decision time, which may be unavailable, unreliable or restricted. And thresholds are fitted on past data, so what they equalize on that data need not stay equal later. Lab 11 shows both the mechanism and the second caution on the course dataset. [[fig:u11-roc-sites]] shows the detector's ROC curve for each site and the operating points of three policies.
 
@@ -116,7 +131,7 @@ No criterion holds by construction. A site feature lets the model shift scores b
 
 ## Privacy and fairness
 
-Privacy protections interact with fairness, and the interaction is not benign. [+@bagdasaryan2019] trained models with differentially private stochastic gradient descent (DP-SGD, Lesson 8.3) and found that the accuracy cost of privacy fell mostly on underrepresented classes and subgroups. A gender classifier trained with DP-SGD was much less accurate on Black faces than on white faces, and the gap was larger than without differential privacy. They trace the effect to gradient clipping and noise, which affect rare and complex subgroups disproportionately. Differential privacy is therefore not a fairness intervention; if the original model is unfair, the private model can be more so, and a privacy-preserving pipeline needs its own per-group evaluation.
+Privacy protections interact with fairness, and the interaction is not benign. [+@bagdasaryan2019] trained models with differentially private stochastic gradient descent (DP-SGD, Lesson 8.3) and found that the accuracy cost of privacy fell disproportionately on underrepresented classes and subgroups. A gender classifier trained with DP-SGD was much less accurate on Black faces than on white faces, and the gap was larger than without differential privacy. They trace the effect to gradient clipping and noise, which affect rare and complex subgroups disproportionately. Differential privacy is therefore not a fairness intervention; if the original model is unfair, the private model can be more so, and a privacy-preserving pipeline needs its own per-group evaluation.
 
 A second tension concerns measurement itself. Checking per-group error rates requires knowing who belongs to which group, which may mean processing sensitive personal data that privacy rules restrict. The original AI Act allowed providers of high-risk systems, in Article 10(5), to process special categories of personal data exceptionally and where strictly necessary to detect and correct bias. The 2026 amendment moves that permission into a new Article 4a and extends it, under the same conditions, to deployers of high-risk systems and to providers and deployers of other AI systems and models. The conditions include pseudonymization, strict controls and documentation of access, and deletion once the bias has been corrected [@eu2024; @eu2026]. In security settings that are not covered by such provisions, the group variable available for an audit is often a proxy, such as a site, a business unit or a region, and the audit has to say so.
 

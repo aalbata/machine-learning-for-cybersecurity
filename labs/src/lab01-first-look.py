@@ -1,7 +1,7 @@
 # %% [markdown]
 # # Lab 1. A first look at the network data
 #
-# This lab introduces the dataset used in most of the course and shows, with a real model, why accuracy says little about a detector when attacks are rare. It runs in a few minutes on a laptop CPU.
+# This lab introduces the dataset used in most of the course and shows, with a real model, why accuracy says little about a detector when attacks are rare. It runs in under a minute on a laptop CPU.
 #
 # You will:
 #
@@ -53,6 +53,7 @@ ax = per_day.plot(kind="bar", stacked=True, figsize=(8, 3.2), width=0.85)
 ax.set_xlabel("Day")
 ax.set_ylabel("Attack records")
 ax.set_title("Attack records per day, by family")
+ax.legend(title="attack_type", loc="upper left", bbox_to_anchor=(1.01, 1))
 plt.tight_layout()
 plt.show()
 
@@ -69,7 +70,7 @@ print("attacks it detects: 0")
 # %% [markdown]
 # ## 3. A logistic regression trained on the past and tested on the future
 #
-# We train on days 0 to 9 and test on days 10 to 13, the way a detector is used in practice, learning from the past and judged on what comes next. Unit 2 explains why this split matters. The byte and count features are heavily skewed, so we take their logarithm before scaling them.
+# We train on days 0 to 9 and test on days 10 to 13, the way a detector is used in practice, learning from the past and judged on what comes next. Unit 2 explains why this split matters. The duration, byte, packet and connection-count features (`count` and `srv_count`) are heavily skewed, so we take their logarithm before scaling them.
 
 # %%
 skewed = ["duration", "src_bytes", "dst_bytes", "packets", "count", "srv_count"]
@@ -162,7 +163,7 @@ print(f"days: {flows['day'].min()} to {flows['day'].max()}, from {flows['timesta
 print(f"columns: {flows.shape[1]}")
 
 # %% [markdown]
-# Next, the cells below count the records of each attack family, at each site and on each day it appears.
+# Next, the cell below counts the records of each attack family and gives the first and last day on which it appears, the number of days on which it appears and the share of its records at site B.
 
 # %%
 attacks = flows[flows["label"] == 1]

@@ -11,10 +11,11 @@
 <script>
 MathJax = {
   tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  output: { displayOverflow: "linebreak", linebreaks: { inline: true, width: "100%" } },
   svg: { fontCache: "global" }
 };
 </script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/4.1.3/tex-svg.js"></script>
 </head>
 <body>
 <a class="skip" href="#content">Skip to the content</a>
@@ -32,8 +33,34 @@ MathJax = {
 (b) Compute the gradient with respect to <span class="arithmatex">\(w\)</span> and <span class="arithmatex">\(b\)</span>.
 (c) Take one gradient step with <span class="arithmatex">\(\eta = 0.5\)</span> and check that the loss decreases.</p>
 <details class="answer"><summary>Show the answer</summary><p>(a) The scores <span class="arithmatex">\(wx + b\)</span> are <span class="arithmatex">\(-0.5, 0, 0.5, 1\)</span>, so the probabilities are 0.3775, 0.5, 0.6225 and 0.7311. The log-losses are <span class="arithmatex">\(-\log(1 - 0.3775) = 0.474\)</span>, <span class="arithmatex">\(-\log 0.5 = 0.693\)</span>, <span class="arithmatex">\(-\log 0.6225 = 0.474\)</span> and <span class="arithmatex">\(-\log 0.7311 = 0.313\)</span>, with mean 0.4886. The penalty adds <span class="arithmatex">\(0.1 \times 0.25 = 0.025\)</span>, so the loss is 0.5136.</p>
-<p>(b) The errors <span class="arithmatex">\(p_i - y_i\)</span> are 0.3775, 0.5, <span class="arithmatex">\(-0.3775\)</span> and <span class="arithmatex">\(-0.2689\)</span>. Then <span class="arithmatex">\(\partial L/\partial w = \frac{1}{4}(0.3775 \cdot 1 + 0.5 \cdot 2 - 0.3775 \cdot 3 - 0.2689 \cdot 4) + 2\lambda w = -0.2077 + 0.1 = -0.1077\)</span>, and <span class="arithmatex">\(\partial L/\partial b = \frac{1}{4}(0.3775 + 0.5 - 0.3775 - 0.2689) = 0.0578\)</span>.</p>
-<p>(c) <span class="arithmatex">\(w = 0.5 + 0.5 \times 0.1077 = 0.5539\)</span> and <span class="arithmatex">\(b = -1 - 0.5 \times 0.0578 = -1.0289\)</span>. The new probabilities are 0.3834, 0.5197, 0.6531 and 0.7661, and the penalized loss is 0.5080, lower than 0.5136. The penalty term pulled the step in <span class="arithmatex">\(w\)</span> back. Without it the gradient in <span class="arithmatex">\(w\)</span> would have been <span class="arithmatex">\(-0.2077\)</span> and the step twice as large.</p></details>
+<p>(b) The errors <span class="arithmatex">\(p_i - y_i\)</span> are 0.3775, 0.5, <span class="arithmatex">\(-0.3775\)</span> and <span class="arithmatex">\(-0.2689\)</span>. The partial derivative <span class="arithmatex">\(\partial L/\partial w\)</span> is</p>
+<div class="arithmatex">\[
+\begin{aligned}
+&amp;\tfrac{1}{4}\bigl(0.3775 \cdot 1 + 0.5 \cdot 2 \\
+&amp;\quad - 0.3775 \cdot 3 \\
+&amp;\quad - 0.2689 \cdot 4\bigr) + 2\lambda w \\
+&amp;= -0.2077 + 0.1 \\
+&amp;= -0.1077,
+\end{aligned}
+\]</div>
+<p>and <span class="arithmatex">\(\partial L/\partial b\)</span> is</p>
+<div class="arithmatex">\[
+\begin{aligned}
+&amp;\tfrac{1}{4}(0.3775 + 0.5 \\
+&amp;\quad - 0.3775 - 0.2689) \\
+&amp;= 0.0578.
+\end{aligned}
+\]</div>
+<p>(c) The step gives</p>
+<div class="arithmatex">\[
+\begin{aligned}
+w &amp;= 0.5 + 0.5 \times 0.1077 \\
+&amp;= 0.5539, \\
+b &amp;= -1 - 0.5 \times 0.0578 \\
+&amp;= -1.0289.
+\end{aligned}
+\]</div>
+<p>The new probabilities are 0.3834, 0.5197, 0.6531 and 0.7661, and the penalized loss is 0.5080, lower than 0.5136. The penalty term pulled the step in <span class="arithmatex">\(w\)</span> back. Without it the gradient in <span class="arithmatex">\(w\)</span> would have been <span class="arithmatex">\(-0.2077\)</span> and the step almost twice as large.</p></details>
 
 <h2 id="exercise-2-naive-bayes-for-invoice-fraud">Exercise 2. Naive Bayes for invoice fraud</h2>
 <p>An e-mail filter flags invoice fraud with multinomial naive Bayes. In training, 20% of e-mails are fraudulent. Fraudulent e-mails contain 2,000 tokens in total and legitimate ones 8,000, over a vocabulary of 1,000 tokens. A new e-mail contains the tokens <code>invoice</code>, <code>urgent</code> and <code>meeting</code>, which occur 40, 30 and 2 times in the fraudulent training e-mails and 10, 20 and 60 times in the legitimate ones.</p>
@@ -41,7 +68,14 @@ MathJax = {
 (b) Compute the posterior probability of fraud.
 (c) Which token pulls the decision toward legitimate, and by how much?</p>
 <details class="answer"><summary>Show the answer</summary><p>(a) With the Laplace-smoothed estimate of Lesson 3.2, the fraud-class probabilities are <span class="arithmatex">\(41/3{,}000 = 0.01367\)</span>, <span class="arithmatex">\(31/3{,}000 = 0.01033\)</span> and <span class="arithmatex">\(3/3{,}000 = 0.001\)</span>, and the legitimate-class probabilities are <span class="arithmatex">\(11/9{,}000 = 0.00122\)</span>, <span class="arithmatex">\(21/9{,}000 = 0.00233\)</span> and <span class="arithmatex">\(61/9{,}000 = 0.00678\)</span>. The ratios are 11.18, 4.43 and 0.148.</p>
-<p>(b) The prior odds are <span class="arithmatex">\(0.2/0.8 = 0.25\)</span>. The posterior odds are <span class="arithmatex">\(0.25 \times 11.18 \times 4.43 \times 0.148 \approx 1.83\)</span>, so the probability of fraud is <span class="arithmatex">\(1.83/2.83 \approx 0.646\)</span>.</p>
+<p>(b) The prior odds are <span class="arithmatex">\(0.2/0.8 = 0.25\)</span>, and the posterior odds are</p>
+<div class="arithmatex">\[
+\begin{aligned}
+&amp;0.25 \times 11.18 \times 4.43 \\
+&amp;\qquad \times 0.148 \approx 1.83,
+\end{aligned}
+\]</div>
+<p>so the probability of fraud is <span class="arithmatex">\(1.83/2.83 \approx 0.65\)</span>.</p>
 <p>(c) <code>meeting</code>, which multiplies the odds by 0.148, roughly dividing them by seven. Without it the odds would be <span class="arithmatex">\(0.25 \times 11.18 \times 4.43 = 12.4\)</span>, a probability of 0.925. An attacker who knows that the filter treats <code>meeting</code> as evidence of legitimacy can add it to a fraudulent message, which is why the words a text model trusts deserve inspection.</p></details>
 
 <h2 id="exercise-3-margins-and-hinge-losses">Exercise 3. Margins and hinge losses</h2>
@@ -50,22 +84,32 @@ MathJax = {
 <thead>
 <tr>
 <th>Point</th>
-<th>(2, 1)</th>
-<th>(1, 0)</th>
-<th>(1.5, 1.5)</th>
-<th>(0, 0)</th>
-<th>(1, 1.5)</th>
-<th>(1, 0.5)</th>
+<th>Label</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Label</td>
+<td>(2, 1)</td>
 <td>+1</td>
+</tr>
+<tr>
+<td>(1, 0)</td>
 <td>+1</td>
+</tr>
+<tr>
+<td>(1.5, 1.5)</td>
 <td>+1</td>
+</tr>
+<tr>
+<td>(0, 0)</td>
 <td>−1</td>
+</tr>
+<tr>
+<td>(1, 1.5)</td>
 <td>−1</td>
+</tr>
+<tr>
+<td>(1, 0.5)</td>
 <td>−1</td>
 </tr>
 </tbody>
@@ -78,13 +122,13 @@ MathJax = {
 <p>(c) Points (1, 0) and (0, 0) lie exactly on the margin (<span class="arithmatex">\(yf = 1\)</span>). Points (1.5, 1.5) and (1, 1.5) are inside the margin but on the correct side (<span class="arithmatex">\(0 &lt; yf &lt; 1\)</span>). Point (1, 0.5) is misclassified (<span class="arithmatex">\(yf &lt; 0\)</span>). If these <span class="arithmatex">\(\mathbf{w}\)</span> and <span class="arithmatex">\(b\)</span> solved the soft-margin problem, the support vectors would be among the five points on or inside the margin (the three strictly inside it certainly), and point (2, 1), beyond the margin, would not affect the solution. Whether they are optimal for some <span class="arithmatex">\(C\)</span> is a separate question; the exercise only evaluates them.</p></details>
 
 <h2 id="exercise-4-choosing-a-split">Exercise 4. Choosing a split</h2>
-<p>A tree node holds 200 connections, 40 of them attacks. Three candidate splits, given in the table below, are available.</p>
+<p>A tree node holds 200 connections, 40 of them attacks. Three candidate splits are available. The table below gives, for each split, the number of records in each child and, in parentheses, the number of attacks among them.</p>
 <table>
 <thead>
 <tr>
 <th>Split</th>
-<th>Left: records (attacks)</th>
-<th>Right: records (attacks)</th>
+<th>Left child</th>
+<th>Right child</th>
 </tr>
 </thead>
 <tbody>
@@ -107,7 +151,15 @@ MathJax = {
 </table>
 <p>(a) Compute the decrease in Gini impurity and the information gain of each split.
 (b) Which split is chosen, and why does the hour split hardly help?</p>
-<details class="answer"><summary>Show the answer</summary><p>(a) The parent has <span class="arithmatex">\(p = 0.2\)</span>, Gini 0.32 and entropy 0.722 bits. For <code>failed_logins</code> the children have Gini 0.131 and 0.124 and entropy 0.368 and 0.353, so the Gini decrease is <span class="arithmatex">\(0.32 - (170 \times 0.131 + 30 \times 0.124)/200 = 0.190\)</span> and the gain is 0.356 bits. For <code>dst_host_count</code> the children have Gini 0.231 and 0.480 and entropy 0.567 and 0.971, a decrease of 0.027 and a gain of 0.054 bits. For the hour the children have Gini 0.299 and 0.349 and entropy 0.687 and 0.769, a decrease of 0.0008 and a gain of 0.002 bits.</p>
+<details class="answer"><summary>Show the answer</summary><p>(a) The parent has <span class="arithmatex">\(p = 0.2\)</span>, Gini 0.32 and entropy 0.722 bits. For <code>failed_logins</code> the children have Gini 0.131 and 0.124 and entropy 0.368 and 0.353, so the Gini decrease is</p>
+<div class="arithmatex">\[
+\begin{aligned}
+&amp;0.32 - \frac{170 \times 0.131}{200} \\
+&amp;\qquad - \frac{30 \times 0.124}{200} \\
+&amp;= 0.190,
+\end{aligned}
+\]</div>
+<p>and the gain is 0.356 bits. For <code>dst_host_count</code> the children have Gini 0.231 and 0.480 and entropy 0.567 and 0.971, a decrease of 0.027 and a gain of 0.054 bits. For the hour the children have Gini 0.299 and 0.349 and entropy 0.687 and 0.769, a decrease of 0.0008 and a gain of 0.002 bits.</p>
 <p>(b) The split on <code>failed_logins</code> wins under both criteria, because its right child is almost pure (28 of 30 are attacks) and its left child is purer than the parent. The hour split leaves attack shares of 0.18 and 0.23, both close to the parent's 0.2, so it carries almost no information about the label.</p></details>
 
 <h2 id="exercise-5-one-stage-of-gradient-boosting">Exercise 5. One stage of gradient boosting</h2>
@@ -115,24 +167,28 @@ MathJax = {
 <p>(a) What is the initial score <span class="arithmatex">\(F_0\)</span>, and what are the gradients <span class="arithmatex">\(g_i\)</span> and second derivatives <span class="arithmatex">\(h_i\)</span>?
 (b) Compute the leaf values <span class="arithmatex">\(w^* = -\sum g_i/(\sum h_i + \lambda)\)</span> of Lesson 3.3 with <span class="arithmatex">\(\lambda = 0\)</span> and with <span class="arithmatex">\(\lambda = 1\)</span>.
 (c) With <span class="arithmatex">\(\lambda = 1\)</span> and a learning rate of 0.1, what are the new probabilities?</p>
-<details class="answer"><summary>Show the answer</summary><p>(a) Half the labels are 1, so <span class="arithmatex">\(F_0 = \log(0.5/0.5) = 0\)</span> and every <span class="arithmatex">\(p_i = 0.5\)</span>. The gradients <span class="arithmatex">\(g_i = p_i - y_i\)</span> are <span class="arithmatex">\(-0.5, -0.5, 0.5, 0.5, 0.5, -0.5\)</span>, and <span class="arithmatex">\(h_i = 0.25\)</span> for all records.</p>
+<details class="answer"><summary>Show the answer</summary><p>(a) Half the labels are 1, so <span class="arithmatex">\(F_0 = \log(0.5/0.5) = 0\)</span> and every <span class="arithmatex">\(p_i = 0.5\)</span>. The gradients <span class="arithmatex">\(g_i = p_i - y_i\)</span> are <span class="arithmatex">\(-0.5\)</span>, <span class="arithmatex">\(-0.5\)</span>, 0.5, 0.5, 0.5 and <span class="arithmatex">\(-0.5\)</span>, and <span class="arithmatex">\(h_i = 0.25\)</span> for all records.</p>
 <p>(b) The left leaf has <span class="arithmatex">\(\sum g = -0.5\)</span> and <span class="arithmatex">\(\sum h = 0.75\)</span>, so <span class="arithmatex">\(w^* = 0.5/0.75 = 0.667\)</span> with <span class="arithmatex">\(\lambda = 0\)</span> and <span class="arithmatex">\(0.5/1.75 = 0.286\)</span> with <span class="arithmatex">\(\lambda = 1\)</span>. The right leaf has <span class="arithmatex">\(\sum g = 0.5\)</span>, giving <span class="arithmatex">\(-0.667\)</span> and <span class="arithmatex">\(-0.286\)</span>.</p>
 <p>(c) The left records move to <span class="arithmatex">\(F_1 = 0.0286\)</span>, <span class="arithmatex">\(p = 0.507\)</span>, and the right records to <span class="arithmatex">\(F_1 = -0.0286\)</span>, <span class="arithmatex">\(p = 0.493\)</span>. The step is small by design. Many such steps, each fitted to the current gradients of the whole ensemble, add up to the final model, and the penalty <span class="arithmatex">\(\lambda\)</span> and learning rate keep any single tree from dominating.</p></details>
 
 <h2 id="exercise-6-choosing-tree-depth-without-looking-at-the-test-days">Exercise 6. Choosing tree depth without looking at the test days</h2>
-<p>Lab 3a selects nothing on validation data; its depth sweep is evaluated on the test days. Add a cell that trains decision trees of depths 1 to 20 on days 0 to 7, selects the depth with the best AP on days 8 and 9, retrains a tree of that depth on days 0 to 9, and reports its test AP. Compare the selected depth with the depth that maximizes the test curve.</p>
-<details class="answer"><summary>Show the answer</summary><p>One solution, which reuses <code>train</code>, <code>test</code>, <code>prep</code>, <code>ytr</code> and <code>yte</code> from the lab. The preprocessing <code>prep</code> was fitted on days 0 to 9; for a tree this does not matter, because log transforms, scaling and one-hot encoding do not change which splits are possible (Lesson 2.1).</p>
+<p>Lab 3a sets no validation days aside; its depth sweep is evaluated on the test days. Add a cell that trains decision trees of depths 1 to 20 on days 0 to 7, selects the depth with the best AP on days 8 and 9, retrains a tree of that depth on days 0 to 9, and reports its test AP. Compare the selected depth with the depth that maximizes the test curve.</p>
+<details class="answer"><summary>Show the answer</summary><p>One solution, which reuses <code>train</code>, <code>prep</code>, <code>Xtr</code>, <code>ytr</code>, <code>Xte</code>, <code>yte</code> and <code>best_depth</code> from the lab, together with its imports; run it after the depth-sweep cell. The preprocessing <code>prep</code> was fitted on days 0 to 9; for a tree this does not matter, because the log transform and the scaling are increasing in each feature and leave the possible splits unchanged (Lesson 2.1), and the one-hot encoder finds no category in days 8 and 9 that is absent from days 0 to 7.</p>
 <div class="code"><pre><span></span><code><span class="n">early</span> <span class="o">=</span> <span class="n">train</span><span class="p">[</span><span class="n">train</span><span class="p">[</span><span class="s2">"day"</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="mi">7</span><span class="p">]</span>
 <span class="n">valid</span> <span class="o">=</span> <span class="n">train</span><span class="p">[</span><span class="n">train</span><span class="p">[</span><span class="s2">"day"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">([</span><span class="mi">8</span><span class="p">,</span> <span class="mi">9</span><span class="p">])]</span>
 <span class="n">Xe</span><span class="p">,</span> <span class="n">Xv</span> <span class="o">=</span> <span class="n">prep</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">early</span><span class="p">),</span> <span class="n">prep</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">valid</span><span class="p">)</span>
 <span class="n">val_ap</span> <span class="o">=</span> <span class="p">{}</span>
 <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">21</span><span class="p">):</span>
-    <span class="n">tree</span> <span class="o">=</span> <span class="n">DecisionTreeClassifier</span><span class="p">(</span><span class="n">max_depth</span><span class="o">=</span><span class="n">d</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">Xe</span><span class="p">,</span> <span class="n">early</span><span class="p">[</span><span class="s2">"label"</span><span class="p">])</span>
-    <span class="n">val_ap</span><span class="p">[</span><span class="n">d</span><span class="p">]</span> <span class="o">=</span> <span class="n">average_precision_score</span><span class="p">(</span><span class="n">valid</span><span class="p">[</span><span class="s2">"label"</span><span class="p">],</span> <span class="n">tree</span><span class="o">.</span><span class="n">predict_proba</span><span class="p">(</span><span class="n">Xv</span><span class="p">)[:,</span> <span class="mi">1</span><span class="p">])</span>
+    <span class="n">tree</span> <span class="o">=</span> <span class="n">DecisionTreeClassifier</span><span class="p">(</span><span class="n">max_depth</span><span class="o">=</span><span class="n">d</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">tree</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">Xe</span><span class="p">,</span> <span class="n">early</span><span class="p">[</span><span class="s2">"label"</span><span class="p">])</span>
+    <span class="n">val_ap</span><span class="p">[</span><span class="n">d</span><span class="p">]</span> <span class="o">=</span> <span class="n">average_precision_score</span><span class="p">(</span>
+        <span class="n">valid</span><span class="p">[</span><span class="s2">"label"</span><span class="p">],</span> <span class="n">tree</span><span class="o">.</span><span class="n">predict_proba</span><span class="p">(</span><span class="n">Xv</span><span class="p">)[:,</span> <span class="mi">1</span><span class="p">])</span>
 <span class="n">chosen</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">val_ap</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">val_ap</span><span class="o">.</span><span class="n">get</span><span class="p">)</span>
-<span class="n">final</span> <span class="o">=</span> <span class="n">DecisionTreeClassifier</span><span class="p">(</span><span class="n">max_depth</span><span class="o">=</span><span class="n">chosen</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">Xtr</span><span class="p">,</span> <span class="n">ytr</span><span class="p">)</span>
+<span class="n">final</span> <span class="o">=</span> <span class="n">DecisionTreeClassifier</span><span class="p">(</span><span class="n">max_depth</span><span class="o">=</span><span class="n">chosen</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<span class="n">final</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">Xtr</span><span class="p">,</span> <span class="n">ytr</span><span class="p">)</span>
+<span class="n">test_ap</span> <span class="o">=</span> <span class="n">average_precision_score</span><span class="p">(</span><span class="n">yte</span><span class="p">,</span> <span class="n">final</span><span class="o">.</span><span class="n">predict_proba</span><span class="p">(</span><span class="n">Xte</span><span class="p">)[:,</span> <span class="mi">1</span><span class="p">])</span>
 <span class="nb">print</span><span class="p">(</span><span class="s2">"depth chosen on days 8 and 9:"</span><span class="p">,</span> <span class="n">chosen</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">"its test AP:"</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">average_precision_score</span><span class="p">(</span><span class="n">yte</span><span class="p">,</span> <span class="n">final</span><span class="o">.</span><span class="n">predict_proba</span><span class="p">(</span><span class="n">Xte</span><span class="p">)[:,</span> <span class="mi">1</span><span class="p">]),</span> <span class="mi">3</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"its test AP:"</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">test_ap</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
 <span class="nb">print</span><span class="p">(</span><span class="s2">"depth with the best test AP in the sweep:"</span><span class="p">,</span> <span class="n">best_depth</span><span class="p">)</span>
 </code></pre></div>
 
@@ -140,7 +196,7 @@ MathJax = {
 
 <h2 id="exercise-7-choosing-a-model-for-a-streaming-detector">Exercise 7. Choosing a model for a streaming detector</h2>
 <p>An Internet service provider wants to score 50,000 flow records per second at a peering point, retrain every night on the previous week's labeled flows (about 10 million records with 40 numeric and categorical features), and give analysts a reason for each alert. Compare logistic regression trained by SGD, an RBF SVM, k-NN, and histogram gradient boosting for this task.</p>
-<details class="answer"><summary>Show the answer</summary><p>k-NN is the weakest fit. Every prediction searches the stored training set, so scoring 50,000 records per second against ten million stored records needs approximate search and much memory, and its distances depend on careful scaling. An RBF SVM has training cost that grows between quadratically and cubically with the number of records, which makes nightly training on ten million records impractical without approximations, and its prediction cost grows with the number of support vectors. Logistic regression trained by SGD scales easily to the data and the rate, can be updated incrementally, and its coefficients give a simple per-alert explanation (each feature's contribution to the log-odds is its coefficient times its standardized value); its weakness is that it cannot represent interactions unless they are engineered as features. Histogram gradient boosting trains on millions of records in reasonable time, predicts quickly (a few hundred shallow trees), handles missing values and mixed features, and usually ranks better on tabular data of this kind (Lesson 3.3); per-alert explanations need an attribution method such as SHAP values. A reasonable plan is to deploy gradient boosting, keep logistic regression as a baseline and fallback, and evaluate both on a time-ordered split with an alert budget before choosing.</p></details>
+<details class="answer"><summary>Show the answer</summary><p>k-NN is the weakest fit. Every prediction searches the stored training set, so scoring 50,000 records per second against ten million stored records needs approximate search and much memory, and its distances depend on careful scaling. An RBF SVM has training cost that grows between quadratically and cubically with the number of records, which makes nightly training on ten million records impractical without approximations, and its prediction cost grows with the number of support vectors. Logistic regression trained by SGD scales easily to the data and the rate, can be updated incrementally, and its coefficients give a simple per-alert explanation (each feature's contribution to the log-odds is its coefficient times its standardized value); its weakness is that it cannot represent interactions unless they are engineered as features. Histogram gradient boosting trains on millions of records in reasonable time, predicts quickly (a few hundred shallow trees), handles missing values and mixed features, and usually ranks better on tabular data of this kind (Lesson 3.3); per-alert explanations need an attribution method such as SHAP values. A reasonable plan is to evaluate gradient boosting and logistic regression on a time-ordered split with an alert budget, deploy gradient boosting if it is better there, and keep logistic regression as a baseline and fallback.</p></details>
 
 <nav class="pager" aria-label="Course pages"><a href="../index.html">Contents</a>
 <a href="../unit-03/lab03-phishing-urls.html" rel="prev">Previous: Lab 3b. Detecting phishing URLs from their text</a>

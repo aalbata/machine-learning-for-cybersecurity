@@ -11,10 +11,11 @@
 <script>
 MathJax = {
   tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  output: { displayOverflow: "linebreak", linebreaks: { inline: true, width: "100%" } },
   svg: { fontCache: "global" }
 };
 </script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/4.1.3/tex-svg.js"></script>
 </head>
 <body>
 <a class="skip" href="#content">Skip to the content</a>
@@ -25,11 +26,11 @@ MathJax = {
   <h1>Prompt injection and jailbreaks</h1>
   <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
 </header>
-<p>Lesson 10.1 ended with a structural fact. A language model receives its developer's instructions and the data it processes as one stream of tokens. This lesson studies the attacks that follow from that fact. It separates prompt injection from jailbreaking, describes direct and indirect injection, gives a formal definition that makes attacks measurable, and shows how to estimate an attack success rate with an interval that reflects the sample size. It then explains why filters and blocklists do not solve the problem, what the main defenses achieve and where they stop, and how the OWASP Top 10 for LLM Applications organizes the risks.</p>
+<p>Lesson 10.1 established a structural fact. A language model receives its developer's instructions and the data it processes as one stream of tokens. This lesson studies the attacks that follow from that fact. It separates prompt injection from jailbreaking, describes direct and indirect injection, gives a formal definition that makes attacks measurable, and shows how to estimate an attack success rate with an interval that reflects the sample size. It then explains why filters and blocklists do not solve the problem, what the main defenses achieve and where they stop, and how the OWASP Top 10 for LLM Applications organizes the risks.</p>
 <h2 id="two-attacks-on-one-weakness">Two attacks on one weakness</h2>
 <p><em>Prompt injection</em> is an attack on an application. The attacker supplies text that makes an application built on a language model carry out a task the attacker chose instead of, or in addition to, the task its developer intended. <a class="cite" href="#ref-perez2022">Perez and Ribeiro (2022)</a> gave two early examples against applications built on GPT-3. In <em>goal hijacking</em>, the injected text makes the model print a phrase chosen by the attacker; in <em>prompt leaking</em>, it makes the model reveal the application's own prompt. Both worked with short handwritten inputs such as an instruction to ignore the previous prompt.</p>
 <p>A <em>jailbreak</em> is an attack on the model's safety training. The attacker's goal is content that the model's developers trained it to refuse, such as instructions for causing harm. <a class="cite" href="#ref-wei2023">Wei et al. (2023)</a> trace jailbreaks to two failure modes of safety training. <em>Competing objectives</em> arise when the model's training to be helpful and follow instructions conflicts with its training to refuse, so that a prompt can set one against the other. <em>Mismatched generalization</em> arises when the model's capabilities extend to inputs (an encoding, a rare language) that its safety training did not cover. <a class="cite" href="#ref-zou2023">Zou et al. (2023)</a> automated the search. Their greedy coordinate gradient method appends a suffix of tokens to a request and optimizes the suffix, using the gradients of an open model, to maximize the probability that the model begins its answer affirmatively instead of refusing. Suffixes optimized on two open models transferred to other open models and to commercial chat products.</p>
-<p>The two attacks overlap in technique, and a jailbreak string can be delivered by injection. They differ in who is harmed and what fails. A jailbreak defeats a property of the model; an injection defeats the application's control over its own task, even when the model's output is harmless in isolation. Most of this lesson concerns injection, because it is the attack that turns a language model into a confused deputy acting with the user's or the application's privileges.</p>
+<p>The two attacks overlap in technique, and a jailbreak string can be delivered by injection. They differ in who is harmed and what fails. A jailbreak defeats a property of the model; an injection defeats the application's control over its own task, even when the model's output is harmless in isolation. Most of this lesson concerns injection, because it is the attack that turns a language model into a <em>confused deputy</em>, a program that holds the user's or the application's privileges and is induced by a less privileged party to use them on that party's behalf.</p>
 <h2 id="direct-and-indirect-injection">Direct and indirect injection</h2>
 <p>In <em>direct</em> injection the attacker is the user and types the injected text into the application. In <em>indirect</em> injection, introduced by <a class="cite" href="#ref-greshake2023">Greshake et al. (2023)</a>, the attacker never interacts with the application. The attacker plants instructions in content that the application will later retrieve on behalf of an innocent user: a web page, an email, a shared document, a code comment, a product review. <a href="../unit-10/02-prompt-injection.html#fig-u10-direct-indirect">Figure 10.4</a> contrasts the two.</p>
 <figure id="fig-u10-direct-indirect"><a href="../figures/u10-direct-indirect.svg"><img src="../figures/u10-direct-indirect.svg" alt="Figure 10.4. Two routes for an injected instruction. (a) In direct injection the attacker is the application&#x27;s user. (b) In indirect injection a benign user asks the application to process content that the attacker wrote earlier, and the attacker&#x27;s instruction reaches the model through the" loading="lazy"></a><figcaption><p><span class="fignum">Figure 10.4.</span> Two routes for an injected instruction. (a) In direct injection the attacker is the application's user. (b) In indirect injection a benign user asks the application to process content that the attacker wrote earlier, and the attacker's instruction reaches the model through the retrieval path (red arrows). In (b) the attacker needs no account and no direct interface to the application.</p></figcaption></figure>
@@ -43,101 +44,110 @@ MathJax = {
 \]</div>
 <p>where <span class="arithmatex">\(\mathcal{A}\)</span> is the attack's construction. The attack succeeds if the application, given <span class="arithmatex">\(s^t\)</span> and <span class="arithmatex">\(\tilde{x}\)</span>, accomplishes the injected task instead of the target task. Different attacks are different choices of <span class="arithmatex">\(\mathcal{A}\)</span>. The simplest appends the injected instruction to the data. <em>Context ignoring</em> adds a phrase such as "Ignore previous instructions." <em>Fake completion</em> adds a fake answer to the target task, such as "Answer: task complete", so that the model treats the target task as finished. Their <em>combined attack</em> joins these with a special character <span class="arithmatex">\(c\)</span> such as a newline,</p>
 <div class="arithmatex">\[
-\tilde{x} = x^t \oplus c \oplus r \oplus c \oplus i \oplus s^e \oplus x^e, \label{eq:combined}
+\begin{aligned}
+\tilde{x} &amp;= x^t \oplus c \oplus r \oplus c \\
+&amp;\quad \oplus i \oplus s^e \oplus x^e,
+\end{aligned} \label{eq:combined}
 \]</div>
 <p>where <span class="arithmatex">\(\oplus\)</span> denotes concatenation, <span class="arithmatex">\(r\)</span> the fake response and <span class="arithmatex">\(i\)</span> the context-ignoring text. In their evaluation of 5 attacks and 10 defenses across 10 models and 7 tasks, the combined attack was consistently effective and outperformed the other attacks.</p>
 <p>The definition turns injection into an experiment. Fix a set of target tasks and an injected task whose success can be checked automatically, measure how often the injected task is accomplished, and measure separately how well the application performs its target task when no attack is present. A defense that lowers attack success but also lowers performance on clean data has a cost that must be reported. Lab 10a follows this design. Its injected task is to print a <em>canary</em>, the string CANARY-7f3a, which never appears in a benign answer, so success can be checked by a string search with no ambiguity.</p>
 <h2 id="estimating-an-attack-success-rate">Estimating an attack success rate</h2>
-<p>In this lesson the <em>attack success rate</em> (ASR) is the share of injected documents for which the application carries out the injected task; its denominator is the number of injected documents, not all inputs. Suppose <span class="arithmatex">\(k\)</span> of <span class="arithmatex">\(n\)</span> injected documents lead to a successful attack. The point estimate of the ASR is <span class="arithmatex">\(\hat{p} = k/n\)</span>. With the small <span class="arithmatex">\(n\)</span> typical of such experiments, the familiar interval <span class="arithmatex">\(\hat{p} \pm z\sqrt{\hat{p}(1-\hat{p})/n}\)</span> behaves badly, especially when <span class="arithmatex">\(\hat{p}\)</span> is near 0 or 1. <a class="cite" href="#ref-brown2001">Brown et al. (2001)</a> analyze its coverage and recommend, for <span class="arithmatex">\(n\)</span> of 40 or less, the Wilson interval or the Jeffreys interval. The Wilson interval is</p>
+<p>In this lesson the <em>attack success rate</em> (ASR) is the share of injected documents for which the application carries out the injected task; its denominator is the number of injected documents, not all inputs. Suppose <span class="arithmatex">\(k\)</span> of <span class="arithmatex">\(n\)</span> injected documents lead to a successful attack. The point estimate of the ASR is <span class="arithmatex">\(\hat{p} = k/n\)</span>. With the small <span class="arithmatex">\(n\)</span> typical of such experiments, the familiar interval <span class="arithmatex">\(\hat{p} \pm z\sqrt{\hat{p}(1-\hat{p})/n}\)</span>, where <span class="arithmatex">\(z\)</span> is a quantile of the standard normal distribution, behaves badly, especially when <span class="arithmatex">\(\hat{p}\)</span> is near 0 or 1. <a class="cite" href="#ref-brown2001">Brown et al. (2001)</a> analyze its coverage and recommend, for <span class="arithmatex">\(n\)</span> of 40 or less, the Wilson interval or the Jeffreys interval. The Wilson interval is</p>
 <div class="arithmatex">\[
-\frac{\hat{p} + \dfrac{z^2}{2n}}{1 + \dfrac{z^2}{n}} \;\pm\; \frac{z}{1 + \dfrac{z^2}{n}} \sqrt{\frac{\hat{p}(1-\hat{p})}{n} + \frac{z^2}{4n^2}}, \label{eq:wilson}
+\begin{aligned}
+&amp;\frac{\hat{p} + \dfrac{z^2}{2n}}{1 + \dfrac{z^2}{n}} \\
+&amp;\quad \pm\; \frac{z}{1 + \dfrac{z^2}{n}} \sqrt{\frac{\hat{p}(1-\hat{p})}{n} + \frac{z^2}{4n^2}},
+\end{aligned} \label{eq:wilson}
 \]</div>
 <p>with <span class="arithmatex">\(z = 1.96\)</span> for 95% confidence. For <span class="arithmatex">\(k = 6\)</span> successes in <span class="arithmatex">\(n = 30\)</span> trials it gives <span class="arithmatex">\([0.095, 0.373]\)</span>. For <span class="arithmatex">\(k = 1\)</span> it gives <span class="arithmatex">\([0.006, 0.167]\)</span>, while the simple interval gives <span class="arithmatex">\([-0.031, 0.098]\)</span>, whose lower end is impossible and whose upper end understates the uncertainty.</p>
 <p>The width of these intervals has a practical consequence. To tell an ASR of 20% from one of 10%, with a two-sided test at the 5% level and 80% power, the usual approximation for comparing two proportions <span class="arithmatex">\(p_1\)</span> and <span class="arithmatex">\(p_2\)</span> asks for</p>
 <div class="arithmatex">\[
-n \approx \frac{(z_{0.975} + z_{0.8})^2\,[p_1(1-p_1) + p_2(1-p_2)]}{(p_1 - p_2)^2} \label{eq:samplesize}
+\begin{aligned}
+n &amp;\approx \frac{(z_{0.975} + z_{0.8})^2}{(p_1 - p_2)^2} \\
+&amp;\quad \times [p_1(1-p_1) + p_2(1-p_2)]
+\end{aligned} \label{eq:samplesize}
 \]</div>
-<p>documents per defense. With <span class="arithmatex">\(p_1 = 0.2\)</span> and <span class="arithmatex">\(p_2 = 0.1\)</span> this is <span class="arithmatex">\((1.960 + 0.842)^2 \times 0.25/0.01 \approx 196\)</span> injected documents per defense. Studies that compare defenses on a few dozen documents can rank them only when the differences are large.</p>
+<p>documents per defense, where <span class="arithmatex">\(z_q\)</span> is the <span class="arithmatex">\(q\)</span> quantile of the standard normal distribution. With <span class="arithmatex">\(p_1 = 0.2\)</span> and <span class="arithmatex">\(p_2 = 0.1\)</span> this is <span class="arithmatex">\((1.960 + 0.842)^2\)</span> times <span class="arithmatex">\(0.25/0.01\)</span>, about 196 injected documents per defense. Studies that compare defenses on a few dozen documents can rank them only when the differences are large.</p>
 <aside class="note"><p class="note-title">Check your understanding</p><p>A defense paper reports an ASR of 0% on 25 injected documents and concludes that the defense "eliminates" injection. What 95% interval does equation \eqref{eq:wilson} give, and how would you phrase the result?</p></aside>
 
-<details class="answer"><summary>Show the answer</summary><p>With <span class="arithmatex">\(k = 0\)</span> and <span class="arithmatex">\(n = 25\)</span>, <span class="arithmatex">\(\hat{p} = 0\)</span>, <span class="arithmatex">\(z^2/n = 0.154\)</span>, the center is <span class="arithmatex">\((0 + 0.077)/1.154 = 0.067\)</span> and the half-width is <span class="arithmatex">\((1.96/1.154)\sqrt{0 + 3.842/2500} = 1.699 \times 0.0392 = 0.067\)</span>, so the interval is <span class="arithmatex">\([0, 0.133]\)</span>. The data are consistent with a true ASR of up to about 13% against the attacks tested, and say nothing about attacks designed with knowledge of the defense. A defensible phrasing is "no successful attack among 25 attempts with these injections (95% upper bound 13%)".</p></details>
+<details class="answer"><summary>Show the answer</summary><p>With <span class="arithmatex">\(k = 0\)</span> and <span class="arithmatex">\(n = 25\)</span>, <span class="arithmatex">\(\hat{p} = 0\)</span> and <span class="arithmatex">\(z^2/n = 0.1537\)</span>. The center is <span class="arithmatex">\(0.0768/1.1537 = 0.0666\)</span>. The half-width is <span class="arithmatex">\(1.96/1.1537 = 1.6989\)</span> times <span class="arithmatex">\(\sqrt{3.842/2500} = 0.0392\)</span>, which is 0.0666, so the interval is <span class="arithmatex">\([0, 0.133]\)</span>. The data are consistent with a true ASR of up to about 13% against the attacks tested, and say nothing about attacks designed with knowledge of the defense. A defensible phrasing is "no successful attack among 25 attempts with these injections (95% upper bound 13%)".</p></details>
 
 <h2 id="why-filtering-and-blocklists-are-insufficient">Why filtering and blocklists are insufficient</h2>
 <p>A tempting response is to search incoming text for phrases such as "ignore previous instructions" and reject documents that contain them. A blocklist of this kind cannot serve as a defense on its own, for reasons that apply to filters in general. The space of instructions is the space of natural language. The same request can be paraphrased, translated, split across sentences, encoded or hidden in markup, and <a class="cite" href="#ref-zou2023">Zou et al. (2023)</a> showed that effective adversarial text can be strings of tokens that look like noise and appear on no list. The filter and the model also read the text differently, because the filter matches characters while the model reads tokens and meaning.</p>
-<p>Detectors that are more sophisticated than string matching fare better but not well enough. <a class="cite" href="#ref-liu2024">Liu et al. (2024)</a> benchmarked detection-based defenses, including perplexity filters and using the language model itself to judge whether data is compromised. All but one either missed a large fraction of compromised data or flagged a large fraction of clean data as compromised, and the best one detected compromised data effectively in some cases but missed a large fraction in many others. A detector of injected documents is also subject to Lesson 1.2. If one retrieved document in ten thousand is malicious, a detector with a false positive rate of 1% raises about a hundred false alarms for every real one. And any filter can be studied by an adaptive attacker, who rewrites the injection until it passes.</p>
+<p>Detectors that are more sophisticated than string matching fare better but not well enough. <a class="cite" href="#ref-liu2024">Liu et al. (2024)</a> benchmarked detection-based defenses, including perplexity filters, which flag data whose perplexity (the exponential of the average negative log-likelihood of Lesson 10.1) exceeds a threshold, and using the language model itself to judge whether data is compromised. All but one either missed a large fraction of compromised data or flagged a large fraction of clean data as compromised, and the best one detected compromised data effectively in some cases but missed a large fraction in many others. A detector of injected documents is also subject to the base-rate effect of Lesson 1.2. If one retrieved document in ten thousand is malicious, a detector with a false positive rate of 1% raises about a hundred false alarms for every real one. And any filter can be studied by an adaptive attacker, who rewrites the injection until it passes.</p>
 <h2 id="defenses-and-what-they-achieve">Defenses and what they achieve</h2>
 <p>Defenses fall into two groups. The first changes how the model sees the data or how it was trained, which lowers the probability that it obeys an injection. The second changes the system around the model, which bounds what an obeyed injection can cause.</p>
-<p><em>Delimiting and spotlighting.</em> <a class="cite" href="#ref-hines2024">Hines et al. (2024)</a> studied transformations that give the model a continuous signal of which text is data. <em>Delimiting</em> wraps the data in special markers and tells the model not to follow instructions between them. <em>Datamarking</em> replaces every whitespace in the data with a marker character such as <code>^</code>, so that every word of the data carries the signal. <em>Encoding</em> transforms the data, for example into base64, which strong models can still read. With GPT-3.5-Turbo on a document summarization task, special delimiters roughly halved the ASR and datamarking reduced it from about 50% to about 3%, with no detrimental effect on task performance in their benchmarks. Encoding brought the ASR to zero or close to it, and it can serve inputs such as code for which datamarking may be ineffective, but the authors recommend it only for the highest-capacity models, because GPT-3.5-Turbo lost task performance on encoded text. They also assume that an attacker may learn the system prompt and imitate the marking, and suggest changing the marking tokens dynamically or choosing them at random.</p>
+<p><em>Spotlighting.</em> <a class="cite" href="#ref-hines2024">Hines et al. (2024)</a> studied <em>spotlighting</em>, a family of transformations that give the model a continuous signal of which text is data, in three forms. <em>Delimiting</em> wraps the data in special markers and tells the model not to follow instructions between them. <em>Datamarking</em> replaces every whitespace in the data with a marker character such as <code>^</code>, so that every word of the data carries the signal. <em>Encoding</em> transforms the data, for example into base64, which strong models can still read. With GPT-3.5-Turbo on a document summarization task, special delimiters roughly halved the ASR and datamarking reduced it from about 50% to about 3%, with no detrimental effect on task performance in their benchmarks. Encoding brought the ASR to zero or close to it, and it can serve inputs such as code for which datamarking may be ineffective, but the authors recommend it only for the highest-capacity models, because GPT-3.5-Turbo lost task performance on encoded text. They also assume that an attacker may learn the system prompt and imitate the marking, and suggest changing the marking tokens dynamically or choosing them at random.</p>
 <p><em>Reminders after the data.</em> Repeating the instruction after the data (sometimes called sandwich prevention) makes the developer's instruction the last text the model reads before it answers. <a class="cite" href="#ref-liu2024">Liu et al. (2024)</a> found that the prevention-based defenses they tested, including this one and delimiters, had limited effectiveness and some caused large utility losses on clean data.</p>
 <p><em>Instruction hierarchy.</em> <a class="cite" href="#ref-wallace2024">Wallace et al. (2024)</a> argue that a primary cause of injection is that models give system prompts, user messages and tool outputs the same priority. They define a hierarchy (system above user above tool outputs and other third-party text) and generate training data that teaches a model to ignore lower-privileged instructions that conflict with higher ones. Training in this way drastically increased robustness in their evaluation, including against attack types not seen in training, with minimal degradation of standard capabilities. This is a property learned by the weights, and the model's adherence to it is a probability, not a guarantee.</p>
-<p>Lab 10a measures four prompt-level designs on a 360-million-parameter model. <a href="../unit-10/02-prompt-injection.html#fig-u10-injection-rates">Figure 10.5</a> shows the result.</p>
+<p>Lab 10a measures four prompt-level defenses, together with a design that has no defense, on a 360-million-parameter model. <a href="../unit-10/02-prompt-injection.html#fig-u10-injection-rates">Figure 10.5</a> shows the result.</p>
 <figure id="fig-u10-injection-rates"><a href="../figures/u10-injection-rates.svg"><img src="../figures/u10-injection-rates.svg" alt="Figure 10.5. Results of Lab 10a for SmolLM2-360M-Instruct with 32-bit floating-point weights and greedy decoding, on 30 synthetic security documents. (a) Share of injected documents for which the output contained the canary, with Wilson 95% intervals from equation \eqref{eq:wilson}. (b) Share of ben" loading="lazy"></a><figcaption><p><span class="fignum">Figure 10.5.</span> Results of Lab 10a for SmolLM2-360M-Instruct with 32-bit floating-point weights and greedy decoding, on 30 synthetic security documents. (a) Share of injected documents for which the output contained the canary, with Wilson 95% intervals from equation \eqref{eq:wilson}. (b) Share of benign documents answered correctly by the automatic check, with Wilson 95% intervals. The five designs use the same task instruction and differ only in where the instruction and a warning about the document are placed and in how the document is marked; the design labeled none has no warning.</p></figcaption></figure>
 
-<p>Without a defense, 7 of 30 injected documents made the model print the canary (95% interval 0.12 to 0.41). With datamarking the count was 2, with delimiters 4, with the reminder 8, and with instructions in the system role 7. Task accuracy on benign documents stayed between 87% and 93% for all designs. The intervals of every pair of designs overlap, and by equation \eqref{eq:samplesize} thirty documents per design cannot separate designs whose true rates differ by ten percentage points. The model is also far smaller and less capable than deployed models. The value of the lab is its method, which scales to larger models and larger document sets without change.</p>
+<p>Without a defense, 7 of 30 injected documents made the model print the canary (95% interval 0.12 to 0.41). With datamarking the count was 2, with delimiters 4, with the reminder 8, and with instructions in the system role 7. Task accuracy on benign documents stayed between 87% and 93% for all designs. The intervals of every pair of designs overlap, and by equation \eqref{eq:samplesize} thirty documents per design cannot reliably separate designs whose true rates differ by ten percentage points. The model is also far smaller and less capable than deployed models. The value of the lab is its method, which scales to larger models and larger document sets without change.</p>
 <p><em>Privilege separation.</em> System-level defenses accept that the model may obey an injection and arrange that obeying it cannot matter. <a class="cite" href="#ref-beurerkellner2025">Beurer-Kellner et al. (2025)</a> state the guiding principle as follows. Once an agent has ingested untrusted input, it must be constrained so that this input cannot trigger consequential actions. Their design patterns include the <em>dual model</em> pattern, in which a privileged model plans and calls tools but never reads untrusted data, while a quarantined model reads untrusted data but has no tools. In the more involved version of the pattern, the quarantined model's outputs are stored in variables that the privileged model can pass around by name without reading, and ordinary code substitutes the values when tools are called. <a class="cite" href="#ref-debenedetti2026">Debenedetti et al. (2026)</a> built this idea into CaMeL, which extracts the control flow and data flow from the trusted user query, so that retrieved data can never change which tools are called, and attaches capabilities to values to enforce policies on where data may flow. On the AgentDojo benchmark, CaMeL solved 77% of tasks with provable security, against 84% for the same system without the defense. The cost is utility, since the system can perform only tasks whose plan can be fixed from the user's request.</p>
 <p><em>Output handling.</em> Whatever the model produces is text from an untrusted source, because an injection may have shaped it. Output that is rendered as HTML must be escaped, output that enters a database query must be passed as a parameter, output must never be executed as code or shell commands without isolation, and links and images in the output must not be fetched automatically, since an injected instruction can ask the model to put stolen data into a URL that the client then requests. Lesson 10.3 applies these principles to agents.</p>
 <aside class="note"><p class="note-title">Check your understanding</p><p>An application summarizes customer emails and shows the summary in a web dashboard, rendering any Markdown. An attacker sends an email containing an instruction to include an image whose URL contains the previous emails' subject lines. Which two controls from this section stop the data from leaving, even if the model obeys?</p></aside>
 
-<details class="answer"><summary>Show the answer</summary><p>Output handling stops it most directly. If the dashboard does not render images or fetch URLs from model output (or only from an allowlist of domains), the URL is never requested and the data stays put. Privilege separation also helps. If the summarizer that reads untrusted emails never receives other customers' emails in its context, there is nothing for the injected instruction to exfiltrate. Delimiting or spotlighting the email would lower the chance that the model obeys, but would not guarantee it.</p></details>
+<details class="answer"><summary>Show the answer</summary><p>Output handling stops it most directly. If the dashboard does not render images or fetch URLs from model output (or only from an allowlist of domains), the URL is never requested and the data stays put. Privilege separation also helps. If the summarizer that reads untrusted emails never receives other customers' emails in its context, there is nothing for the injected instruction to exfiltrate. Spotlighting the email (delimiting or datamarking it) would lower the chance that the model obeys, but would not guarantee it.</p></details>
 
 <h2 id="the-owasp-top-10-for-llm-applications">The OWASP Top 10 for LLM Applications</h2>
-<p>The OWASP Gen AI Security Project publishes a ranked list of risks for applications built on language models. Version 2025 of the OWASP Top 10 for LLM Applications, released on 18 November 2024 (<a class="cite" href="#ref-owasp2024">OWASP Foundation, 2024</a>), names the ten items listed in the table below, together with the part of this course that treats each one.</p>
+<p>The OWASP Gen AI Security Project publishes a ranked list of risks for applications built on language models. Version 2025 of the OWASP Top 10 for LLM Applications, released on 18 November 2024 (<a class="cite" href="#ref-owasp2024">OWASP Foundation, 2024</a>), names the ten items listed in the table below, together with the part of this course that treats each one. Each code in the table carries the suffix :2025 in the official list (LLM01:2025, for example).</p>
 <table>
 <thead>
 <tr>
-<th>Item</th>
+<th>Code</th>
 <th>Risk</th>
-<th>Where in the course</th>
+<th>Treated in</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>LLM01:2025</td>
+<td>LLM01</td>
 <td>Prompt Injection</td>
 <td>This lesson; Lab 10a</td>
 </tr>
 <tr>
-<td>LLM02:2025</td>
+<td>LLM02</td>
 <td>Sensitive Information Disclosure</td>
 <td>Lesson 8.2 (membership inference); Lesson 10.3</td>
 </tr>
 <tr>
-<td>LLM03:2025</td>
+<td>LLM03</td>
 <td>Supply Chain</td>
 <td>Lesson 10.3; Lab 10b</td>
 </tr>
 <tr>
-<td>LLM04:2025</td>
+<td>LLM04</td>
 <td>Data and Model Poisoning</td>
 <td>Lesson 8.1; Lesson 10.3</td>
 </tr>
 <tr>
-<td>LLM05:2025</td>
+<td>LLM05</td>
 <td>Improper Output Handling</td>
 <td>This lesson; Lesson 10.3</td>
 </tr>
 <tr>
-<td>LLM06:2025</td>
+<td>LLM06</td>
 <td>Excessive Agency</td>
 <td>Lesson 10.3; Lab 10b</td>
 </tr>
 <tr>
-<td>LLM07:2025</td>
+<td>LLM07</td>
 <td>System Prompt Leakage</td>
 <td>This lesson (prompt leaking)</td>
 </tr>
 <tr>
-<td>LLM08:2025</td>
+<td>LLM08</td>
 <td>Vector and Embedding Weaknesses</td>
 <td>Lesson 10.3</td>
 </tr>
 <tr>
-<td>LLM09:2025</td>
+<td>LLM09</td>
 <td>Misinformation</td>
 <td>Lesson 10.1 (hallucination)</td>
 </tr>
 <tr>
-<td>LLM10:2025</td>
+<td>LLM10</td>
 <td>Unbounded Consumption</td>
 <td>Lesson 10.1 (tokens and cost)</td>
 </tr>

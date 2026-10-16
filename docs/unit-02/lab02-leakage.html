@@ -11,10 +11,11 @@
 <script>
 MathJax = {
   tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  output: { displayOverflow: "linebreak", linebreaks: { inline: true, width: "100%" } },
   svg: { fontCache: "global" }
 };
 </script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/4.1.3/tex-svg.js"></script>
 </head>
 <body>
 <a class="skip" href="#content">Skip to the content</a>
@@ -42,7 +43,7 @@ if &quot;google.colab&quot; in sys.modules:
 <li>choose a threshold from an alert budget of 20 alerts per day;</li>
 <li>check whether the predicted probabilities are calibrated.</li>
 </ol>
-<p>The data is synthetic (see Lesson 1.3). Where a result depends on a random seed, the lab repeats it with five seeds and reports the mean and the standard deviation.</p>
+<p>The data is synthetic (see Lesson 1.3). Most comparisons that depend on a random seed are repeated with five seeds and reported as the mean and the standard deviation. The cells that use a single gradient boosting model train it with seed 0.</p>
 <pre class="nbcode"><code>import os
 import warnings
 
@@ -124,7 +125,7 @@ for name, df in [(&quot;random_raw&quot;, flows), (&quot;random_dedup&quot;, ded
 </pre>
 <pre class="nbout">random_dedup  lr: AP 0.685 +/- 0.007
 </pre>
-<p>The two settings use different test sets, so their difference mixes two effects, copies of test records that sit in the training set, and the different composition of the test sets. The next cell isolates the first effect. It keeps one deduplicated test set and trains twice, once on clean training data and once after adding the twins of test records that a raw random split would have put in training (each with probability 0.7, the training share).</p>
+<p>The two settings use different test sets, so their difference mixes the effect of copies of test records that sit in the training set with the effect of the different composition of the test sets. The next cell isolates the first effect. It keeps one deduplicated test set and trains twice, once on clean training data and once after adding the twins of test records that a raw random split would have put in training (each with probability 0.7, the training share).</p>
 <pre class="nbcode"><code>twin_count = flows.groupby(list(flows.columns)).size().rename(&quot;copies&quot;).reset_index()
 dedup_c = dedup.merge(twin_count, on=list(flows.columns), how=&quot;left&quot;)
 twin_gain = {&quot;hgb&quot;: [], &quot;lr&quot;: []}
@@ -197,7 +198,7 @@ temporal      hgb: AP 0.654 +/- 0.015
 temporal      lr: AP 0.519 +/- 0.000
 </pre>
 <p>Host A010 runs the IT team's authorized vulnerability scanner. When a grouped split puts it in the test set, the model has never been told that scanning from this host is benign, and the cell shows how many of its records land among the 100 highest-scored test records. Removing the records of A010 from that test set gives a score in line with the other seeds, so this one host accounts for the low value. A random split hides this because some of the scanner's records are always in training. The spread across seeds of the grouped split is itself a finding, since the score depends on which hosts are held out.</p>
-<p>The temporal split is harder for a second reason. The <code>c2beacon</code> family appears only from day 10. The next cell scores the temporal model without those records. Note that the base rate changes too, and AP depends on the base rate (Lesson 2.3), so the two AP values are not a clean comparison.</p>
+<p>The temporal split is harder for a different reason. The <code>c2beacon</code> family appears only from day 10. The next cell scores the temporal model without those records. Note that the base rate changes too, and AP depends on the base rate (Lesson 2.3), so the two AP values are not a clean comparison.</p>
 <pre class="nbcode"><code>hgb_temporal = make_model(&quot;hgb&quot;, seed=0).fit(train, train[&quot;label&quot;])
 score = hgb_temporal.predict_proba(test)[:, 1]
 known = (test[&quot;attack_type&quot;] != &quot;c2beacon&quot;).to_numpy()
@@ -220,7 +221,7 @@ for kind in [&quot;hgb&quot;, &quot;lr&quot;]:
 <pre class="nbout">temporal lr with ticket_opened: AP 0.861 +/- 0.000 (without: 0.519)
 </pre>
 <h2 id="4-preprocessing-fitted-on-all-the-data">4. Preprocessing fitted on all the data</h2>
-<p>First an unsupervised step. The scalers and the one-hot encoder are fitted on all 14 days, test days included, and the logistic regression is then trained on days 0 to 9 as before.</p>
+<p>The first experiment concerns an unsupervised step. The scalers and the one-hot encoder are fitted on all 14 days, test days included, and the logistic regression is then trained on days 0 to 9 as before.</p>
 <pre class="nbcode"><code>prep_all = preprocessor().fit(dedup)
 lr_all = LogisticRegression(max_iter=3000).fit(prep_all.transform(train), train[&quot;label&quot;])
 ap_scaler_all = average_precision_score(test[&quot;label&quot;], lr_all.predict_proba(prep_all.transform(test))[:, 1])
@@ -228,17 +229,16 @@ ap_scaler_pipe = ap_split[(&quot;temporal&quot;, &quot;lr&quot;)][0]
 print(f&quot;scaler fitted inside the pipeline (training days only): AP {ap_scaler_pipe:.4f}&quot;)
 print(f&quot;scaler fitted on all days:                          AP {ap_scaler_all:.4f}&quot;)
 print(f&quot;difference: {ap_scaler_all - ap_scaler_pipe:+.4f}&quot;)</code></pre>
-<pre class="nbout">scaler fitted inside the pipeline (training days only): AP 0.5194</pre>
-<pre class="nbout">
+<pre class="nbout">scaler fitted inside the pipeline (training days only): AP 0.5194
 scaler fitted on all days:                          AP 0.5198
 difference: +0.0004
 </pre>
-<p>The difference is tiny. A scaler learns only a mean and a standard deviation per column, which 10,000 extra rows barely move, and a shift or rescaling of a feature changes a logistic regression only through its penalty. The rule still holds, because other steps learn far more from the data. A supervised step, one that uses the labels, can leak a great deal.</p>
+<p>The difference is tiny. A scaler learns only a mean and a standard deviation per column, which the 10,495 rows of the test days barely move, and a shift or rescaling of a feature changes a logistic regression only through its penalty. The rule still holds, because other steps learn far more from the data. A supervised step, one that uses the labels, can leak a great deal.</p>
 <p>To show this, we add a synthetic identifier column <code>conn_id</code> with 2,000 random values that carry no information about the label (think of a connection or flow identifier) and target-encode it in three ways:</p>
 <ul>
-<li>naive: the smoothed mean label of each identifier, computed on the training rows and applied to those same rows (<code>TargetEncoder.fit</code> followed by <code>transform</code>);</li>
-<li>cross-fitted: scikit-learn's <code>TargetEncoder</code>, whose <code>fit_transform</code> encodes each training row with statistics from the other folds;</li>
-<li>naive on all days: the smoothed mean label of each identifier computed on all 14 days, test days included, which is what happens when the encoding is done before the split.</li>
+<li>the naive encoding uses the smoothed mean label of each identifier, computed on the training rows and applied to those same rows (<code>TargetEncoder.fit</code> followed by <code>transform</code>);</li>
+<li>the cross-fitted encoding uses scikit-learn's <code>TargetEncoder</code>, whose <code>fit_transform</code> encodes each training row with statistics from the other folds;</li>
+<li>the naive encoding on all days uses the smoothed mean label of each identifier computed on all 14 days, test days included, which is what happens when the encoding is done before the split.</li>
 </ul>
 <pre class="nbcode"><code>rng = np.random.default_rng(0)
 conn_id = rng.integers(0, 2000, len(dedup)).astype(str)
@@ -276,7 +276,7 @@ conn_id naive on all days    AP 0.751 +/- 0.013
 </pre>
 <p>The naive encoding gives every training row a value computed partly from its own label. With about 13 rows per identifier, that value separates attacks from normal records in training, the model relies on it, and on the test days, where the column carries no information, the detector falls apart. Cross-fitting removes the effect, because the model learns that the column is useless and ignores it. When the naive encoding is computed before the split, the test rows are encoded with their own labels as well, and the same useless column now raises the test score above the leakage-free one. Nothing about the detector improved; the score measures the leak.</p>
 <h2 id="5-roc-and-precision-recall-curves-for-the-temporal-split">5. ROC and precision-recall curves for the temporal split</h2>
-<p>The rest of the lab uses the gradient boosting model trained on days 0 to 9 with seed 0 (<code>hgb_temporal</code> above), and a logistic regression trained the same way.</p>
+<p>This section and the first cell of Section 6 use the gradient boosting model trained on days 0 to 9 with seed 0 (<code>hgb_temporal</code> above), and this section also uses a logistic regression trained the same way. The second cell of Section 6 and Section 7 train new models on days 0 to 7.</p>
 <pre class="nbcode"><code>lr_temporal = make_model(&quot;lr&quot;).fit(train, train[&quot;label&quot;])
 scores = {&quot;hgb&quot;: score, &quot;lr&quot;: lr_temporal.predict_proba(test)[:, 1]}
 prevalence_test = float(yte.mean())
@@ -337,7 +337,7 @@ for fam in [&quot;bruteforce&quot;, &quot;c2beacon&quot;, &quot;dos&quot;, &quot
   exfil       recall 0.00
   scan        recall 0.34
 </pre>
-<p>In practice the threshold must be set before the test days. The next cell trains on days 0 to 7, sets the threshold so that days 8 and 9 produce 20 alerts per day, and then applies that fixed threshold to days 10 to 13.</p>
+<p>In practice the threshold must be set before the test days. The next cell trains on days 0 to 7, sets the threshold so that days 8 and 9 together produce 40 alerts, 20 per day on average, and then applies that fixed threshold to days 10 to 13.</p>
 <pre class="nbcode"><code>early = dedup[dedup[&quot;day&quot;] &lt;= 7]
 valid = dedup[dedup[&quot;day&quot;].isin([8, 9])]
 hgb_early = make_model(&quot;hgb&quot;, seed=0).fit(early, early[&quot;label&quot;])
@@ -360,7 +360,7 @@ alerts on the test days by family: {&#x27;scan&#x27;: 53, &#x27;dos&#x27;: 43, &
 </pre>
 <p>The fixed threshold does not keep to the budget on the test days. The precision printed above is 1, so every alert is an attack, and the overrun is caused by attacks that score above the threshold, most of all the denial-of-service burst on day 11, and not by benign traffic. A threshold fixes a score, not a number of alerts, and the number of records above it changes from day to day with the volume of attacks and of attack-like benign traffic. Monitoring the daily alert count is part of operating a detector.</p>
 <h2 id="7-calibration">7. Calibration</h2>
-<p>A model is calibrated if, among records given probability <span class="arithmatex">\(p\)</span>, a share of about <span class="arithmatex">\(p\)</span> are attacks. We train three logistic regressions on days 0 to 7: one plain, one with <code>class_weight="balanced"</code>, and the balanced one recalibrated on days 8 and 9 with isotonic regression and with Platt (sigmoid) scaling. Calibration is then measured on days 10 to 13.</p>
+<p>A model is calibrated if, among records given probability <span class="arithmatex">\(p\)</span>, a share of about <span class="arithmatex">\(p\)</span> are attacks. We train two logistic regressions on days 0 to 7, one plain and one with <code>class_weight="balanced"</code>, and recalibrate the balanced one on days 8 and 9 with isotonic regression and with Platt (sigmoid) scaling, which gives four models. Calibration is then measured on days 10 to 13.</p>
 <pre class="nbcode"><code>lr_plain = make_model(&quot;lr&quot;).fit(early, early[&quot;label&quot;])
 lr_bal = make_pipeline(preprocessor(), LogisticRegression(max_iter=3000, class_weight=&quot;balanced&quot;)).fit(early, early[&quot;label&quot;])
 iso = CalibratedClassifierCV(FrozenEstimator(lr_bal), method=&quot;isotonic&quot;).fit(valid, valid[&quot;label&quot;])
@@ -389,7 +389,7 @@ balanced + Platt     mean predicted 0.016  Brier 0.0300  AP 0.490
 actual share of attacks on the test days: 0.041
 </pre>
 <img class="nbimg" src="img/lab02-leakage-2.png" alt="Plot produced by the cell above" loading="lazy">
-<p>Balanced class weights make the model act as if attacks were as common as normal records, so its probabilities are too high. Compare its mean predicted probability with the actual share of attacks printed on the last line. Recalibration on days 8 and 9 brings the mean prediction down to about the base rate of those days, which is lower than that of the test days. Platt scaling is a monotone map, so it leaves the ranking and the AP unchanged. Isotonic regression is a step function, which merges many scores into ties, and here that costs AP. None of the curves is perfect on the test days, because those days contain an attack family that was absent from both the training and the calibration days.</p>
+<p>Balanced class weights make the model act as if attacks were as common as normal records, so its probabilities are too high. Compare its mean predicted probability with the actual share of attacks printed on the last line. Recalibration on days 8 and 9 brings the mean prediction down to about the base rate of those days, which is lower than that of the test days. Platt scaling is a monotone map, so it leaves the ranking and the AP unchanged. Isotonic regression is a step function, which merges many scores into ties, and here that costs AP. None of the curves is perfect on the test days. The <code>c2beacon</code> family, absent from both the training and the calibration days, accounts for part of this, since almost all of its records fall in the lowest bin and raise the share of attacks there. The higher bins, which contain almost no beacons, also deviate from the diagonal, so a calibration fitted on days 8 and 9 does not carry over exactly to the test days.</p>
 <h2 id="try-this">Try this</h2>
 <ul>
 <li>Change <code>test_size</code> in the grouped split to 0.5. Predict whether the spread across seeds grows or shrinks, then check.</li>

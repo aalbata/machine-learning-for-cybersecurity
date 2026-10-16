@@ -11,10 +11,11 @@
 <script>
 MathJax = {
   tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  output: { displayOverflow: "linebreak", linebreaks: { inline: true, width: "100%" } },
   svg: { fontCache: "global" }
 };
 </script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/4.1.3/tex-svg.js"></script>
 </head>
 <body>
 <a class="skip" href="#content">Skip to the content</a>
@@ -37,9 +38,9 @@ if &quot;google.colab&quot; in sys.modules:
 <li>split a pool of images at random into members (used for training) and non-members;</li>
 <li>train a small network until it overfits and run a loss-threshold membership inference attack, reporting the area under the ROC curve (AUC) and the true positive rate at false positive rates of 1% and 0.1%;</li>
 <li>run a stronger attack that calibrates each example's score with reference models;</li>
-<li>train the same network with DP-SGD, written out by hand, at three noise levels, compute the privacy parameter <span class="arithmatex">\(\epsilon\)</span> with the accountant from the Opacus library, and measure test accuracy and both attacks again.</li>
+<li>train the same network with DP-SGD, written out by hand, at three noise levels, compute the privacy parameter <span class="arithmatex">\(\epsilon\)</span> with the Rényi differential privacy accountant (<code>RDPAccountant</code>) of the Opacus library, and measure test accuracy and both attacks again.</li>
 </ol>
-<p>The first cell installs Opacus if it is missing (it is not preinstalled on Colab). Opacus is used only for privacy accounting.</p>
+<p>The next cell installs Opacus if it is missing (it is not preinstalled on Colab). Opacus is used only for privacy accounting.</p>
 <pre class="nbcode"><code>try:
     import opacus  # noqa: F401
 except ImportError:
@@ -195,7 +196,7 @@ cal_ci = intervals(cal_score, member)
 show(&quot;calibrated attack&quot;, cal_attack, cal_ci)
 print(f&quot;minutes so far: {(time.time() - t_start) / 60:.1f}&quot;)</code></pre>
 <pre class="nbout">calibrated attack: AUC 0.633 [0.616, 0.650], TPR at 1% FPR 0.0720 [0.0555, 0.0906], TPR at 0.1% FPR 0.0130 [0.0030, 0.0530]
-minutes so far: 0.8
+minutes so far: 1.1
 </pre>
 <pre class="nbcode"><code>fig, ax = plt.subplots(figsize=(5, 4.2))
 ax.plot(loss_attack[&quot;fpr&quot;], loss_attack[&quot;tpr&quot;], label=f&quot;loss threshold (AUC {loss_attack[&#x27;auc&#x27;]:.2f})&quot;)
@@ -212,7 +213,7 @@ plt.show()</code></pre>
 <img class="nbimg" src="img/lab08-privacy-1.png" alt="Plot produced by the cell above" loading="lazy">
 <p>On log axes, the region that matters (false positive rates of 1% and below) is visible. On linear axes, both curves would look close to the diagonal. With 2,000 or so non-members, a false positive rate of 0.1% corresponds to about two non-members, so the numbers at that rate are noisy, which is why their intervals printed above are wide. A reliable measurement at a false positive rate of 0.1% needs many thousands of non-members.</p>
 <h2 id="4-dp-sgd-by-hand">4. DP-SGD by hand</h2>
-<p>DP-SGD (Abadi et al., 2016) changes one step of ordinary minibatch training. Each example's gradient is clipped to Euclidean norm at most <span class="arithmatex">\(C\)</span>, the clipped gradients are summed, Gaussian noise with standard deviation <span class="arithmatex">\(\sigma C\)</span> is added to the sum, and the result is divided by the expected batch size. The batch is formed by Poisson sampling, each example joining independently with probability <span class="arithmatex">\(q\)</span>, which is what the privacy accountant assumes.</p>
+<p>DP-SGD (Abadi et al., 2016) changes one step of ordinary minibatch training. Each example's gradient is clipped to Euclidean norm at most <span class="arithmatex">\(C\)</span>, the clipped gradients are summed, Gaussian noise with standard deviation <span class="arithmatex">\(\sigma C\)</span> is added to the sum, where <span class="arithmatex">\(\sigma\)</span> is the noise multiplier, and the result is divided by the expected batch size. The batch is formed by Poisson sampling, each example joining independently with probability <span class="arithmatex">\(q\)</span>, which is what the privacy accountant assumes.</p>
 <p>Per-example gradients are cheap for a network made of dense layers. For a layer with input <span class="arithmatex">\(a\)</span> and gradient <span class="arithmatex">\(u\)</span> with respect to its output, the per-example weight gradient is the outer product <span class="arithmatex">\(a\,u^\top\)</span>, whose Frobenius norm is <span class="arithmatex">\(\lVert a\rVert\,\lVert u\rVert\)</span>. The function below uses this to compute every example's full gradient norm without forming the gradients, and then forms only the clipped sum.</p>
 <pre class="nbcode"><code>class DPMLP:
     &quot;&quot;&quot;The same one-hidden-layer network, with weights held as plain tensors.&quot;&quot;&quot;
@@ -316,7 +317,7 @@ print(f&quot;minutes so far: {(time.time() - t_start) / 60:.1f}&quot;)</code></p
 <pre class="nbout">sigma 3.0: epsilon 1.27, test accuracy 0.586
   loss-threshold attack: AUC 0.519 [0.502, 0.538], TPR at 1% FPR 0.0135 [0.0080, 0.0200], TPR at 0.1% FPR 0.0010 [0.0000, 0.0040]
   calibrated attack: AUC 0.516 [0.498, 0.534], TPR at 1% FPR 0.0090 [0.0050, 0.0190], TPR at 0.1% FPR 0.0005 [0.0000, 0.0025]
-minutes so far: 2.5
+minutes so far: 3.3
 </pre>
 <p>For an <span class="arithmatex">\((\epsilon, \delta)\)</span>-differentially private training algorithm, no attack can have a true positive rate above <span class="arithmatex">\(e^{\epsilon}\cdot\mathrm{FPR} + \delta\)</span> in the game where each candidate record is included at random (Lesson 8.3). The next cell evaluates that ceiling at the two false positive rates. When <span class="arithmatex">\(\epsilon\)</span> is large the ceiling exceeds 1 and says nothing; when <span class="arithmatex">\(\epsilon\)</span> is small it is a real guarantee that holds for every attack, including attacks not yet invented.</p>
 <pre class="nbcode"><code>for sigma in (0.6, 1.0, 3.0):
@@ -344,18 +345,20 @@ eps_list = [runs[s][&quot;eps&quot;] for s in (0.6, 1.0, 3.0)]
 axes[1].plot(eps_list, [runs[s][&quot;acc_test&quot;] for s in (0.6, 1.0, 3.0)], &quot;o-&quot;)
 axes[1].axhline(runs[0.0][&quot;acc_test&quot;], ls=&quot;--&quot;, color=&quot;gray&quot;, label=&quot;same training without noise&quot;)
 axes[1].set_xscale(&quot;log&quot;)
+axes[1].set_xticks(eps_list, [f&quot;{e:.2f}&quot; for e in eps_list])
+axes[1].xaxis.set_minor_formatter(plt.NullFormatter())
 axes[1].set_xlabel(&quot;Privacy parameter ϵ (δ = 1e-5)&quot;)
 axes[1].set_ylabel(&quot;Test accuracy&quot;)
 axes[1].legend()
 plt.tight_layout()
 plt.show()</code></pre>
 <img class="nbimg" src="img/lab08-privacy-2.png" alt="Plot produced by the cell above" loading="lazy">
-<p>A smaller <span class="arithmatex">\(\epsilon\)</span> costs test accuracy. The reference without noise shows how much of the drop in attack success comes from the training procedure itself (clipping and a short schedule) rather than from the noise, since a model trained this way memorizes less than the overfit target of Section 2. At a 1% false positive rate, compare each interval of the calibrated attack with the chance rate of 0.01. The intervals of the three noisy models contain it, and the interval of the model without noise lies above it. The AUC tells a different story at the two larger values of <span class="arithmatex">\(\epsilon\)</span>, where its interval stays above 0.5, so the noise removed the confident identifications that this attack can make but not all of the leakage on average. Only the noisy models carry a guarantee, and only the smallest <span class="arithmatex">\(\epsilon\)</span> gives a ceiling tight enough to mean something at a 1% false positive rate.</p>
+<p>A smaller <span class="arithmatex">\(\epsilon\)</span> costs test accuracy. The reference without noise shows how much of the drop in attack success comes from the training procedure itself (clipping and a short schedule) rather than from the noise, since a model trained this way memorizes less than the overfit target of Section 2. At a 1% false positive rate, compare each interval of the calibrated attack with the chance rate of 0.01. The intervals of the three noisy models contain it, and the interval of the model without noise lies above it. The calibrated attack's AUC tells a different story at the two larger values of <span class="arithmatex">\(\epsilon\)</span>, where its interval stays above 0.5, so the noise removed the confident identifications that this attack can make but not all of the leakage on average. The loss-threshold attack's AUC interval lies above 0.5 at all three noise levels, including the smallest <span class="arithmatex">\(\epsilon\)</span>. Only the noisy models carry a guarantee, and only the smallest <span class="arithmatex">\(\epsilon\)</span> gives a ceiling tight enough to mean something at a 1% false positive rate.</p>
 <h2 id="try-this">Try this</h2>
 <ul>
 <li>Double the number of training steps of DP-SGD. Predict what happens to <span class="arithmatex">\(\epsilon\)</span> and to test accuracy before you run it.</li>
 <li>Shrink the pool to 2,000 images. The target model overfits more; check whether both attacks get stronger.</li>
-<li>Replace the clipping norm <span class="arithmatex">\(C = 1\)</span> by <span class="arithmatex">\(C = 0.1\)</span> at <span class="arithmatex">\(\sigma = 1\)</span>. The value of <span class="arithmatex">\(\epsilon\)</span> does not change, because it depends only on the noise multiplier, the sampling rate and the number of steps. What happens to accuracy?</li>
+<li>Replace the clipping norm <span class="arithmatex">\(C = 1\)</span> by <span class="arithmatex">\(C = 0.1\)</span> at <span class="arithmatex">\(\sigma = 1\)</span>. The value of <span class="arithmatex">\(\epsilon\)</span> does not change, because for a fixed <span class="arithmatex">\(\delta\)</span> it depends only on the noise multiplier <span class="arithmatex">\(\sigma\)</span>, the sampling rate <span class="arithmatex">\(q\)</span> and the number of steps. What happens to accuracy?</li>
 </ul>
 <h2 id="results-summary">Results summary</h2>
 <p>These are the numbers quoted in the lesson text.</p>
@@ -441,7 +444,7 @@ dp_steps             300
 dp_epochs            15.0
 dp_clip              1.0
 dp_delta             1e-05
-minutes_total        2.46400359471639
+minutes_total        3.2869449694951376
 loss_auc_lo          0.5528409944602487
 loss_auc_hi          0.5888872972218243
 loss_tpr_1_lo        0.0015007503751875938

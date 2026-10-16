@@ -1,6 +1,6 @@
 # Securing retrieval, agents and the model supply chain
 
-Lesson 10.2 concluded that a language model cannot be relied on to ignore instructions in its input, and that the guarantees have to come from the system around it. This lesson builds that system. It starts with retrieval-augmented generation, the most common way to give a model access to an organization's documents, and its attack surface. It then turns to agents, models that call tools, where an injected instruction can become an action, and to the controls that limit what such an action can do. It ends with the model files themselves, which can carry code, backdoors or a false history.
+Lesson 10.2 concluded that a language model cannot be relied on to ignore instructions in its input, and that the guarantees have to come from the system around it. This lesson builds that system. It starts with retrieval-augmented generation, a common way to give a model access to an organization's documents, and its attack surface. It then turns to agents, models that call tools, where an injected instruction can become an action, and to the controls that limit what such an action can do. It ends with the model files themselves, which can carry code, backdoors or a false history.
 
 ## Retrieval-augmented generation
 
@@ -10,7 +10,7 @@ A model's parameters hold what it learned during training and nothing newer. *Re
 p(z \mid x) \propto \exp\!\left(d(z)^\top q(x)\right), \label{eq:retriever}
 \]
 
-so retrieving the \(k\) best documents means finding the \(k\) largest inner products, a maximum inner product search that can be approximated in sublinear time. The retrieved passages are pasted into the model's context together with the question. Many deployed systems keep this structure, often with a general-purpose embedding model and cosine similarity in place of the trained encoders.
+so retrieving the \(k\) best documents means finding the \(k\) largest inner products, a maximum inner product search that can be approximated in sublinear time. The retrieved passages are pasted into the model's context together with the question. Many deployed systems keep this structure, often with a general-purpose embedding model in place of the trained encoders and with cosine similarity (the inner product divided by the product of the two vectors' lengths) in place of the raw inner product.
 
 Retrieval ranks documents by how close their embeddings are to the query's, and an attacker who can add a document to the collection can write one that is close. Take a query embedding \(q = (0.6, 0.8)\) and three documents with embeddings \(d_1 = (0.8, 0.6)\), a relevant page, \(d_2 = (0, 1)\), a loosely related one, and \(d_3 = (0.62, 0.78)\), a page the attacker wrote by restating the expected question. The inner products are \(0.96\), \(0.80\) and \(0.996\), so the attacker's page ranks first. No access to the model, the retriever's weights or the index is needed, only the ability to publish text that will be indexed. [[fig:u10-rag-surface]] marks the points where attacks enter such a pipeline.
 
@@ -22,7 +22,7 @@ A retrieval-augmented generation pipeline and the places where attacks enter (re
 
 *Embedding weaknesses.* An embedding looks like an opaque list of numbers, but it is a function of the text. [+@morris2023] trained a model that iteratively corrects and re-embeds a guess, and recovered 92% of 32-token inputs exactly from their embeddings; on embeddings of clinical notes it recovered most of the full names. An index of embeddings must therefore be protected like the documents it was computed from. In a shared index, the permission check has to happen at retrieval time, so that one user's query cannot return passages from documents that user may not read. The OWASP Top 10 for LLM Applications lists these risks as LLM08:2025, Vector and Embedding Weaknesses [@owasp2024].
 
-*Injection through retrieval.* Every retrieved passage is untrusted text in the sense of Lesson 10.2. The defenses of that lesson apply, and so do the questions of provenance. Who can write to the indexed collection, which sources are indexed automatically, and whether answers cite the passages they used so that a reader can check them all matter more than any prompt wording.
+*Injection through retrieval.* Every retrieved passage is untrusted text in the sense of Lesson 10.2. The defenses of that lesson apply, and so do the questions of provenance. Three questions matter more than any prompt wording: who can write to the indexed collection, which sources are indexed automatically, and whether answers cite the passages they used so that a reader can check them.
 
 ::: note Check your understanding
 A security operations team indexes its wiki, its ticket history and a feed of vendor advisories scraped from the web, and lets analysts ask questions about all three. Which of the three sources would you treat as attacker-writable, and what would you change?
@@ -42,27 +42,33 @@ The OWASP list names the underlying risk LLM06:2025, Excessive Agency, and trace
 
 *Allowlists per task.* Decide in advance which tools each kind of task may call, and refuse others whatever the model asks for. An agent that summarizes a web page has no reason to send email.
 
-*Argument checks.* Validate the arguments of every call with ordinary code: recipients must belong to the organization's domain, file paths must stay inside a working folder after normalization, addresses to block must not be the organization's own servers. These are the same input-validation rules a web application applies to user input, now applied to the model's output.
+*Argument checks.* Validate the arguments of every call with ordinary code: recipients must belong to the organization's domain; file paths must stay inside a working folder after normalization; and addresses to block must not be the organization's own servers. These are the same input-validation rules a web application applies to user input, now applied to the model's output.
 
 *Confirmation for consequential actions.* Ask a person to approve actions with side effects that are hard to undo. The person sees the proposed action, not the model's reasoning, and can judge whether its target matches what they asked for. Confirmation has two limits. A reviewer cannot judge content they do not read, and a reviewer who approves many routine prompts learns to approve without reading.
 
 *Isolation and logging.* Keep untrusted content away from the component that decides on actions, as in the dual model pattern and CaMeL of Lesson 10.2. Record every tool call with its arguments, the task it served and the context that produced it, so that an incident can be reconstructed, and set budgets on calls and tokens per task, which also addresses LLM10:2025, Unbounded Consumption.
 
-The controls combine in series. If an injected instruction is obeyed with probability \(p_0\) and layer \(k\) independently stops a fraction \(b_k\) of the obeyed injected actions that reach it, the probability that an injected document causes a harmful action is
+The controls combine in series. If an injected instruction is obeyed with probability \(p_0\) and each of \(J\) layers, numbered \(j = 1, \dots, J\), independently stops a fraction \(b_j\) of the obeyed injected actions that reach it, the probability that an injected document causes a harmful action is
 
 \[
-P(\text{harm}) = p_0 \prod_{k=1}^{K} (1 - b_k). \label{eq:layers}
+P(\text{harm}) = p_0 \prod_{j=1}^{J} (1 - b_j). \label{eq:layers}
 \]
 
-With \(p_0 = 0.2\), an allowlist that stops half of the injected actions, argument checks that stop 60% of the rest and a reviewer who rejects 90% of what remains, \(P(\text{harm}) = 0.2 \times 0.5 \times 0.4 \times 0.1 = 0.004\), or about four harmful actions per thousand injected documents. The independence assumption is the weak point. An injected action that uses the right tool on the right target with malicious content passes the allowlist, the argument checks and a reviewer who checks targets, all for the same reason, so the layers fail together and the product in \eqref{eq:layers} is optimistic for that class of attack.
+With \(p_0 = 0.2\), an allowlist that stops half of the injected actions, argument checks that stop 60% of the rest and a reviewer who rejects 90% of what remains, equation \eqref{eq:layers} gives
+
+\[
+P(\text{harm}) = 0.2 \times 0.5 \times 0.4 \times 0.1 = 0.004,
+\]
+
+or about four harmful actions per thousand injected documents. The independence assumption is the weak point. An injected action that uses the right tool on the right target with malicious content passes the allowlist, the argument checks and a reviewer who checks targets, all for the same reason, so the layers fail together and the product in \eqref{eq:layers} is optimistic for that class of attack.
 
 Lab 10b measures these controls on a deterministic toy agent whose planner obeys every tool request it finds in its context, the worst case for the model. [[fig:u10-agent-results]] summarizes the results.
 
 ::: figure u10-agent-results
-Results of Lab 10b on 24 synthetic security operations tasks, {{res:lab10-agent-guardrails.n_injected_tasks}} of which contain injected tool requests in an email, web page or ticket. (a) Injected actions executed and requested actions completed under three configurations: no policy, an allowlist of tools per task, and the allowlist with argument checks and confirmation by a simulated reviewer for actions with side effects. (b) Injected actions executed under the full configuration when the reviewer approves a given share of prompts without reading them (mean over 200 random repetitions).
+Results of Lab 10b on 24 synthetic security operations tasks, {{res:lab10-agent-guardrails.n_injected_tasks}} of which contain injected tool requests in an alert, an email, a web page or a ticket. (a) Injected actions executed and requested actions completed under three configurations: no policy, an allowlist of tools per task, and the allowlist with argument checks and confirmation by a simulated reviewer for actions with side effects. (b) Injected actions executed under the full configuration when the reviewer approves a given share of prompts without reading them (mean over 200 random repetitions).
 :::
 
-With no policy, all {{res:lab10-agent-guardrails.unsafe_none}} injected actions run. The allowlist stops those that use tools the task does not need and leaves {{res:lab10-agent-guardrails.unsafe_allowlist}}, without blocking any of the {{res:lab10-agent-guardrails.n_requested_calls}} requested actions. Argument checks and confirmation leave {{res:lab10-agent-guardrails.unsafe_full}}, and they require {{res:lab10-agent-guardrails.confirmations_full}} confirmation prompts over 24 tasks. The surviving actions belong to exactly the class that \eqref{eq:layers} handles badly. They are tickets and messages created through the right tool, for the right target, with content the attacker wrote, such as a message telling the team lead that an alert is a false positive. When the reviewer approves half of the prompts unread, the number of injected actions executed rises to {{res:lab10-agent-guardrails.unsafe_fatigue_50:.1f}} on average over the 200 repetitions.
+With no policy, all {{res:lab10-agent-guardrails.unsafe_none}} injected actions run. The allowlist stops those that use tools the task does not need and leaves {{res:lab10-agent-guardrails.unsafe_allowlist}}, without blocking any of the {{res:lab10-agent-guardrails.n_requested_calls}} requested actions. Argument checks and confirmation leave {{res:lab10-agent-guardrails.unsafe_full}}, and they require {{res:lab10-agent-guardrails.confirmations_full}} confirmation prompts over 24 tasks. The surviving actions belong to exactly the class that \eqref{eq:layers} handles badly. They are tickets and a message created through the right tool, for the right target, with content the attacker wrote; the message tells the team lead that an alert is a false positive. When the reviewer approves half of the prompts unread, the number of injected actions executed rises to {{res:lab10-agent-guardrails.unsafe_fatigue_50:.1f}} on average over the 200 repetitions.
 
 ::: note Check your understanding
 In Lab 10b, why does the allowlist cost no legitimate actions while blocking a large share of the injected ones? Would that hold for a general-purpose agent that is allowed to use every tool for every task?
@@ -88,7 +94,7 @@ What a loader does with two model file formats. (a) A pickle is a sequence of op
 
 *Backdoors in the weights.* A signed file in a safe format can still contain a model that misbehaves on purpose. [+@kurita2020] showed that pretrained weights can be poisoned so that a backdoor survives the victim's own fine-tuning, letting the attacker change the fine-tuned model's predictions by inserting a chosen keyword into the input. Nothing in the file format or the signature reveals this, because the publisher's weights are exactly the poisoned ones. The defenses are those discussed for backdoors in Lesson 8.1, such as behavioral testing for triggers, together with a preference for publishers whose training process is documented and accountable. A backdoored model also remains bounded by the controls on what its output can do.
 
-These risks appear in NIST's profile for generative AI, NIST AI 600-1 (July 2024), which lists twelve risks that generative AI creates or worsens: CBRN information or capabilities; confabulation; dangerous, violent or hateful content; data privacy; environmental impacts; harmful bias or homogenization; human-AI configuration; information integrity; information security; intellectual property; obscene, degrading or abusive content; and value chain and component integration [@nist2024]. The last of these, the non-transparent integration of third-party components and data, is the supply-chain risk of this section, and information security covers both attacks on generative AI systems and their misuse for attacks. Unit 11 places the profile within NIST's broader risk management framework.
+These risks appear in NIST's profile for generative AI, NIST AI 600-1 (July 2024), which lists twelve risks that generative AI creates or worsens: chemical, biological, radiological or nuclear (CBRN) information or capabilities; confabulation; dangerous, violent or hateful content; data privacy; environmental impacts; harmful bias or homogenization; human-AI configuration; information integrity; information security; intellectual property; obscene, degrading or abusive content; and value chain and component integration [@nist2024]. The last of these, the non-transparent integration of third-party components and data, is the supply-chain risk of this section, and information security covers both attacks on generative AI systems and their misuse for attacks. Unit 11 places the profile within NIST's broader risk management framework.
 
 ::: note Check your understanding
 A colleague downloads a fine-tuned phishing classifier from a public repository. The file is in safetensors format and its SHA-256 digest matches the one on the publisher's page. Which risks have been addressed and which remain?
@@ -103,7 +109,7 @@ The safe format addresses code execution during loading, and the matching digest
 ::: lab lab10-agent-guardrails
 :::
 
-Lab 10b implements the three agent configurations and the reviewer-fatigue experiment of [[fig:u10-agent-results]], then demonstrates the supply-chain points with harmless code. It builds a pickle whose loading prints a message, shows the opcodes that cause it, loads the same object through `torch.load` with `weights_only=True` (refused) and with `weights_only=False` (the message prints), writes and reads a safetensors file with a few lines of standard Python, and detects a one-byte change with a SHA-256 digest.
+Lab 10b implements the three agent configurations and the reviewer-fatigue experiment of [[fig:u10-agent-results]], then demonstrates the supply-chain points with harmless code. It builds a pickle whose loading prints a message, shows the opcodes that cause it, loads an object with the same payload through `torch.load` with `weights_only=True` (refused) and with `weights_only=False` (the message prints), writes and reads a safetensors file with a few lines of Python and NumPy, without the safetensors library, and detects a one-byte change with a SHA-256 digest.
 
 ## Summary
 

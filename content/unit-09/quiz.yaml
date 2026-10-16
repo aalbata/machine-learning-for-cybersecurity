@@ -5,7 +5,7 @@
     - "A diffusion model denoises the target frame while conditioned on the source person's name"
     - "A three-dimensional face model transfers the source actor's expressions to the target in real time"
   answer: 1
-  explain: "Rössler et al. (2019) describe the method as two autoencoders with a shared encoder, each trained to reconstruct one person's faces; applying the source decoder to the encoding of a target face renders the source identity with the target's pose and expression. The tempting first option reflects a common misconception; the core of the method is an autoencoder trained for reconstruction. The fourth option describes Face2Face, a reenactment method."
+  explain: "Rössler et al. (2019) describe the method as two autoencoders with a shared encoder, each trained to reconstruct one person's faces; applying the source decoder to the encoding of a target face renders the source identity with the target's pose and expression. The tempting answer, a GAN that generates a face from random noise, reflects a common misconception; the core of the method is an autoencoder trained for reconstruction. The answer with a three-dimensional face model describes Face2Face, a reenactment method."
 
 - q: "In a GAN, the generator's density at a point is 0.1 and the data density is 0.3. What does the optimal discriminator output at that point?"
   options:
@@ -14,7 +14,7 @@
     - "0.75"
     - "0.3"
   answer: 2
-  explain: "The optimal discriminator is \\(p_{\\mathrm{data}}/(p_{\\mathrm{data}} + p_g) = 0.3/0.4 = 0.75\\). The answer 0.25 is the generator's share instead of the data's. The output reaches 0.5 only where the two densities are equal, which is the global optimum of the game."
+  explain: "The optimal discriminator outputs \\(p_{\\mathrm{data}}/(p_{\\mathrm{data}} + p_g)\\), where \\(p_{\\mathrm{data}}\\) is the data density and \\(p_g\\) the generator's density, so here it outputs \\(0.3/0.4 = 0.75\\). The answer 0.25 is the generator's share instead of the data's. The output is 0.5 only at points where the two densities are equal; at the global optimum of the game \\(p_g = p_{\\mathrm{data}}\\) everywhere, and the output is 0.5 at every point."
 
 - q: "With the linear schedule of Ho et al. (2020), \\(\\bar\\alpha_t \\approx 0.079\\) at \\(t = 500\\). By what factor is the clean image scaled in \\(x_{500}\\)?"
   options:
@@ -23,16 +23,16 @@
     - "About 0.92"
     - "About 0.96"
   answer: 0
-  explain: "From \\(q(x_t \\mid x_0) = \\mathcal{N}(\\sqrt{\\bar\\alpha_t}\\, x_0, (1 - \\bar\\alpha_t) I)\\), the image is scaled by \\(\\sqrt{0.079} \\approx 0.28\\). The value 0.079 forgets the square root, and about 0.96 is the scale of the noise, \\(\\sqrt{1 - 0.079}\\)."
+  explain: "From \\(q(x_t \\mid x_0)\\), a Gaussian with mean \\(\\sqrt{\\bar\\alpha_t}\\, x_0\\) and covariance \\((1 - \\bar\\alpha_t) I\\), the image is scaled by \\(\\sqrt{0.079} \\approx 0.28\\). The value 0.079 forgets the square root, and about 0.96 is the scale of the noise, \\(\\sqrt{1 - 0.079}\\)."
 
-- q: "An XceptionNet trained on FaceForensics++ has a frame-level AUC of 99.7% on FaceForensics++ deepfakes. According to the Celeb-DF evaluation, what happened when it was tested on Celeb-DF?"
+- q: "An XceptionNet trained on lightly compressed FaceForensics++ videos (quantization parameter 23) has a frame-level AUC of 99.7% on FaceForensics++ deepfakes. According to the Celeb-DF evaluation, what happened when it was tested on Celeb-DF?"
   options:
     - "Its AUC stayed above 99%, because XceptionNet is pretrained on ImageNet"
     - "Its AUC fell to 65.3%"
     - "Its AUC fell to 50%, exactly chance"
     - "It could not be evaluated, because Celeb-DF has no real videos"
   answer: 1
-  explain: "Li et al. (2020) report a frame-level AUC of 65.3% on Celeb-DF for the XceptionNet trained on lightly compressed FaceForensics++ videos, against 99.7% on FaceForensics++. This cross-dataset drop is the generalization gap. Pretraining helps with compression, as the FaceForensics++ results show, but it does not make a detector generalize to new manipulation pipelines."
+  explain: "Li et al. (2020) report a frame-level AUC of 65.3% on Celeb-DF for the XceptionNet trained on lightly compressed FaceForensics++ videos, against 99.7% on FaceForensics++. This cross-dataset drop is the generalization gap. Rössler et al. attribute XceptionNet's better results on compressed FaceForensics++ video to its ImageNet pretraining and larger capacity, but neither makes a detector generalize to new manipulation pipelines."
 
 - q: "In Lab 9, a CNN trained on real images against bilinear fakes has an AUC far below 0.5 on transposed-convolution fakes. What does an AUC near zero mean?"
   options:
@@ -41,7 +41,7 @@
     - "The test set contains too few fakes to compute an AUC"
     - "The transposed-convolution fakes are identical to real images"
   answer: 1
-  explain: "An AUC of 0.5 is random ranking; an AUC near 0 is a consistent reversal, a score that separates the two classes almost perfectly but in the wrong direction, so at its threshold the detector flags almost none of these fakes. The bilinear fakes lack high-frequency energy, and the transposed convolution adds it, so a detector that learned weak high frequencies as the sign of a fake treats the new fakes as more real than real photographs. Ojha et al. (2023) describe a related mechanism, the real class becoming a sink for everything that does not look like the training fakes."
+  explain: "An AUC of 0.5 is random ranking; an AUC near 0 is a consistent reversal, a score that separates the two classes almost perfectly but in the wrong direction, so at its threshold of 0.5 the share of these fakes that it flags is {{res:lab09-fingerprints.cnn_flag_bilinear_transposed:.3f}}. The bilinear fakes lack energy at the highest frequencies, while the transposed-convolution fakes have more energy than real images in the highest ring of the spectrum, so a detector that learned weak high frequencies as the sign of a fake treats the new fakes as more real than real photographs. Ojha et al. (2023) describe a related mechanism, the real class becoming a sink for everything that does not look like the training fakes."
 
 - q: "A deepfake detector has a true positive rate of 0.9 and a false positive rate of 0.01 on videos uploaded to a platform, where about one video in a million is a deepfake. Approximately what share of its alerts are deepfakes?"
   options:
@@ -50,7 +50,7 @@
     - "About 9%"
     - "About 0.009%"
   answer: 3
-  explain: "Precision is \\(0.9 \\times 10^{-6}/(0.9 \\times 10^{-6} + 0.01 \\times (1 - 10^{-6})) \\approx 9.0 \\times 10^{-5}\\), about 0.009%, or one alert in 11,000. The tempting 90% is the true positive rate. The DFDC authors note that at realistic ratios precision is the most informative measure for this reason."
+  explain: "Per uploaded video, the probability of a true alert is \\(0.9 \\times 10^{-6}\\) and that of a false alert is \\(0.01 \\times (1 - 10^{-6})\\), so precision, the first divided by the sum of the two, is about \\(9.0 \\times 10^{-5}\\), that is 0.009%, or one alert in 11,000. The tempting 90% is the true positive rate. The DFDC authors note that at realistic ratios precision is the most informative measure for this reason."
 
 - q: "A news photo carries a valid C2PA manifest signed by a camera manufacturer's certificate. What does validation establish?"
   options:
@@ -59,7 +59,7 @@
     - "That the photo was not generated by AI, since generated images cannot carry manifests"
     - "Nothing, since manifests can be stripped"
   answer: 1
-  explain: "The hard binding and signature show integrity since signing and identify the signer; the C2PA specification states that it should not provide value judgments about whether provenance data is good or bad, and the explainer adds that provenance alone cannot tell whether content is true. A manifest records whatever its signer asserts, including that an image was generated, so it does not certify that no AI was involved. Stripping makes absence uninformative, but a valid manifest that is present is still evidence of who signed what."
+  explain: "The hard binding and signature show integrity since signing and identify the signer; the C2PA specification states that it should not provide value judgments about whether provenance data is good or bad, and the C2PA explainer adds that provenance alone cannot tell whether content is true. A manifest records whatever its signer asserts, including that an image was generated, so it does not certify that no AI was involved. Stripping makes absence uninformative, but a valid manifest that is present is still evidence of who signed what."
 
 - q: "A text watermark with green-list fraction \\(\\gamma = 0.25\\) is checked on a 120-token text with 48 green tokens, using the threshold \\(z > 4\\). What is the result?"
   options:
@@ -68,7 +68,7 @@
     - "Not flagged, with \\(z \\approx 2.0\\)"
     - "Not flagged, with \\(z \\approx 3.8\\)"
   answer: 3
-  explain: "\\(z = (48 - 30)/\\sqrt{120 \\times 0.25 \\times 0.75} = 18/4.74 \\approx 3.79\\), below the threshold. A green fraction well above \\(\\gamma\\) is not enough on its own; the evidence grows with \\(\\sqrt{T}\\), and the same fraction in a 240-token text would give \\(z \\approx 5.4\\)."
+  explain: "A human text of 120 tokens would be expected to have \\(120 \\times 0.25 = 30\\) green tokens, so the excess is \\(48 - 30 = 18\\). The denominator of the statistic is \\(\\sqrt{120 \\times 0.25 \\times 0.75} \\approx 4.74\\), and \\(z = 18/4.74 \\approx 3.8\\), below the threshold. A green fraction well above \\(\\gamma\\) is not enough on its own; the evidence grows with the square root of the text length \\(T\\) in tokens, and the same fraction in a 240-token text would give \\(z \\approx 5.4\\)."
 
 - q: "Which statement about invisible image watermarks is supported by the studies in Lesson 9.3?"
   options:
@@ -77,13 +77,13 @@
     - "A missing watermark proves that an image is authentic"
     - "Watermarking is equivalent to signing the image with a C2PA manifest"
   answer: 0
-  explain: "Zhao et al. (2024) proved and showed that pixel-level invisible watermarks are removable by regeneration, and Saberi et al. (2024) showed that diffusion purification forces a trade-off between missed watermarks and false detections for low-perturbation watermarks. The second option is the tempting one; some watermarks survive cropping or compression, but pixel-level watermarks are removable by regeneration, and Saberi et al. removed watermarks with larger perturbations by a different, adversarial attack. Absence proves nothing, since an attacker can use a generator without a watermark."
+  explain: "Zhao et al. (2024) proved and showed that pixel-level invisible watermarks are removable by regeneration, and Saberi et al. (2024) showed that diffusion purification forces a trade-off between missed watermarks and false detections for low-perturbation watermarks. The tempting answer is that watermarks survive any processing that keeps the image recognizable; some watermarks survive cropping or compression, but pixel-level watermarks are removable by regeneration, and Saberi et al. removed watermarks with larger perturbations by a different, adversarial attack. Absence proves nothing, since an attacker can use a generator without a watermark."
 
-- q: "In the case reported by CNN in February and May 2024, a finance worker in Hong Kong transferred about US$25.6 million after a video conference with deepfake recreations of colleagues. Which control would most directly have prevented the loss?"
+- q: "In the case reported by CNN in February and May 2024, a finance worker in Hong Kong suspected that an email purportedly from his company's chief financial officer, asking for a secret transaction, was phishing. After a video conference with deepfake recreations of the chief financial officer and other colleagues, he transferred about US$25.6 million. Which control would most directly have prevented the loss?"
   options:
     - "A better deepfake detector on the video conferencing platform"
     - "Requiring that any transfer requested by email be confirmed by video call"
     - "Verifying the request by calling the chief financial officer back on a number from the company directory, and requiring a second approver for large transfers"
     - "Asking participants in the call to turn their heads to reveal artifacts"
   answer: 2
-  explain: "The fraud worked because a call arranged by the attackers was accepted as confirmation of a suspicious request. A call-back on a known number and a second, independent approver do not depend on recognizing synthetic media. The second option is the tempting one and is exactly the failure in this case. Detectors and visual tests can help but fail on unseen generators and can be evaded, and the FBI's advice is to hang up and call back on a number obtained independently."
+  explain: "The fraud worked because a call arranged by the attackers was accepted as confirmation of a suspicious request. A call-back on a known number and a second, independent approver do not depend on recognizing synthetic media. The tempting answer, confirming emailed requests by video call, is exactly the failure in this case. A detector can add evidence, but it may miss content from generators it was not trained on and can be evaded (Lesson 9.2), and neither a detector nor a visual check addresses the step that failed, accepting a call set up by the requester as confirmation; the FBI's advice is to hang up and call back on a number obtained independently."

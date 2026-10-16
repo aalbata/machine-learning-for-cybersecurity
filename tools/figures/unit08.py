@@ -38,7 +38,7 @@ def poisoning_entry():
         (4.3, "Data collection (traffic,\nsubmitted samples, feeds)", "training data control"),
         (3.1, "Labeling (analysts,\nengines, earlier detectors)", "label control"),
         (1.9, "Retraining on data\nobserved in deployment", "training data control,\nclean-label possible"),
-        (0.7, "Pre-trained model or\noutsourced training", "model or source\ncode control"),
+        (0.7, "Pretrained model or\noutsourced training", "model or source\ncode control"),
     ]
     for y, text, cap in rows:
         _box(ax, 1.55, y, 2.9, 0.9, text, COLORS["normal"], fs=7.8)

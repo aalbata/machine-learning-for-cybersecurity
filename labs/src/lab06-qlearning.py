@@ -6,7 +6,7 @@
 # You will:
 #
 # 1. define the network as an MDP with stochastic action outcomes;
-# 2. compute the optimal policy and the shortest safe path for reference;
+# 2. compute the optimal policy and the optimal route for reference;
 # 3. train Q-learning with epsilon-greedy exploration and random tie-breaking, over several seeds;
 # 4. compare the learned policy with the optimal one;
 # 5. vary epsilon;
@@ -23,7 +23,7 @@ import matplotlib.pyplot as plt
 # %% [markdown]
 # ## 1. The network as an MDP
 #
-# The agent occupies one host at a time, so the state is the current host index. There are eight actions, one per host, read as "attempt the transition to host j". If host j is a neighbor of the current host, the transition succeeds with a probability attached to the target host; on failure the agent stays where it is. Selecting a non-neighbor, or the current host, wastes a step and leaves the state unchanged.
+# The agent occupies one host at a time, so the state is the current host index. There are eight actions, one per host, read as "attempt the transition to host j". If host j is a neighbor of the current host, the transition succeeds with a probability that depends on the destination host j (P_SUCCESS[j]); on failure the agent stays where it is. Selecting a non-neighbor, or the current host, wastes a step and leaves the state unchanged.
 #
 # Host 4 is a monitored host. Entering it ends the episode with probability 0.9 and a reward of -1 (the agent is caught and removed). Reaching host 7, the target, gives a reward of +1 and ends the episode. Every other step gives reward 0. The discount factor gamma = 0.95 makes shorter paths worth more, and episodes are cut off after 50 steps.
 
@@ -131,7 +131,7 @@ print("optimal route:", " -> ".join(NAMES[i] for i in opt_path))
 #
 # Q(s, a) <- Q(s, a) + alpha * (r + gamma * max_a' Q(s', a') - Q(s, a)),
 #
-# choosing actions epsilon-greedily. Early on, many action values are equal (all zero), so the greedy choice is a tie. We break ties uniformly at random. The helper below returns a random maximizer rather than the first one.
+# where alpha = 0.5 is the learning rate, r is the reward and s' is the next state. When the transition ends the episode (the agent is detected or reaches the target), the term gamma * max_a' Q(s', a') is replaced by 0, as in the code below. Actions are chosen epsilon-greedily. Early on, many action values are equal (all zero), so the greedy choice is a tie. We break ties uniformly at random. The helper below returns a random maximizer rather than the first one.
 
 # %%
 def argmax_random(rng, row):
@@ -205,7 +205,7 @@ print(f"mean return over the last 200 episodes: {mean_curve[-200:].mean():.4f}")
 # %% [markdown]
 # ## 5. The effect of epsilon
 #
-# With epsilon = 0 the only exploration comes from breaking ties at random while action values are still equal, which is enough on this small MDP. With epsilon too large it explores so much that it rarely follows the good path and its average return stays low even though its values may be correct. We sweep a few values and report the mean return over the final 200 episodes.
+# With epsilon = 0 the only exploration comes from breaking ties at random while action values are still equal, which is enough on this small MDP. With epsilon too large the agent explores so much that it rarely follows the good path and its average return stays low even though its values may be correct. We sweep a few values, using the first three seeds to keep the run short, and report the mean return over the final 200 episodes. Because of the smaller seed set, the value at epsilon = 0.1 differs slightly from the five-seed mean printed in Section 4.
 
 # %%
 eps_values = [0.0, 0.05, 0.1, 0.3, 0.6]
@@ -222,7 +222,7 @@ for eps in eps_values:
 # %% [markdown]
 # ## 6. The tie-breaking pitfall
 #
-# Now we repeat the training with `tie="first"`, so the greedy branch uses `np.argmax`, which always returns the lowest index among tied actions. At the start every action value is zero, so the greedy action is always action 0. From the start host, action 0 targets the web server itself and wastes a step; from hosts 1 and 2 it moves the agent back to the web server. Only the epsilon branch ever tries anything else. With a small epsilon and a reward that appears only at the end of a four-step path, this agent rarely reaches the target. We count how often it does, and compare its learned start value and route with the random-tie-breaking agent.
+# Now we repeat the training with `tie="first"`, so the greedy branch uses `np.argmax`, which always returns the lowest index among tied actions. At the start every action value is zero, so the greedy action is always action 0. From the start host, action 0 targets the web server itself and wastes a step; from hosts 1 and 2 it moves the agent back to the web server. Only the epsilon branch ever tries anything else. With a small epsilon and a reward that appears only after at least three moves (four on either safe route), this agent rarely reaches the target. We count how often it does, and compare its learned start value and route with the random-tie-breaking agent.
 
 # %%
 first_runs = [q_learning(s, tie="first") for s in SEEDS]
@@ -247,7 +247,7 @@ print(f"random-tie   mean return over last 200 episodes: {mean_curve[-200:].mean
 # ## Try this
 #
 # - Raise the detection penalty for the monitored host from -1 to -5 and see whether the optimal route changes.
-# - Set the reward for reaching the target to +10 and watch how much faster the random-tie agent's return climbs.
+# - Set the reward for reaching the target to +10 and predict, before running, whether the random-tie agent learns the route in fewer episodes or whether its learning curve is only rescaled (divide the new curve by 10 and compare it with the original).
 # - Lower alpha to 0.1 and predict, before running, whether the learning curve rises faster or slower.
 #
 # ## Results summary

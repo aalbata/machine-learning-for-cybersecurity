@@ -8,9 +8,9 @@
 # 1. split a pool of images at random into members (used for training) and non-members;
 # 2. train a small network until it overfits and run a loss-threshold membership inference attack, reporting the area under the ROC curve (AUC) and the true positive rate at false positive rates of 1% and 0.1%;
 # 3. run a stronger attack that calibrates each example's score with reference models;
-# 4. train the same network with DP-SGD, written out by hand, at three noise levels, compute the privacy parameter \(\epsilon\) with the accountant from the Opacus library, and measure test accuracy and both attacks again.
+# 4. train the same network with DP-SGD, written out by hand, at three noise levels, compute the privacy parameter \(\epsilon\) with the Rényi differential privacy accountant (`RDPAccountant`) of the Opacus library, and measure test accuracy and both attacks again.
 #
-# The first cell installs Opacus if it is missing (it is not preinstalled on Colab). Opacus is used only for privacy accounting.
+# The next cell installs Opacus if it is missing (it is not preinstalled on Colab). Opacus is used only for privacy accounting.
 
 # %%
 try:
@@ -203,7 +203,7 @@ plt.show()
 #
 # ## 4. DP-SGD by hand
 #
-# DP-SGD (Abadi et al., 2016) changes one step of ordinary minibatch training. Each example's gradient is clipped to Euclidean norm at most \(C\), the clipped gradients are summed, Gaussian noise with standard deviation \(\sigma C\) is added to the sum, and the result is divided by the expected batch size. The batch is formed by Poisson sampling, each example joining independently with probability \(q\), which is what the privacy accountant assumes.
+# DP-SGD (Abadi et al., 2016) changes one step of ordinary minibatch training. Each example's gradient is clipped to Euclidean norm at most \(C\), the clipped gradients are summed, Gaussian noise with standard deviation \(\sigma C\) is added to the sum, where \(\sigma\) is the noise multiplier, and the result is divided by the expected batch size. The batch is formed by Poisson sampling, each example joining independently with probability \(q\), which is what the privacy accountant assumes.
 #
 # Per-example gradients are cheap for a network made of dense layers. For a layer with input \(a\) and gradient \(u\) with respect to its output, the per-example weight gradient is the outer product \(a\,u^\top\), whose Frobenius norm is \(\lVert a\rVert\,\lVert u\rVert\). The function below uses this to compute every example's full gradient norm without forming the gradients, and then forms only the clipped sum.
 
@@ -322,6 +322,8 @@ eps_list = [runs[s]["eps"] for s in (0.6, 1.0, 3.0)]
 axes[1].plot(eps_list, [runs[s]["acc_test"] for s in (0.6, 1.0, 3.0)], "o-")
 axes[1].axhline(runs[0.0]["acc_test"], ls="--", color="gray", label="same training without noise")
 axes[1].set_xscale("log")
+axes[1].set_xticks(eps_list, [f"{e:.2f}" for e in eps_list])
+axes[1].xaxis.set_minor_formatter(plt.NullFormatter())
 axes[1].set_xlabel("Privacy parameter ϵ (δ = 1e-5)")
 axes[1].set_ylabel("Test accuracy")
 axes[1].legend()
@@ -329,13 +331,13 @@ plt.tight_layout()
 plt.show()
 
 # %% [markdown]
-# A smaller \(\epsilon\) costs test accuracy. The reference without noise shows how much of the drop in attack success comes from the training procedure itself (clipping and a short schedule) rather than from the noise, since a model trained this way memorizes less than the overfit target of Section 2. At a 1% false positive rate, compare each interval of the calibrated attack with the chance rate of 0.01. The intervals of the three noisy models contain it, and the interval of the model without noise lies above it. The AUC tells a different story at the two larger values of \(\epsilon\), where its interval stays above 0.5, so the noise removed the confident identifications that this attack can make but not all of the leakage on average. Only the noisy models carry a guarantee, and only the smallest \(\epsilon\) gives a ceiling tight enough to mean something at a 1% false positive rate.
+# A smaller \(\epsilon\) costs test accuracy. The reference without noise shows how much of the drop in attack success comes from the training procedure itself (clipping and a short schedule) rather than from the noise, since a model trained this way memorizes less than the overfit target of Section 2. At a 1% false positive rate, compare each interval of the calibrated attack with the chance rate of 0.01. The intervals of the three noisy models contain it, and the interval of the model without noise lies above it. The calibrated attack's AUC tells a different story at the two larger values of \(\epsilon\), where its interval stays above 0.5, so the noise removed the confident identifications that this attack can make but not all of the leakage on average. The loss-threshold attack's AUC interval lies above 0.5 at all three noise levels, including the smallest \(\epsilon\). Only the noisy models carry a guarantee, and only the smallest \(\epsilon\) gives a ceiling tight enough to mean something at a 1% false positive rate.
 #
 # ## Try this
 #
 # - Double the number of training steps of DP-SGD. Predict what happens to \(\epsilon\) and to test accuracy before you run it.
 # - Shrink the pool to 2,000 images. The target model overfits more; check whether both attacks get stronger.
-# - Replace the clipping norm \(C = 1\) by \(C = 0.1\) at \(\sigma = 1\). The value of \(\epsilon\) does not change, because it depends only on the noise multiplier, the sampling rate and the number of steps. What happens to accuracy?
+# - Replace the clipping norm \(C = 1\) by \(C = 0.1\) at \(\sigma = 1\). The value of \(\epsilon\) does not change, because for a fixed \(\delta\) it depends only on the noise multiplier \(\sigma\), the sampling rate \(q\) and the number of steps. What happens to accuracy?
 #
 # ## Results summary
 #

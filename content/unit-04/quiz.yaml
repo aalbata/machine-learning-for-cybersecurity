@@ -11,10 +11,10 @@
   options:
     - "\\(1/5 = 0.20\\)"
     - "\\(25/58 \\approx 0.43\\)"
-    - "\\(5/\\sqrt{58} \\approx 0.66\\)"
+    - "\\(5/14.85 \\approx 0.34\\)"
     - "\\(25/56 \\approx 0.45\\)"
   answer: 1
-  explain: "k-means++ chooses each new center with probability proportional to \\(D(x)^2\\), the squared distance to the nearest chosen center. The squared distances sum to \\(1 + 1 + 13 + 25 + 18 = 58\\), so the probability is \\(25/58\\). Choosing uniformly (1/5) is the standard random initialization that k-means++ improves on, and using distances instead of squared distances is a different scheme."
+  explain: "k-means++ chooses each new center with probability proportional to \\(D(x)^2\\), the squared distance to the nearest chosen center. The squared distances sum to \\(1 + 1 + 13 + 25 + 18 = 58\\), so the probability is \\(25/58\\). Choosing uniformly (1/5) is the standard random initialization that k-means++ improves on. Sampling in proportion to the distances themselves, which sum to about 14.85, is a different scheme and gives \\(5/14.85 \\approx 0.34\\). The value 25/56 leaves out the two records at squared distance 1, which can also be chosen."
 
 - q: "For a record \\(i\\), the average distance to the other members of its cluster is \\(a(i) = 2\\), and the smallest average distance to another cluster is \\(b(i) = 5\\). What is its silhouette?"
   options:
@@ -23,7 +23,7 @@
     - "0.6"
     - "2.5"
   answer: 2
-  explain: "\\(s(i) = (b - a)/\\max\\{a, b\\} = (5 - 2)/5 = 0.6\\). The value 0.4 is \\(a/b\\), and the silhouette is always between -1 and 1, so 2.5 (\\(b/a\\)) cannot be right. A negative value would mean the record is closer on average to another cluster than to its own."
+  explain: "The silhouette is \\(s(i) = (b - a)/\\max\\{a, b\\}\\), which gives \\((5 - 2)/5 = 0.6\\). The value 0.4 is \\(a/b\\), and the silhouette is always between -1 and 1, so 2.5 (\\(b/a\\)) cannot be right. A negative value would mean the record is closer on average to another cluster than to its own."
 
 - q: "A DBSCAN run uses one value of eps for a data set containing a dense cluster and a much sparser cluster nearby. With eps chosen to suit the dense cluster, what is the most likely outcome for the sparse cluster?"
   options:
@@ -32,9 +32,9 @@
     - "Its points become border points of the dense cluster."
     - "It is split into fragments and many of its points are labeled noise."
   answer: 3
-  explain: "A small eps means that few points of the sparse cluster have min_samples neighbors within eps, so few are core points; the cluster breaks into fragments and the rest becomes noise. DBSCAN uses one global eps and does not adapt to local density, which is the problem HDBSCAN addresses by considering all density levels. Merging happens in the opposite case, when eps is large enough for two nearby clusters to connect."
+  explain: "A small eps means that few points of the sparse cluster have at least min_samples records, themselves included, within eps, so few are core points; the cluster breaks into fragments and the rest becomes noise. DBSCAN uses one global eps and does not adapt to local density, which is the problem HDBSCAN addresses by considering all density levels. Merging happens in the opposite case, when eps is large enough for two nearby clusters to connect."
 
-- q: "Two features have covariance matrix with eigenvalues 4.5 and 0.5. You apply the rule 'keep the smallest number of components that explains at least 90% of the variance'. How many components do you keep?"
+- q: "Two features have a covariance matrix with eigenvalues 4.5 and 0.5. You apply the rule 'keep the smallest number of components that explains at least 90% of the variance'. How many components do you keep?"
   options:
     - "One, because the first component explains exactly 90%."
     - "Two, because 90% is not more than 90%."
@@ -77,13 +77,13 @@
     - "It depends on the base rate of the test period."
     - "0.25"
   answer: 3
-  explain: "Precision at k cannot exceed \\(\\min(1, A/k) = 50/200 = 0.25\\), because only 50 of the 200 listed records can be attacks. A perfect ranking reaches exactly 0.25. The base rate determines the precision of a random ranking, not this upper bound."
+  explain: "Precision at k cannot exceed \\(\\min(1, A/k)\\), where \\(A\\) is the number of attacks, because a list of \\(k\\) records can contain at most \\(A\\) attacks. Here the bound is \\(50/200 = 0.25\\). A perfect ranking reaches exactly 0.25. The base rate determines the precision of a random ranking, not this upper bound."
 
 - q: "In Lab 4, why do nightly backups appear among the highest-scored false alarms of the isolation forest?"
   options:
     - "Because the backups were labeled as attacks in the training data."
-    - "Because backups are rare and their large night-time uploads are unusual relative to the bulk of normal traffic, and the detector measures only how unusual a record is."
+    - "Because backups are rare and their large uploads are unusual relative to the bulk of normal traffic, and the detector measures only how unusual a record is."
     - "Because the isolation forest was trained with ticket_opened as a feature."
     - "Because the contamination parameter was set too high."
   answer: 1
-  explain: "An anomaly detector scores departure from the training data, and backups are a small, distinctive share of normal traffic, so they are easy to isolate. Unusual is not the same as malicious. The labels are not used in training, ticket_opened is never a feature, and contamination does not change the ranking, so neither of those can move backups up the list."
+  explain: "An anomaly detector scores departure from the training data, and backups are a small, distinctive share of normal traffic, so they are easy to isolate. Unusual is not the same as malicious. The backups are labeled normal, and labels are never used as features (in the novelty setting they only select the normal training records, backups included). Neither ticket_opened, which is never a feature, nor contamination, which does not change the ranking, can move backups up the list."

@@ -11,10 +11,11 @@
 <script>
 MathJax = {
   tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  output: { displayOverflow: "linebreak", linebreaks: { inline: true, width: "100%" } },
   svg: { fontCache: "global" }
 };
 </script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/4.1.3/tex-svg.js"></script>
 </head>
 <body>
 <a class="skip" href="#content">Skip to the content</a>
@@ -50,7 +51,7 @@ torch.set_num_threads(4)
 torch.manual_seed(0)
 np.set_printoptions(precision=6, suppress=True)</code></pre>
 <h2 id="1-the-worked-example">1. The worked example</h2>
-<p>The network has two inputs, two hidden ReLU units and one sigmoid output. With input <span class="arithmatex">\(x\)</span>, the hidden pre-activations are <span class="arithmatex">\(z = Wx + b\)</span>, the hidden activations are <span class="arithmatex">\(h = \max(0, z)\)</span>, the output pre-activation is <span class="arithmatex">\(a = v^\top h + c\)</span>, the predicted probability is <span class="arithmatex">\(p = \sigma(a)\)</span>, and the loss is the binary cross-entropy <span class="arithmatex">\(L = -[y \ln p + (1-y)\ln(1-p)]\)</span>. The parameter names and values are those of Lesson 5.1.</p>
+<p>The network has two inputs, two hidden ReLU units and one sigmoid output. With input <span class="arithmatex">\(x\)</span> and label <span class="arithmatex">\(y \in \{0, 1\}\)</span> (here <span class="arithmatex">\(y = 1\)</span>, an attack), the hidden pre-activations are <span class="arithmatex">\(z = Wx + b\)</span>, the hidden activations are <span class="arithmatex">\(h = \max(0, z)\)</span>, the output pre-activation is <span class="arithmatex">\(a = v^\top h + c\)</span>, the predicted probability is <span class="arithmatex">\(p = \sigma(a)\)</span>, and the loss is the binary cross-entropy <span class="arithmatex">\(\ell = -[y \ln p + (1-y)\ln(1-p)]\)</span>. The parameter names and values are those of Lesson 5.1.</p>
 <pre class="nbcode"><code>x = np.array([1.0, 2.0])
 y = 1.0
 params = {
@@ -82,7 +83,7 @@ p     0.45512110762641994
 loss  0.7871917248407819
 </pre>
 <h2 id="2-the-backward-pass">2. The backward pass</h2>
-<p>The chain rule, applied from the loss back to the inputs, gives each gradient from the one computed just before it. For a sigmoid output with cross-entropy loss, <span class="arithmatex">\(\partial L/\partial a = p - y\)</span>.</p>
+<p>The chain rule, applied from the loss back toward the inputs, gives each gradient from the one computed just before it. For a sigmoid output with cross-entropy loss, <span class="arithmatex">\(\partial \ell/\partial a = p - y\)</span>.</p>
 <pre class="nbcode"><code>def backward(p, x, y, cache_):
     g = {}
     da = cache_[&quot;p&quot;] - y                 # dL/da
@@ -113,7 +114,7 @@ dL/db:
 [-0.326927  0.272439]
 </pre>
 <h2 id="3-check-against-finite-differences">3. Check against finite differences</h2>
-<p>For each parameter <span class="arithmatex">\(\theta\)</span>, the central difference <span class="arithmatex">\([L(\theta + \epsilon) - L(\theta - \epsilon)]/(2\epsilon)\)</span> approximates <span class="arithmatex">\(\partial L/\partial\theta\)</span> with an error of order <span class="arithmatex">\(\epsilon^2\)</span>. We use <span class="arithmatex">\(\epsilon = 10^{-6}\)</span>.</p>
+<p>For each parameter <span class="arithmatex">\(\theta\)</span>, the central difference <span class="arithmatex">\([\ell(\theta + \epsilon) - \ell(\theta - \epsilon)]/(2\epsilon)\)</span> approximates <span class="arithmatex">\(\partial \ell/\partial\theta\)</span> with a truncation error of order <span class="arithmatex">\(\epsilon^2\)</span>. We use <span class="arithmatex">\(\epsilon = 10^{-6}\)</span>, so this term is of order <span class="arithmatex">\(10^{-12}\)</span>. In double precision each loss value also carries a rounding error of about <span class="arithmatex">\(10^{-16}\)</span>, and the division by <span class="arithmatex">\(2\epsilon\)</span> magnifies it to about <span class="arithmatex">\(10^{-10}\)</span>. This rounding error sets the size of the difference printed below.</p>
 <pre class="nbcode"><code>def numeric_grad(p, x, y, eps=1e-6):
     out = {}
     for k, v in p.items():
@@ -148,7 +149,7 @@ print(f&quot;largest |NumPy gradient - autograd gradient|: {torch_max_diff:.2e}&
 largest |NumPy gradient - autograd gradient|: 0.00e+00
 </pre>
 <h2 id="5-one-gradient-descent-step">5. One gradient-descent step</h2>
-<p>Backpropagation has produced the gradient; it has not changed any weight. The update is a separate step, here plain gradient descent with learning rate 0.5, <span class="arithmatex">\(\theta \leftarrow \theta - 0.5\,\partial L/\partial\theta\)</span>.</p>
+<p>Backpropagation has produced the gradient; it has not changed any weight. The update is a separate step, here plain gradient descent with learning rate 0.5, <span class="arithmatex">\(\theta \leftarrow \theta - 0.5\,\partial \ell/\partial\theta\)</span>.</p>
 <pre class="nbcode"><code>new_params = {k: params[k] - lr * grads[k] for k in params}
 for k, v in new_params.items():
     print(f&quot;{k}:\n{v}&quot;)
@@ -241,10 +242,10 @@ for ax, s in zip(axes, snap_steps):
 plt.tight_layout()
 plt.show()</code></pre>
 <img class="nbimg" src="img/lab05-backprop-1.png" alt="Plot produced by the cell above" loading="lazy">
-<p>At step 0 the boundary is wherever the random initialization put it. It bends toward the quadrant structure as training proceeds. The training accuracy cannot reach 1 here, because some labels were flipped on purpose (the cell before the plot prints their share).</p>
+<p>At step 0 the boundary is wherever the random initialization put it. It bends toward the quadrant structure as training proceeds. The training accuracy stays below 1 because some labels were flipped on purpose (the cell before the plot prints their share); even the exact quadrant rule misclassifies them.</p>
 <h2 id="try-this">Try this</h2>
 <ul>
-<li>Change the hidden ReLU to the identity, so the network becomes a stack of affine maps. Predict the training accuracy after 600 steps, then run it.</li>
+<li>Change the hidden ReLU to the identity, both in <code>batch_forward</code> and in its derivative <code>(Zh &gt; 0)</code> in <code>batch_loss_grad</code> (replace the mask by 1), so the network becomes a stack of affine maps. Predict the training accuracy after 600 steps, then run it.</li>
 <li>Set the learning rate to 5.0 and then to 0.05. What happens to the loss curve in each case?</li>
 <li>In the worked example, change <code>b</code> to <code>[-0.6, -0.1]</code> so that the first hidden unit is inactive. Which gradients become exactly zero, and why?</li>
 </ul>

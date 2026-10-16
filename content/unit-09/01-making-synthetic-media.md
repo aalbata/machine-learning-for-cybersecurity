@@ -27,16 +27,23 @@ The method needs many images of both people and a separate model for each pair. 
 
 ## Generative adversarial networks
 
-A *generative adversarial network* (GAN) [@goodfellow2014] trains two networks against each other. The generator \(G\) maps a random vector \(z\) drawn from a simple distribution \(p_z\) to a sample \(G(z)\), and the discriminator \(D\) outputs the probability that its input came from the training data rather than from \(G\). They play the minimax game
+A *generative adversarial network* (GAN) [@goodfellow2014] trains two networks against each other. The generator \(G\) maps a random vector \(z\) drawn from a simple distribution \(p_z\) to a sample \(G(z)\), and the discriminator \(D\) outputs the probability that its input came from the training data, whose distribution is \(p_{\mathrm{data}}\), rather than from \(G\). They play the minimax game
 
 \[
 \begin{aligned}
 &\min_G \max_D \; V(D, G), \\
-&V(D, G) = \mathbb{E}_{x \sim p_{\mathrm{data}}} \big[\log D(x)\big] + \mathbb{E}_{z \sim p_z} \big[\log \big(1 - D(G(z))\big)\big].
+&V(D, G) = \mathbb{E}_{x \sim p_{\mathrm{data}}} \big[\log D(x)\big] \\
+&\quad + \mathbb{E}_{z \sim p_z} \big[\log \big(1 - D(G(z))\big)\big].
 \end{aligned} \label{eq:gan}
 \]
 
-For a fixed generator whose samples have density \(p_g\), the best discriminator is \(D^*(x) = p_{\mathrm{data}}(x) / \big(p_{\mathrm{data}}(x) + p_g(x)\big)\), and Goodfellow et al. showed that the game's global optimum is reached when \(p_g = p_{\mathrm{data}}\), where \(D^* = 1/2\) everywhere. As a numerical check, at a point where the data density is 0.3 and the generator density is 0.1, the optimal discriminator outputs \(0.3/0.4 = 0.75\); if the generator moves density toward that point until both densities are 0.2, the output falls to 0.5. In practice the generator is trained to maximize \(\log D(G(z))\) instead of minimizing \(\log(1 - D(G(z)))\), which gives stronger gradients early in training. [[fig:u09-gan]] shows the training loop.
+For a fixed generator whose samples have density \(p_g\), the best discriminator is
+
+\[
+D^*(x) = \frac{p_{\mathrm{data}}(x)}{p_{\mathrm{data}}(x) + p_g(x)}, \label{eq:dstar}
+\]
+
+and Goodfellow et al. showed that the game's global optimum is reached when \(p_g = p_{\mathrm{data}}\), where \(D^* = 1/2\) everywhere. As a numerical check, at a point where the data density is 0.3 and the generator density is 0.1, the optimal discriminator outputs \(0.3/0.4 = 0.75\); if the generator moves density toward that point until its own density there also reaches 0.3, the output falls to \(0.3/0.6 = 0.5\). In practice the generator is trained to maximize \(\log D(G(z))\) instead of minimizing \(\log(1 - D(G(z)))\), which gives stronger gradients early in training. [[fig:u09-gan]] shows the training loop.
 
 ::: figure u09-gan
 Training a generative adversarial network, equation \eqref{eq:gan}. The generator turns random noise \(z\) into a sample; the discriminator receives real training images and generated samples and outputs the probability that its input is real. The discriminator is updated to classify better, and the generator is updated through the discriminator's gradient to make its samples classified as real. The two updates alternate.
@@ -49,20 +56,27 @@ In the 2020 survey of Tolosana et al., *entire face synthesis* is usually perfor
 *Denoising diffusion probabilistic models* [@ho2020] generate by learning to reverse a gradual noising process. The forward process adds Gaussian noise to a data point \(x_0\) over \(T\) steps according to a variance schedule \(\beta_1, \dots, \beta_T\),
 
 \[
-q(x_t \mid x_{t-1}) = \mathcal{N}\big(x_t;\, \sqrt{1 - \beta_t}\, x_{t-1},\, \beta_t I\big), \label{eq:forward}
+\begin{aligned}
+&q(x_t \mid x_{t-1}) \\
+&= \mathcal{N}\big(x_t;\, \sqrt{1 - \beta_t}\, x_{t-1},\, \beta_t I\big),
+\end{aligned} \label{eq:forward}
 \]
 
-and with \(\alpha_t = 1 - \beta_t\) and \(\bar\alpha_t = \prod_{s=1}^{t} \alpha_s\) the noisy version at any step can be drawn directly,
-
-\[
-q(x_t \mid x_0) = \mathcal{N}\big(x_t;\, \sqrt{\bar\alpha_t}\, x_0,\, (1 - \bar\alpha_t) I\big). \label{eq:closed-form}
-\]
-
-The reverse process \(p_\theta(x_{t-1} \mid x_t) = \mathcal{N}\big(x_{t-1};\, \mu_\theta(x_t, t),\, \Sigma_\theta(x_t, t)\big)\) is learned. Ho et al. fix the covariance \(\Sigma_\theta(x_t, t) = \sigma_t^2 I\) to untrained constants, parameterize the mean through a network \(\epsilon_\theta\) that predicts the noise added to \(x_0\), and train it with the simplified objective
+where \(\mathcal{N}(x; \mu, \Sigma)\) is the Gaussian density with mean \(\mu\) and covariance \(\Sigma\), and \(I\) is the identity matrix. With \(\alpha_t = 1 - \beta_t\) and \(\bar\alpha_t = \prod_{s=1}^{t} \alpha_s\), the noisy version at any step can be drawn directly,
 
 \[
 \begin{aligned}
-&L_{\mathrm{simple}}(\theta) = \mathbb{E}_{t, x_0, \epsilon} \Big[ \big\lVert \epsilon - \epsilon_\theta(x_t, t) \big\rVert^2 \Big], \\
+&q(x_t \mid x_0) \\
+&= \mathcal{N}\big(x_t;\, \sqrt{\bar\alpha_t}\, x_0,\, (1 - \bar\alpha_t) I\big).
+\end{aligned} \label{eq:closed-form}
+\]
+
+The reverse step \(p_\theta(x_{t-1} \mid x_t)\) is a Gaussian with mean \(\mu_\theta(x_t, t)\) and covariance \(\Sigma_\theta(x_t, t)\), learned by a network with parameters \(\theta\). Ho et al. fix the covariance \(\Sigma_\theta(x_t, t) = \sigma_t^2 I\) to untrained constants, parameterize the mean through a network \(\epsilon_\theta\) that predicts the noise added to \(x_0\), and train it with the simplified objective
+
+\[
+\begin{aligned}
+&L_{\mathrm{simple}}(\theta) \\
+&= \mathbb{E}_{t, x_0, \epsilon} \Big[ \big\lVert \epsilon - \epsilon_\theta(x_t, t) \big\rVert^2 \Big], \\
 &x_t = \sqrt{\bar\alpha_t}\, x_0 + \sqrt{1 - \bar\alpha_t}\, \epsilon,
 \end{aligned} \label{eq:lsimple}
 \]
@@ -80,7 +94,7 @@ In the forward process with the schedule of Ho et al., \(\sqrt{\bar\alpha_t} \ap
 :::
 
 ::: answer
-From equation \eqref{eq:closed-form}, \(x_t = \sqrt{\bar\alpha_t}\, x_0 + \sqrt{1 - \bar\alpha_t}\, \epsilon\), so for independent \(x_0\) and \(\epsilon\) with unit variance, the variance is \(\bar\alpha_t + (1 - \bar\alpha_t) = 1\) and the noise contributes \(1 - \bar\alpha_t\). With \(\sqrt{\bar\alpha_{250}} \approx 0.72\), \(\bar\alpha_{250} \approx 0.52\), so about 48% of the variance is noise. The schedule is designed so that the total variance stays at 1 while the share of signal decays.
+From equation \eqref{eq:closed-form}, \(x_t = \sqrt{\bar\alpha_t}\, x_0 + \sqrt{1 - \bar\alpha_t}\, \epsilon\), so for independent \(x_0\) and \(\epsilon\) with unit variance, the variance is \(\bar\alpha_t + (1 - \bar\alpha_t) = 1\) and the noise contributes \(1 - \bar\alpha_t\). With \(\sqrt{\bar\alpha_{250}} \approx 0.72\), \(\bar\alpha_{250} \approx 0.52\), so about 48% of the variance is noise. The factor \(\sqrt{1 - \beta_t}\) in \eqref{eq:forward} keeps the total variance at 1 for any schedule, and the schedule sets how fast the share of signal decays.
 :::
 
 ## Face reenactment
@@ -89,7 +103,7 @@ Reenactment changes what a target person appears to do while keeping who they ar
 
 ## Voice cloning and text-to-speech
 
-Voice cloning synthesizes speech in a particular person's voice. [+@jia2018] built a text-to-speech system from three separately trained parts. The first is a speaker encoder trained on a speaker verification task, which maps a few seconds of reference speech to a fixed-length embedding of the speaker's voice. The second is a sequence-to-sequence network based on Tacotron 2, which produces a spectrogram from text conditioned on that embedding, and the third is a WaveNet-based vocoder that converts the spectrogram to a waveform. Because the speaker encoder generalizes, the system can speak in the voice of people unseen during training, from a short untranscribed sample and without retraining. The authors noted the potential for misuse, such as impersonating someone's voice without consent. For an attacker, the implication is that a short recording of a person, from a public talk, a voicemail greeting or a social media video, can be enough material to start from.
+Voice cloning synthesizes speech in a particular person's voice. [+@jia2018] built a text-to-speech (TTS) system from three separately trained parts. The first is a speaker encoder trained on a speaker verification task (deciding whether a recording comes from a claimed speaker), which maps a few seconds of reference speech to a fixed-length embedding of the speaker's voice. The second is a sequence-to-sequence network based on Tacotron 2, which produces a spectrogram (the energy of the speech in each frequency band over time) from text conditioned on that embedding, and the third is a WaveNet-based vocoder that converts the spectrogram to a waveform. Because the speaker encoder generalizes, the system can speak in the voice of people unseen during training, from a short untranscribed sample and without retraining. The authors noted the potential for misuse, such as impersonating someone's voice without consent. For an attacker, the implication is that a short recording of a person, from a public talk, a voicemail greeting or a social media video, can be enough material to start from.
 
 ::: note Check your understanding
 An analyst says that a suspicious video "must be a GAN deepfake, because deepfakes are made with GANs, so our GAN detector should catch it." Identify two problems with the reasoning.
@@ -103,13 +117,13 @@ First, the original identity-swap deepfakes are made with autoencoders that shar
 
 The generation methods differ in what they need as input, and that determines which frauds are practical. Table 9.1 summarizes the methods of this lesson from the attacker's side.
 
-| Method | What it changes | What the attacker needs | Live use |
+| Method | Changes | Attacker needs | Live use |
 |---|---|---|---|
-| Identity swap with shared-encoder autoencoders | whose face appears | many face images of both people, a model trained per pair | after training, frame by frame |
+| Identity swap with autoencoders | whose face appears | many face images of both people, a model per pair | after per-pair training; speed not reported in the cited papers |
 | GAN face synthesis | creates a face of nobody | a trained generator (public models exist) | not needed |
-| Diffusion and latent diffusion | creates or edits whole images from text | a trained model and a text prompt | slow; Ho et al. use 1,000 network evaluations per image |
-| Reenactment (Face2Face, NeuralTextures) | expressions and mouth of a real person | video of the target; a webcam for the source actor | real time for Face2Face |
-| Voice cloning (speaker-embedding TTS) | the voice saying a given text | seconds of the target's speech | depends on the synthesis speed |
+| Diffusion (pixel or latent) | creates or edits whole images from text | a trained model and a text prompt | 1,000 steps in Ho et al.; distilled models need 1 to 4 [@sauer2024] |
+| Reenactment | expressions and mouth of a real person | video of the target; a webcam for the source actor | real time for Face2Face |
+| Voice cloning (TTS) | the voice saying a given text | seconds of the target's speech | depends on the synthesis speed |
 
 Table 9.1. Generation methods of this lesson from the attacker's side. "Live use" states whether the method can produce output during a real-time call; the entries summarize the cited papers and are qualitative.
 
@@ -126,4 +140,4 @@ Lab 9 does not generate faces. It isolates one step that most generators share, 
 
 ## Summary
 
-Identity-swap deepfakes are produced by autoencoders with a shared encoder and one decoder per person, applied across identities and blended into the target frame. GANs train a generator against a discriminator and, in the 2020 survey of Tolosana et al., were the usual tool for synthesizing faces of people who do not exist. Diffusion models learn to reverse a fixed noising process and, run in the latent space of an autoencoder and conditioned on text, power text-to-image systems. Reenactment changes expressions in real time from a three-dimensional face model, and voice cloning conditions a text-to-speech system on a speaker embedding computed from seconds of audio. Each pipeline leaves different traces, which is both what makes detection possible and why a detector built for one pipeline may not see another.
+The original identity-swap deepfakes are produced by autoencoders with a shared encoder and one decoder per person; one person's decoder is applied to the encoding of the other person's face, and the result is blended into the target frame. GANs train a generator against a discriminator and, in the 2020 survey of Tolosana et al., were the usual tool for synthesizing faces of people who do not exist. Diffusion models learn to reverse a fixed noising process and, run in the latent space of an autoencoder and conditioned on text, power text-to-image systems. Reenactment changes expressions using a tracked three-dimensional face model, in real time in the case of Face2Face, and voice cloning conditions a text-to-speech system on a speaker embedding computed from seconds of audio. Each pipeline leaves different traces, which is both what makes detection possible and why a detector built for one pipeline may not see another.

@@ -24,8 +24,8 @@ import torch.nn as nn
 warnings.filterwarnings("ignore", category=UserWarning)
 torch.set_num_threads(4)
 SEED = 20251015
-rng = np.random.default_rng(SEED)
 torch.manual_seed(SEED)
+rng = np.random.default_rng(SEED)
 
 # %% [markdown]
 # ## 1. A workflow that emits log events
@@ -84,9 +84,9 @@ print("example:", " ".join(EVENTS[i] if i < V else ("BOS" if i == BOS else "EOS"
 #
 # We build anomalous sequences of three kinds, each a plausible deviation an intruder might cause.
 #
-# - `out_of_order`: a normal sequence with two adjacent, different events swapped, for example a file written before the directory listing that should precede it. A swap is kept only if the resulting sequence contains at least one transition that the workflow cannot produce; otherwise the swapped sequence would be an ordinary normal sequence carrying an anomaly label.
-# - `rare_transition`: the privileged step `RUN_PRIV` repeated three to five times directly after authentication, a transition the normal workflow never produces.
-# - `priv_without_auth`: a privileged action (`RUN_PRIV`) reached without the preceding `REQUEST_PRIV` and `GRANT_PRIV`, modeling a privilege escalation that skips authorization.
+# - In `out_of_order`, two adjacent, different events of a normal sequence are swapped, for example a file written before the directory listing that should precede it. A swap is kept only if the resulting sequence contains at least one transition that the workflow cannot produce; otherwise the swapped sequence would be an ordinary normal sequence carrying an anomaly label.
+# - In `rare_transition`, the privileged step `RUN_PRIV` is repeated three to five times directly after authentication, a transition the normal workflow never produces.
+# - In `priv_without_auth`, a privileged action (`RUN_PRIV`) is reached without the preceding `REQUEST_PRIV` and `GRANT_PRIV`, modeling a privilege escalation that skips authorization.
 
 # %%
 def event_name(i):
@@ -193,7 +193,7 @@ def ngram_flags(seq, g):
 # %% [markdown]
 # ## 5. An LSTM next-event model
 #
-# The LSTM reads the history of events and outputs a probability distribution over the next event. Unlike the n-gram model, it shares information across histories through its hidden state, so a history it never saw exactly can still receive a sensible prediction. The n-gram model looks only at the last `H` events, whereas the LSTM reads the whole prefix of the sequence. We train it to predict each event from those before it, on normal sequences only.
+# The LSTM reads the history of events and outputs a probability distribution over the next event. Unlike the n-gram model, it shares information across histories through its hidden state, so a history it never saw exactly can still receive a sensible prediction. The n-gram model looks only at the last \(w\) events (`W` in the code), whereas the LSTM reads the whole prefix of the sequence. We train it to predict each event from those before it, on normal sequences only.
 
 # %%
 class NextEvent(nn.Module):
@@ -294,7 +294,7 @@ for k in KINDS:
 # %% [markdown]
 # ## Try this
 #
-# - Change the history length `W` of the n-gram model to 1 and see how its recall on out-of-order anomalies changes.
+# - Change the history length `W` of the n-gram model to 1 and predict, before running it, whether its recall on out-of-order anomalies can change (every kept swap contains a transition that never occurs in training); then compare its precision at g = 2 and g = 3 with the values above.
 # - Add a fourth anomaly kind that repeats a normal event many more times than usual and check which model notices.
 # - Reduce the training set to 500 sequences and compare how the two models degrade.
 #

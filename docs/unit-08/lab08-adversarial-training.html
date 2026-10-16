@@ -11,10 +11,11 @@
 <script>
 MathJax = {
   tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  output: { displayOverflow: "linebreak", linebreaks: { inline: true, width: "100%" } },
   svg: { fontCache: "global" }
 };
 </script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/4.1.3/tex-svg.js"></script>
 </head>
 <body>
 <a class="skip" href="#content">Skip to the content</a>
@@ -72,7 +73,7 @@ print(X_tr.shape, X_te.shape)</code></pre>
 </pre>
 <h2 id="1-two-networks">1. Two networks</h2>
 <p>The network has two convolutional layers and two dense layers. Inputs stay in pixel units, so that <code>epsilon = 0.1</code> means each pixel may move by at most a tenth of the range from black to white.</p>
-<p>Adversarial training replaces each training minibatch by PGD adversarial examples computed against the current weights, which is the inner maximization of the min-max objective in Lesson 8.3. During training we use PGD with 5 steps and <code>alpha = epsilon / 3</code>, and raise <code>epsilon</code> over the five epochs from 0.1 to 0.2 and then to 0.3, the final training budget. Starting with a smaller budget helps a small network learn at all; Tramèr and Boneh (2019) similarly trained against a weaker adversary in the first epoch, to speed up convergence. Madry et al. (2018) used 40 steps for MNIST; we use fewer to keep the lab short.</p>
+<p>Adversarial training replaces each training minibatch by PGD adversarial examples computed against the current weights, which approximates the inner maximization of the min-max objective in Lesson 8.3. During training we use PGD with 5 steps and <code>alpha = epsilon / 3</code>, and raise <code>epsilon</code> over the five epochs from 0.1 to 0.2 and then to 0.3, the final training budget. Starting with a smaller budget lets this small network reach a higher clean accuracy in five epochs than training at 0.3 from the first epoch; Tramèr and Boneh (2019) similarly trained against a weaker adversary in the first epoch, to speed up convergence. Madry et al. (2018) used 40 steps for MNIST; we use fewer to keep the lab short.</p>
 <pre class="nbcode"><code>class SmallCNN(nn.Module):
     def __init__(self):
         super().__init__()
@@ -88,7 +89,7 @@ print(X_tr.shape, X_te.shape)</code></pre>
 
 
 def pgd_linf(model, x, y, epsilon, alpha, steps, random_start=True):
-    &quot;&quot;&quot;L-infinity PGD (Lesson 7.2): ascend the loss, then project onto the epsilon ball and the pixel range.&quot;&quot;&quot;
+    &quot;&quot;&quot;L-infinity PGD as in Lesson 7.2. Ascends the loss, then projects onto the epsilon ball and the pixel range.&quot;&quot;&quot;
     x_adv = x.clone()
     if random_start:
         x_adv = (x_adv + torch.empty_like(x).uniform_(-epsilon, epsilon)).clamp(0, 1)
@@ -140,8 +141,8 @@ robust = train(adversarial=True)
 t_adv = time.time() - t0
 print(f&quot;standard training: {t_std:.0f} s, clean test accuracy {accuracy(standard, X_te, Y_te):.3f}&quot;)
 print(f&quot;adversarial training: {t_adv:.0f} s, clean test accuracy {accuracy(robust, X_te, Y_te):.3f}&quot;)</code></pre>
-<pre class="nbout">standard training: 10 s, clean test accuracy 0.980
-adversarial training: 47 s, clean test accuracy 0.962
+<pre class="nbout">standard training: 9 s, clean test accuracy 0.980
+adversarial training: 48 s, clean test accuracy 0.962
 </pre>
 <p>Adversarial training took several times longer, because every training step first runs a 5-step attack. That cost grows with the number of attack steps, which is why fast variants such as FGSM with a random start (Wong, Rice and Kolter, 2020) exist.</p>
 <h2 id="2-robustness-curves-under-a-stronger-attack">2. Robustness curves under a stronger attack</h2>
@@ -167,7 +168,8 @@ for eps in eps_grid:
         curve[name].append(robust_accuracy(model, X_te, Y_te, eps))
     print(f&quot;epsilon {eps:.2f}: standard {curve[&#x27;standard&#x27;][-1]:.3f}, adversarially trained {curve[&#x27;robust&#x27;][-1]:.3f}&quot;)
 print(f&quot;minutes so far: {(time.time() - t_start) / 60:.1f}&quot;)</code></pre>
-<pre class="nbout">epsilon 0.00: standard 0.980, adversarially trained 0.962
+<pre class="nbout">epsilon 0.00: standard 0.980, adversarially trained 0.962</pre>
+<pre class="nbout">
 </pre>
 <pre class="nbout">epsilon 0.05: standard 0.902, adversarially trained 0.934
 </pre>
@@ -180,7 +182,7 @@ print(f&quot;minutes so far: {(time.time() - t_start) / 60:.1f}&quot;)</code></p
 <pre class="nbout">epsilon 0.35: standard 0.000, adversarially trained 0.188
 </pre>
 <pre class="nbout">epsilon 0.40: standard 0.000, adversarially trained 0.000
-minutes so far: 2.4
+minutes so far: 2.7
 </pre>
 <pre class="nbcode"><code>fig, ax = plt.subplots(figsize=(6, 3.6))
 ax.plot(eps_grid, curve[&quot;standard&quot;], &quot;o-&quot;, label=&quot;standard training&quot;)
@@ -191,7 +193,7 @@ ax.set_ylabel(&quot;Accuracy under PGD-40, 2 restarts&quot;)
 ax.legend()
 plt.show()</code></pre>
 <img class="nbimg" src="img/lab08-adversarial-training-1.png" alt="Plot produced by the cell above" loading="lazy">
-<p>The standard network loses almost all of its accuracy by <code>epsilon = 0.2</code>. The adversarially trained network loses accuracy gradually up to the training budget and then falls quickly, because nothing in its training asked it to resist larger perturbations.</p>
+<p>The standard network loses almost all of its accuracy by <code>epsilon = 0.2</code>. The adversarially trained network loses accuracy more slowly, though its decline steepens as <code>epsilon</code> grows. It keeps about half of its clean accuracy at the training budget and then falls to zero by <code>epsilon = 0.4</code>, because nothing in its training asked it to resist larger perturbations.</p>
 <h2 id="3-is-the-attack-working">3. Is the attack working?</h2>
 <p>High accuracy under attack means something only if the attack is strong enough. Three quick checks, following the advice of Carlini et al. (2019) on evaluating defenses:</p>
 <ul>
@@ -216,7 +218,7 @@ robust_eps03_fgsm          0.664
 </pre>
 <p>At <code>epsilon = 0.5</code> both networks fail, as they must. A stronger attack lowers the adversarially trained network's accuracy at the training budget only a little, and FGSM is weaker than PGD. These checks are necessary, not sufficient; Lesson 8.3 explains why a convincing evaluation also needs an adaptive attack designed against the specific defense.</p>
 <h2 id="4-outside-the-threat-model">4. Outside the threat model</h2>
-<p>Adversarial training defends the threat model it was trained on, here L-infinity perturbations of size at most 0.3. An attacker who is limited in a different way, for example by the L2 norm (the Euclidean length of the whole perturbation), is a different threat model. The L2 version of PGD steps along the normalized gradient and projects onto the L2 ball.</p>
+<p>Adversarial training defends against the threat model it was trained on, here L-infinity perturbations of size at most 0.3. An attacker who is limited in a different way, for example by the L2 norm (the Euclidean length of the whole perturbation), falls under a different threat model. The L2 version of PGD steps along the normalized gradient and projects onto the L2 ball.</p>
 <pre class="nbcode"><code>def pgd_l2(model, x, y, epsilon, steps=40, restarts=2):
     alpha = 2.5 * epsilon / steps
     correct = torch.ones(len(x), dtype=torch.bool)
@@ -250,12 +252,12 @@ L2 epsilon 2.0: standard 0.136, adversarially trained (L-infinity) 0.560
 L2 epsilon 3.0: standard 0.002, adversarially trained (L-infinity) 0.294
 an L-infinity perturbation of 0.3 on all 784 pixels has L2 norm 8.4
 </pre>
-<p>An L2 budget of 2 or 3 is small compared with the L2 length of an L-infinity perturbation of 0.3 that moves every pixel (8.4), but the L2 attacker can concentrate its budget on a few pixels by a large amount, which the L-infinity training never showed the network. Tramèr and Boneh (2019) study this gap between threat models systematically.</p>
+<p>An L2 budget of 2 or 3 is small compared with the L2 length of an L-infinity perturbation of 0.3 that moves every pixel (8.4), but the L2 attacker can concentrate its budget on a few pixels and change each of them by a large amount, which the L-infinity training never showed the network. Tramèr and Boneh (2019) study this gap between threat models systematically.</p>
 <h2 id="try-this">Try this</h2>
 <ul>
 <li>Train with <code>epsilon = 0.1</code> instead of 0.3 and redraw the robustness curve. Predict where it starts to fall.</li>
 <li>Replace the 5-step PGD in training by FGSM with a random start (<code>steps=1</code>, <code>alpha = 1.25 * epsilon</code>), as in Wong, Rice and Kolter (2020). Compare training time and robust accuracy.</li>
-<li>Evaluate the adversarially trained network with PGD at 10 steps and no restarts. How much higher does its robust accuracy look than with 40 steps and 2 restarts?</li>
+<li>Evaluate the adversarially trained network with PGD at 10 steps and a single random start (<code>steps=10, restarts=1</code>). How much higher does its robust accuracy look than with 40 steps and 2 restarts?</li>
 </ul>
 <h2 id="results-summary">Results summary</h2>
 <p>These are the numbers quoted in the lesson text.</p>
@@ -292,9 +294,9 @@ if os.environ.get(&quot;COURSE_RESULTS&quot;):
         json.dump({&quot;results&quot;: results, &quot;data&quot;: export}, f)</code></pre>
 <pre class="nbout">n_train                    10000
 n_test                     500
-train_seconds_standard     9.515708446502686
-train_seconds_adversarial  46.75024604797363
-time_ratio                 4.912954858884499
+train_seconds_standard     9.340541362762451
+train_seconds_adversarial  47.90267300605774
+time_ratio                 5.128468591449029
 clean_standard             0.9800000190734863
 clean_robust               0.9620000123977661
 clean_cost_points          1.8000006675720215
@@ -316,7 +318,7 @@ l2_std_3                   0.0020000000949949026
 l2_rob_1                   0.8299999833106995
 l2_rob_2                   0.5600000023841858
 l2_rob_3                   0.2939999997615814
-minutes_total              3.897935124238332
+minutes_total              4.211284426848094
 </pre>
 
 <nav class="pager" aria-label="Course pages"><a href="../index.html">Contents</a>

@@ -31846,15 +31846,15 @@
   "recall20_tree": 0.17659571409362224,
   "second_perm_feature": "dst_host_count",
   "second_perm_value": 0.09484528105436003,
-  "seconds_gnb": 0.01600027084350586,
-  "seconds_hgb": 3.2770304679870605,
-  "seconds_knn": 0.5403499603271484,
-  "seconds_lr": 0.34286928176879883,
-  "seconds_rf": 8.525859117507935,
-  "seconds_svm": 1.2255139350891113,
-  "seconds_tree": 0.576122522354126,
+  "seconds_gnb": 0.026555299758911133,
+  "seconds_hgb": 2.861454725265503,
+  "seconds_knn": 0.46663737297058105,
+  "seconds_lr": 0.6140279769897461,
+  "seconds_rf": 6.863900423049927,
+  "seconds_svm": 1.2181379795074463,
+  "seconds_tree": 0.7565562725067139,
   "top_perm_feature": "service",
   "top_perm_value": 0.17582110182379068
  },
- "seconds": 67.3
+ "seconds": 80.5
 }

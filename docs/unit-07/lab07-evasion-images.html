@@ -11,10 +11,11 @@
 <script>
 MathJax = {
   tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  output: { displayOverflow: "linebreak", linebreaks: { inline: true, width: "100%" } },
   svg: { fontCache: "global" }
 };
 </script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/4.1.3/tex-svg.js"></script>
 </head>
 <body>
 <a class="skip" href="#content">Skip to the content</a>
@@ -31,7 +32,7 @@ import subprocess, sys
 if &quot;google.colab&quot; in sys.modules:
     subprocess.run([sys.executable, &quot;-m&quot;, &quot;pip&quot;, &quot;install&quot;, &quot;-q&quot;, &quot;scikit-learn==1.9.0&quot;], check=True)</code></pre>
 <h1 id="lab-7a-fgsm-and-pgd-against-an-image-classifier">Lab 7a. FGSM and PGD against an image classifier</h1>
-<p>This lab implements two gradient attacks on an image classifier by hand in PyTorch: the fast gradient sign method (FGSM) and projected gradient descent (PGD), both under an L-infinity bound. It trains a small convolutional network on MNIST, measures accuracy as the attack budget grows, checks that a large enough budget drives accuracy toward zero, and tests whether adversarial examples made against one model fool a second, independently trained model. It runs in a few minutes on CPU.</p>
+<p>This lab implements two gradient attacks on an image classifier by hand in PyTorch: the fast gradient sign method (FGSM) and projected gradient descent (PGD), both under an L-infinity bound. It trains a small convolutional neural network (CNN) on MNIST, measures accuracy as the attack budget grows, checks that a large enough budget drives accuracy toward zero, and tests whether adversarial examples made against one model fool a second, independently trained model. It runs in a few minutes on CPU.</p>
 <p>You will:</p>
 <ol>
 <li>train a small CNN on MNIST;</li>
@@ -45,6 +46,7 @@ if &quot;google.colab&quot; in sys.modules:
 <pre class="nbcode"><code>import os
 import warnings
 
+import matplotlib.pyplot as plt
 import numpy as np
 import torch
 import torch.nn as nn
@@ -58,7 +60,7 @@ torch.manual_seed(SEED)
 rng = np.random.default_rng(SEED)
 ROOT = &quot;../../data/downloads&quot;</code></pre>
 <h2 id="1-data-and-model">1. Data and model</h2>
-<p>We use a balanced subset of MNIST for speed and a compact two-layer convolutional network.</p>
+<p>We use a balanced subset of MNIST for speed and a compact convolutional network with two convolutional layers, each followed by max pooling, and two fully connected layers.</p>
 <pre class="nbcode"><code>train = MNIST(root=ROOT, train=True, download=True)
 test = MNIST(root=ROOT, train=False, download=True)
 Xtr = train.data.numpy().astype(np.float32) / 255.0
@@ -130,6 +132,7 @@ print(f&quot;clean test accuracy: {clean_acc:.3f}&quot;)</code></pre>
 <h2 id="2-fgsm-and-pgd-by-hand">2. FGSM and PGD by hand</h2>
 <p>FGSM takes one step in the direction that increases the loss, scaled by the budget, then clips to the valid pixel range,</p>
 <p>x_adv = clip(x + eps * sign(grad_x L(x, y)), 0, 1).</p>
+<p>Here x is the input image with pixels in the interval from 0 to 1, y is its true label, L is the cross-entropy loss of the model, grad_x L is the gradient of that loss with respect to the pixels, sign is taken pixel by pixel, and eps is the L-infinity budget, as in Lesson 7.2.</p>
 <p>PGD starts at a random point inside the L-infinity ball, then repeats a small gradient-sign step and projects the result back into the ball intersected with the valid range. Both use the gradient of the loss with respect to the input, not the parameters.</p>
 <pre class="nbcode"><code>loss_fn = nn.CrossEntropyLoss()
 
@@ -175,7 +178,7 @@ def pgd(model, X, y, eps, alpha=None, steps=20, restarts=3):
         wrong[remaining] = new_wrong
     return best</code></pre>
 <h2 id="3-robustness-curves">3. Robustness curves</h2>
-<p>For a range of budgets we craft adversarial examples on the test set and measure accuracy. PGD uses 10 steps of size 2.5 eps / 10 and 3 random restarts, and an input counts as broken if any restart misclassifies it. The attacks run in mini-batches to bound memory.</p>
+<p>For a range of budgets we craft adversarial examples on the test set and measure accuracy. PGD uses 10 steps of size alpha = 2.5 eps / 10 and 3 random restarts, and an input counts as broken if any restart misclassifies it. The attacks run in mini-batches to bound memory.</p>
 <pre class="nbcode"><code>EPS = [0.0, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4]
 
 
@@ -203,7 +206,16 @@ eps=0.20  FGSM acc 0.224   PGD acc 0.019
 eps=0.30  FGSM acc 0.010   PGD acc 0.000
 eps=0.40  FGSM acc 0.000   PGD acc 0.000
 </pre>
-<p>PGD is the stronger attack at the same budget, and in the table above its accuracy is at or below FGSM's at every budget. The sanity check of Lesson 7.3 is the accuracy at the largest budget. Within the valid pixel range, a strong attack should drive accuracy close to zero.</p>
+<pre class="nbcode"><code>fig, ax = plt.subplots(figsize=(6, 3))
+ax.plot(EPS, fgsm_curve, &quot;s--&quot;, label=&quot;FGSM (one step)&quot;)
+ax.plot(EPS, pgd_curve, &quot;o-&quot;, label=&quot;PGD (10 steps, 3 restarts)&quot;)
+ax.set_xlabel(&quot;budget eps (L-infinity, pixels from 0 to 1)&quot;)
+ax.set_ylabel(&quot;test accuracy&quot;)
+ax.legend()
+fig.tight_layout()
+plt.show()</code></pre>
+<img class="nbimg" src="img/lab07-evasion-images-1.png" alt="Plot produced by the cell above" loading="lazy">
+<p>PGD is the stronger attack at the same budget, and in the table and plot above its accuracy is at or below FGSM's at every budget. The sanity check of Lesson 7.3 is the accuracy at the largest budget. Within the valid pixel range, a strong attack should drive accuracy close to zero.</p>
 <pre class="nbcode"><code>pgd_at_03 = pgd_curve[EPS.index(0.3)]
 pgd_at_04 = pgd_curve[EPS.index(0.4)]
 fgsm_at_03 = fgsm_curve[EPS.index(0.3)]
@@ -213,7 +225,7 @@ print(f&quot;PGD accuracy at eps=0.4: {pgd_at_04:.3f}  (sanity check: near zero)
 PGD accuracy at eps=0.4: 0.000  (sanity check: near zero)
 </pre>
 <h2 id="4-example-adversarial-images">4. Example adversarial images</h2>
-<p>We craft PGD examples at eps = 0.2 on a few correctly classified digits and save the clean and perturbed images with their predicted labels for the lesson figure.</p>
+<p>We craft PGD examples at eps = 0.2 on a few correctly classified digits, show the clean and perturbed images with their predicted labels, and save them for the lesson figure.</p>
 <pre class="nbcode"><code>with torch.no_grad():
     ok = (model(Xte_t).argmax(1) == yte_t)
 ex_idx = ok.nonzero(as_tuple=True)[0][:6]
@@ -225,9 +237,20 @@ with torch.no_grad():
     adv_pred = model(ex_adv).argmax(1).numpy()
 print(&quot;clean predictions:&quot;, clean_pred.tolist())
 print(&quot;adversarial predictions:&quot;, adv_pred.tolist())</code></pre>
-<pre class="nbout">clean predictions: [5, 1, 3, 5, 4, 4]
+<pre class="nbout">clean predictions:</pre>
+<pre class="nbout"> [5, 1, 3, 5, 4, 4]
 adversarial predictions: [3, 8, 5, 9, 9, 8]
 </pre>
+<pre class="nbcode"><code>fig, axes = plt.subplots(2, len(ex_idx), figsize=(9, 3.2))
+for j in range(len(ex_idx)):
+    axes[0, j].imshow(ex_clean[j, 0], cmap=&quot;gray_r&quot;, vmin=0, vmax=1)
+    axes[0, j].set_title(f&quot;clean, pred {clean_pred[j]}&quot;, fontsize=8)
+    axes[1, j].imshow(ex_adv[j, 0], cmap=&quot;gray_r&quot;, vmin=0, vmax=1)
+    axes[1, j].set_title(f&quot;PGD, pred {adv_pred[j]}&quot;, fontsize=8)
+for a in axes.ravel():
+    a.axis(&quot;off&quot;)
+plt.show()</code></pre>
+<img class="nbimg" src="img/lab07-evasion-images-2.png" alt="Plot produced by the cell above" loading="lazy">
 <h2 id="5-transfer-to-a-second-model">5. Transfer to a second model</h2>
 <p>We train a second model with a different seed and feed it the PGD examples crafted on the first model, without using the second model's gradients. The drop in its accuracy measures how well the attack transfers between independently trained models.</p>
 <pre class="nbcode"><code>model2 = train_model(SEED + 100)
@@ -248,7 +271,7 @@ print(f&quot;on PGD(eps={TRANSFER_EPS}) examples crafted for model 1: model 1 {s
 <pre class="nbout">model 2 clean accuracy: 0.956
 on PGD(eps=0.2) examples crafted for model 1: model 1 0.018, model 2 0.317
 </pre>
-<p>The examples that defeat the first model lower the second model's accuracy too, though less than the first model's, which is the transferability of Lesson 7.1. The attack is white-box against the first model and black-box against the second.</p>
+<p>The examples that defeat the first model lower the second model's accuracy too, though less than the first model's, which is the transferability of Lesson 7.1. The attack is white-box against the first model. Crafting the examples uses neither the gradients nor the outputs of the second model, but the first model shares the second model's architecture and training data, so in the terms of Lesson 7.1 the attacker has gray-box knowledge of the second model (everything except its parameters).</p>
 <h2 id="try-this">Try this</h2>
 <ul>
 <li>Reduce PGD to a single step with alpha equal to eps and no random start; you have rebuilt FGSM. Check that the two curves then coincide.</li>

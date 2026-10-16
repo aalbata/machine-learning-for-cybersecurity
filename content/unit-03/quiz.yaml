@@ -5,7 +5,7 @@
     - "A linear classifier trained with SGDClassifier"
     - "k-nearest neighbors"
   answer: 2
-  explain: "SGDClassifier updates the weights of a linear model with stochastic gradient steps. A decision tree is grown by a greedy search over splits, naive Bayes is fitted by counting, and k-nearest neighbors only stores the training data. Gradient descent is common, but many models are fitted by other means; even LogisticRegression uses L-BFGS, a quasi-Newton method, by default."
+  explain: "SGDClassifier updates the weights of a linear model with stochastic gradient steps. A decision tree is grown by a greedy search over splits, naive Bayes is fitted by counting, and k-nearest neighbors stores the training data, at most indexed in a k-d tree or ball tree to speed up the search. Gradient descent is common, but many models are fitted by other means; even LogisticRegression uses L-BFGS, a quasi-Newton method, by default."
 
 - q: "A logistic regression has w = 0 and b = 0. The training data has three records with x = -1, 0, 2 and labels 0, 0, 1. What is the derivative of the mean log-loss with respect to w?"
   options:
@@ -32,7 +32,7 @@
     - "Because L1 is applied only to the intercept"
     - "Because L1 regularization requires the features to be binary"
   answer: 1
-  explain: "The marginal cost of the L1 penalty is the constant λ for any nonzero coefficient, including tiny ones, so a coefficient whose marginal benefit is smaller than λ stays at zero. The L2 penalty's marginal cost 2λw vanishes near zero, so it shrinks coefficients without zeroing them. L2 actually penalizes large coefficients more strongly than L1, which makes the first option backwards."
+  explain: "The marginal cost of the L1 penalty is the constant λ for any nonzero coefficient, including tiny ones, so a coefficient whose marginal benefit is smaller than λ stays at zero. The L2 penalty's marginal cost 2λw vanishes near zero, so it shrinks coefficients without zeroing them. L2 actually penalizes large coefficients more strongly than L1, which makes the option claiming that L1 penalizes large coefficients more strongly backwards."
 
 - q: "A linear SVM has weight vector w = (6, 8). What is the width of its margin?"
   options:
@@ -50,7 +50,7 @@
     - "Compute inner products in a feature space directly from the original inputs, so a linear classifier in that space can be trained without ever constructing the mapped vectors"
     - "Replace the hinge loss with the log-loss"
   answer: 2
-  explain: "The SVM needs the data only through inner products, and a kernel K(u, v) equals an inner product of mapped vectors without computing them; the RBF kernel corresponds to an infinite-dimensional space that could not be constructed at all. Nothing is mapped and mapped back. A kernel makes a more flexible boundary possible but does not guarantee separability, which is why the soft margin is still needed."
+  explain: "The SVM needs the data only through inner products, and a kernel K(u, v) computes an inner product of mapped vectors directly from u and v, without constructing the mapped vectors; the RBF kernel corresponds to an infinite-dimensional space that could not be constructed at all. Nothing is mapped and mapped back. A kernel makes a more flexible boundary possible but does not guarantee separability, which is why the soft margin is still needed."
 
 - q: "Which statement describes the assumption of naive Bayes correctly?"
   options:
@@ -59,7 +59,7 @@
     - "Features are conditionally independent given the class"
     - "Features must be normally distributed"
   answer: 2
-  explain: "Naive Bayes factorizes P(x | c) as a product over features, which is independence within each class. Features can be strongly dependent across classes (phishing tokens co-occur because both are frequent in phishing) without violating it. Normal distributions are only the assumption of the Gaussian variant."
+  explain: "Naive Bayes factorizes P(x | c) as a product over features, which is independence within each class. Features can be strongly dependent when the classes are pooled (the tokens `paypal` and `login` co-occur across all URLs because both are frequent in phishing) without violating it. Normal distributions are only the assumption of the Gaussian variant."
 
 - q: "A tree node has 100 records with 20 attacks. A split sends 75 records (3 attacks) left and 25 records (17 attacks) right. What is the decrease in Gini impurity?"
   options:
@@ -77,7 +77,7 @@
     - "60%"
     - "4%"
   answer: 1
-  explain: "The variance of the average is ρσ² + (1 - ρ)σ²/B = 0.4σ² + 0.6σ²/1000 ≈ 0.4006σ². The correlated part does not average away; only decorrelating the trees lowers it. The value 0.1% would hold only for independent trees."
+  explain: "With σ² the variance of one tree, ρ = 0.4 the pairwise correlation and B = 1,000 the number of trees, the variance of the average is ρσ² + (1 - ρ)σ²/B = 0.4σ² + 0.6σ²/1000 ≈ 0.4006σ², about 40% of one tree's variance. The correlated part does not average away; only decorrelating the trees lowers it. The value 0.1% would hold only for independent trees."
 
 - q: "In gradient boosting with the log-loss, what does each new tree fit?"
   options:

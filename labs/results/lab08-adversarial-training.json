@@ -53,7 +53,7 @@
   "l2_std_1": 0.7739999890327454,
   "l2_std_2": 0.13600000739097595,
   "l2_std_3": 0.0020000000949949026,
-  "minutes_total": 3.897935124238332,
+  "minutes_total": 4.211284426848094,
   "n_test": 500,
   "n_train": 10000,
   "rob_eps01": 0.8939999938011169,
@@ -68,9 +68,9 @@
   "std_eps01": 0.6639999747276306,
   "std_eps02": 0.014000000432133675,
   "std_eps03": 0.0,
-  "time_ratio": 4.912954858884499,
-  "train_seconds_adversarial": 46.75024604797363,
-  "train_seconds_standard": 9.515708446502686
+  "time_ratio": 5.128468591449029,
+  "train_seconds_adversarial": 47.90267300605774,
+  "train_seconds_standard": 9.340541362762451
  },
- "seconds": 240.6
+ "seconds": 262.7
 }

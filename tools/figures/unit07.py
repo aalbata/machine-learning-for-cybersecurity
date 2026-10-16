@@ -52,7 +52,7 @@ def threat_dimensions():
     """The three axes of a machine-learning threat model: goal, knowledge, capability."""
     fig, axes = plt.subplots(1, 3, figsize=(WIDTH, 2.8))
     panels = [
-        ("Goal", ["integrity", "availability", "privacy", "", "targeted vs", "untargeted"], COLORS["attack"]),
+        ("Goal", ["integrity", "availability", "privacy", "", "targeted vs", "indiscriminate"], COLORS["attack"]),
         ("Knowledge", ["white-box", "(full)", "gray-box", "(partial)", "black-box", "(query only)"], COLORS["normal"]),
         ("Capability", ["train time vs", "test time", "", "feature space vs", "problem space", ""], COLORS["green"]),
     ]
@@ -175,11 +175,11 @@ def linf_ball():
     ax.plot([eps], [eps], "s", color=COLORS["normal"], ms=10)
     ax.annotate("FGSM: one sign step\nto corner (+eps, +eps)", (eps, eps), xytext=(1.35, 0.95),
                 fontsize=8, color=COLORS["normal"], arrowprops=dict(arrowstyle="->", color=COLORS["normal"], lw=0.9))
-    # PGD: random start, two in-ball steps, a third that overshoots the top edge, then projection
-    start = np.array([-0.65, 0.05])
-    s1 = np.array([-0.55, 0.55])
-    s2_raw = np.array([-0.35, 1.4])      # leaves the ball through the top edge
-    s2_proj = np.array([-0.35, eps])     # projected onto the nearest point in the ball
+    # PGD: random start, one in-ball step, a second that overshoots the top edge, then projection
+    start = np.array([-0.75, 0.35])
+    s1 = np.array([-0.20, 0.90])
+    s2_raw = np.array([0.35, 1.45])      # leaves the ball through the top edge
+    s2_proj = np.array([0.35, eps])      # projected onto the nearest point in the ball
     ax.plot(*start, "o", color=COLORS["attack"], ms=7, mfc="white", mec=COLORS["attack"])
     ax.text(start[0] - 0.05, start[1] - 0.22, "random start", fontsize=7.5, color=COLORS["attack"], ha="center")
     ax.annotate("", xy=s1, xytext=start, arrowprops=dict(arrowstyle="->", color=COLORS["attack"], lw=1.3))
@@ -190,7 +190,7 @@ def linf_ball():
             color=COLORS["attack"], ha="center")
     ax.annotate("", xy=s2_proj, xytext=s2_raw, arrowprops=dict(arrowstyle="->", color=COLORS["green"], lw=1.6))
     ax.plot(*s2_proj, "o", color=COLORS["green"], ms=6)
-    ax.text(s2_proj[0] - 0.75, s2_proj[1] + 0.2, "projected onto\nthe boundary", fontsize=7.5,
+    ax.text(s2_proj[0] - 1.05, s2_proj[1] + 0.12, "projected onto\nthe boundary", fontsize=7.5,
             color=COLORS["green"], ha="center")
     ax.plot([], [], "-", color=COLORS["attack"], label="PGD path (step size alpha)")
     ax.legend(loc="lower right", fontsize=7.5, bbox_to_anchor=(1.0, 0.3))
@@ -243,14 +243,14 @@ def masking_curves():
     """A proper evaluation reaches zero accuracy; a masked gradient leaves a false plateau."""
     eps = np.linspace(0, 0.5, 60)
     proper = np.clip(1.0 - 3.2 * eps, 0, 1)
-    masked = 0.15 + 0.7 * np.exp(-6 * eps)
+    masked = 0.4 + 0.6 * np.exp(-5 * eps)
     fig, ax = plt.subplots(figsize=(WIDTH, 2.9))
     ax.plot(eps, proper, color=COLORS["attack"], label="strong adaptive attack")
     ax.plot(eps, masked, color=COLORS["normal"], ls="--", label="weak attack on a masked gradient")
     ax.axhline(0.0, color=COLORS["gray"], lw=0.8)
     ax.fill_between(eps, 0, masked, where=(eps > 0.3), color=COLORS["normal"], alpha=0.1)
     ax.annotate("plateau above zero at a large budget:\nsuspect gradient masking, not robustness",
-                (0.42, masked[-5]), xytext=(0.27, 0.52), fontsize=8, color=COLORS["normal"],
+                (0.42, masked[-5]), xytext=(0.30, 0.17), fontsize=8, color=COLORS["normal"],
                 arrowprops=dict(arrowstyle="->", color=COLORS["normal"], lw=0.9))
     ax.set_xlabel("Perturbation budget eps")
     ax.set_ylabel("Reported accuracy under attack")

@@ -1,7 +1,7 @@
 # %% [markdown]
 # # Lab 7a. FGSM and PGD against an image classifier
 #
-# This lab implements two gradient attacks on an image classifier by hand in PyTorch: the fast gradient sign method (FGSM) and projected gradient descent (PGD), both under an L-infinity bound. It trains a small convolutional network on MNIST, measures accuracy as the attack budget grows, checks that a large enough budget drives accuracy toward zero, and tests whether adversarial examples made against one model fool a second, independently trained model. It runs in a few minutes on CPU.
+# This lab implements two gradient attacks on an image classifier by hand in PyTorch: the fast gradient sign method (FGSM) and projected gradient descent (PGD), both under an L-infinity bound. It trains a small convolutional neural network (CNN) on MNIST, measures accuracy as the attack budget grows, checks that a large enough budget drives accuracy toward zero, and tests whether adversarial examples made against one model fool a second, independently trained model. It runs in a few minutes on CPU.
 #
 # You will:
 #
@@ -18,6 +18,7 @@
 import os
 import warnings
 
+import matplotlib.pyplot as plt
 import numpy as np
 import torch
 import torch.nn as nn
@@ -34,7 +35,7 @@ ROOT = "../../data/downloads"
 # %% [markdown]
 # ## 1. Data and model
 #
-# We use a balanced subset of MNIST for speed and a compact two-layer convolutional network.
+# We use a balanced subset of MNIST for speed and a compact convolutional network with two convolutional layers, each followed by max pooling, and two fully connected layers.
 
 # %%
 train = MNIST(root=ROOT, train=True, download=True)
@@ -109,6 +110,8 @@ print(f"clean test accuracy: {clean_acc:.3f}")
 #
 # x_adv = clip(x + eps * sign(grad_x L(x, y)), 0, 1).
 #
+# Here x is the input image with pixels in the interval from 0 to 1, y is its true label, L is the cross-entropy loss of the model, grad_x L is the gradient of that loss with respect to the pixels, sign is taken pixel by pixel, and eps is the L-infinity budget, as in Lesson 7.2.
+#
 # PGD starts at a random point inside the L-infinity ball, then repeats a small gradient-sign step and projects the result back into the ball intersected with the valid range. Both use the gradient of the loss with respect to the input, not the parameters.
 
 # %%
@@ -160,7 +163,7 @@ def pgd(model, X, y, eps, alpha=None, steps=20, restarts=3):
 # %% [markdown]
 # ## 3. Robustness curves
 #
-# For a range of budgets we craft adversarial examples on the test set and measure accuracy. PGD uses 10 steps of size 2.5 eps / 10 and 3 random restarts, and an input counts as broken if any restart misclassifies it. The attacks run in mini-batches to bound memory.
+# For a range of budgets we craft adversarial examples on the test set and measure accuracy. PGD uses 10 steps of size alpha = 2.5 eps / 10 and 3 random restarts, and an input counts as broken if any restart misclassifies it. The attacks run in mini-batches to bound memory.
 
 # %%
 EPS = [0.0, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4]
@@ -183,8 +186,18 @@ pgd_curve = [attacked_accuracy(model, pgd, e, steps=10, restarts=3) for e in EPS
 for e, af, ap in zip(EPS, fgsm_curve, pgd_curve):
     print(f"eps={e:.2f}  FGSM acc {af:.3f}   PGD acc {ap:.3f}")
 
+# %%
+fig, ax = plt.subplots(figsize=(6, 3))
+ax.plot(EPS, fgsm_curve, "s--", label="FGSM (one step)")
+ax.plot(EPS, pgd_curve, "o-", label="PGD (10 steps, 3 restarts)")
+ax.set_xlabel("budget eps (L-infinity, pixels from 0 to 1)")
+ax.set_ylabel("test accuracy")
+ax.legend()
+fig.tight_layout()
+plt.show()
+
 # %% [markdown]
-# PGD is the stronger attack at the same budget, and in the table above its accuracy is at or below FGSM's at every budget. The sanity check of Lesson 7.3 is the accuracy at the largest budget. Within the valid pixel range, a strong attack should drive accuracy close to zero.
+# PGD is the stronger attack at the same budget, and in the table and plot above its accuracy is at or below FGSM's at every budget. The sanity check of Lesson 7.3 is the accuracy at the largest budget. Within the valid pixel range, a strong attack should drive accuracy close to zero.
 
 # %%
 pgd_at_03 = pgd_curve[EPS.index(0.3)]
@@ -196,7 +209,7 @@ print(f"PGD accuracy at eps=0.4: {pgd_at_04:.3f}  (sanity check: near zero)")
 # %% [markdown]
 # ## 4. Example adversarial images
 #
-# We craft PGD examples at eps = 0.2 on a few correctly classified digits and save the clean and perturbed images with their predicted labels for the lesson figure.
+# We craft PGD examples at eps = 0.2 on a few correctly classified digits, show the clean and perturbed images with their predicted labels, and save them for the lesson figure.
 
 # %%
 with torch.no_grad():
@@ -210,6 +223,17 @@ with torch.no_grad():
     adv_pred = model(ex_adv).argmax(1).numpy()
 print("clean predictions:", clean_pred.tolist())
 print("adversarial predictions:", adv_pred.tolist())
+
+# %%
+fig, axes = plt.subplots(2, len(ex_idx), figsize=(9, 3.2))
+for j in range(len(ex_idx)):
+    axes[0, j].imshow(ex_clean[j, 0], cmap="gray_r", vmin=0, vmax=1)
+    axes[0, j].set_title(f"clean, pred {clean_pred[j]}", fontsize=8)
+    axes[1, j].imshow(ex_adv[j, 0], cmap="gray_r", vmin=0, vmax=1)
+    axes[1, j].set_title(f"PGD, pred {adv_pred[j]}", fontsize=8)
+for a in axes.ravel():
+    a.axis("off")
+plt.show()
 
 # %% [markdown]
 # ## 5. Transfer to a second model
@@ -234,7 +258,7 @@ print(f"model 2 clean accuracy: {clean_acc2:.3f}")
 print(f"on PGD(eps={TRANSFER_EPS}) examples crafted for model 1: model 1 {src_acc:.3f}, model 2 {transfer_acc:.3f}")
 
 # %% [markdown]
-# The examples that defeat the first model lower the second model's accuracy too, though less than the first model's, which is the transferability of Lesson 7.1. The attack is white-box against the first model and black-box against the second.
+# The examples that defeat the first model lower the second model's accuracy too, though less than the first model's, which is the transferability of Lesson 7.1. The attack is white-box against the first model. Crafting the examples uses neither the gradients nor the outputs of the second model, but the first model shares the second model's architecture and training data, so in the terms of Lesson 7.1 the attacker has gray-box knowledge of the second model (everything except its parameters).
 #
 # ## Try this
 #

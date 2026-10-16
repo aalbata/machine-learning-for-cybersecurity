@@ -50,16 +50,16 @@
     - "The ROC curve does not change with the base rate, while the precision-recall curve does, which makes the latter more informative about analyst workload under imbalance"
     - "AP is the area under the ROC curve weighted by the base rate"
   answer: 2
-  explain: "True and false positive rates are computed within each class, so the ROC curve is invariant to the class mix (Fawcett, 2006), while precision mixes the classes. Davis and Goadrich (2006) proved that one curve dominates in ROC space if and only if it dominates in precision-recall space, so the second option is false, and the ROC curve is not untrustworthy; it simply hides the effect of the base rate on the share of real alerts."
+  explain: "True and false positive rates are computed within each class, so the ROC curve is invariant to the class mix (Fawcett, 2006), while precision mixes the classes. Davis and Goadrich (2006) proved that one curve dominates another in ROC space if and only if it dominates in precision-recall space, so a detector whose ROC curve lies above another's everywhere cannot have a precision-recall curve that lies below. The ROC curve remains a valid description of the ranking when attacks are rare; it simply hides the effect of the base rate on the share of real alerts."
 
-- q: "Analysts can investigate 25 alerts per day. A detector is evaluated on 6 test days. Which threshold meets the budget exactly on those days?"
+- q: "Analysts can investigate 25 alerts per day. A detector is evaluated on 6 test days. Which single threshold uses exactly the total alert budget of those days?"
   options:
     - "The score of the 25th highest record on each day separately, averaged"
     - "The score of the 150th highest record over the six days"
     - "The threshold at which the false positive rate equals 25 divided by the number of normal records"
     - "0.5, as long as the model is calibrated"
   answer: 1
-  explain: "A budget of 25 per day over 6 days is k = 150 alerts, so the threshold is the score of the 150th highest record. Setting it on the test days shows what the ranking can do within the budget; in deployment the threshold must be set on earlier data and the daily count monitored. The false-positive-rate option ignores the true alerts, which also consume the budget."
+  explain: "A budget of 25 per day over 6 days is k = 150 alerts, so the threshold is the score of the 150th highest record, which gives 25 alerts per day on average. Setting it on the test days shows what the ranking can do within the budget; in deployment the threshold must be set on earlier data and the daily count monitored. The false-positive-rate option ignores the true alerts, which also consume the budget. The count on any single day can still be above or below 25, because a threshold fixes a score, not a daily number of alerts."
 
 - q: "A logistic regression trained with class_weight='balanced' outputs 0.8 for a connection. The real base rate is 1%. Using Elkan's Theorem 2 with b = 0.5, what is the corrected probability, approximately?"
   options:

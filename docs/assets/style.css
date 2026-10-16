@@ -87,6 +87,8 @@ figcaption p { margin: 0; }
 
 .arithmatex { overflow-x: auto; overflow-y: hidden; }
 div.arithmatex { margin: 1rem 0; }
+mjx-container { max-width: 100%; }
+mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; }
 
 aside.note {
   background: var(--note-bg); border-left: 3px solid #C9A64B;
@@ -145,6 +147,13 @@ footer { font-family: var(--sans); font-size: .82rem; color: var(--muted); margi
   body { font-size: 16px; }
   h1 { font-size: 1.6rem; }
   main { padding-top: 1.6rem; }
+  table { font-size: .84rem; }
+  th, td { padding-right: .55rem; }
+  td code, th code { overflow-wrap: anywhere; }
+  pre, .code { font-size: 12.5px; }
+}
+@media (max-width: 400px) {
+  mjx-container[display="true"] { font-size: 88%; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }

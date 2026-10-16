@@ -19,7 +19,10 @@ Isolation by random axis-parallel splits, on 61 synthetic points drawn by the fi
 Path lengths grow with the size of the subsample, so they are normalized by the average path length of an unsuccessful search in a binary search tree built on \(n\) points,
 
 \[
-c(n) = 2H(n-1) - \frac{2(n-1)}{n} , \qquad H(i) \approx \ln i + 0.5772156649 , \label{eq:cn}
+\begin{gathered}
+c(n) = 2H(n-1) - \frac{2(n-1)}{n} , \\
+H(i) \approx \ln i + 0.5772156649 ,
+\end{gathered} \label{eq:cn}
 \]
 
 where \(H(i)\) is the \(i\)-th harmonic number and 0.5772156649 is Euler's constant. The *anomaly score* of \(x\) is
@@ -30,7 +33,7 @@ s(x, n) = 2^{-\mathbb{E}[h(x)]/c(n)} , \label{eq:iforest}
 
 where \(\mathbb{E}[h(x)]\) is the average path length of \(x\) over the trees of the forest [@liu2008]. If the average path length equals \(c(n)\), the score is 0.5. Scores near 1 indicate anomalies, and scores well below 0.5 indicate normal points. Liu et al. found that subsamples of 256 points and 100 trees generally sufficed, and that subsampling reduces two effects, *swamping*, the labeling of normal points as anomalies when they lie close to anomalies, and *masking*, the hiding of anomalies by other anomalies clustered near them.
 
-For a worked example with \(n = 256\), \(H(255) \approx \ln 255 + 0.5772 = 6.1186\), so \(c(256) \approx 12.237 - 1.992 = 10.245\). A point isolated after 4 splits on average scores \(2^{-4/10.245} \approx 0.763\), and one needing 15 splits scores \(2^{-15/10.245} \approx 0.362\).
+For a worked example with \(n = 256\), \(H(255) \approx \ln 255 + 0.5772\), which is 6.1185, so \(c(256) \approx 12.237 - 1.992\), which is 10.245. A point isolated after 4 splits on average scores \(2^{-4/10.245} \approx 0.763\), and one needing 15 splits scores \(2^{-15/10.245} \approx 0.362\).
 
 In scikit-learn, `IsolationForest.score_samples` returns the opposite of \(s\), so lower means more anomalous. The labs use its negative, so that higher always means more anomalous.
 
@@ -38,34 +41,34 @@ In scikit-learn, `IsolationForest.score_samples` returns the opposite of \(s\), 
 
 A record can be unusual relative to its neighborhood without being far from everything. [+@breunig2000] give the example of a point just outside a dense cluster, closer to that cluster than many points of a sparse cluster are to each other. A global distance threshold cannot flag it without also flagging the sparse cluster. The *local outlier factor* (LOF) compares the density around a point with the density around its neighbors.
 
-Let \(k\) be the number of neighbors (`n_neighbors` in scikit-learn, MinPts in the paper), \(N_k(p)\) the \(k\) nearest neighbors of \(p\), and \(\text{k-dist}(o)\) the distance from \(o\) to its \(k\)-th nearest neighbor. The *reachability distance* of \(p\) from \(o\) is \(\max\{\text{k-dist}(o), d(p, o)\}\), which smooths distances to points inside dense neighborhoods. The *local reachability density* of \(p\) is the inverse of its average reachability distance from its neighbors,
+Let \(m\) be the number of neighbors (`n_neighbors` in scikit-learn, MinPts in the paper), \(N_m(p)\) the \(m\) nearest neighbors of \(p\), and \(d_m(o)\) the distance from \(o\) to its \(m\)-th nearest neighbor. The *reachability distance* of \(p\) from \(o\), written \(r_m(p, o)\), is \(\max\{d_m(o), d(p, o)\}\), which smooths distances to points inside dense neighborhoods. The *local reachability density* of \(p\) is the inverse of its average reachability distance from its neighbors,
 
 \[
-\mathrm{lrd}(p) = \left( \frac{1}{k} \sum_{o \in N_k(p)} \max\{\text{k-dist}(o), d(p, o)\} \right)^{-1} , \label{eq:lrd}
+\mathrm{lrd}(p) = \left( \frac{1}{m} \sum_{o \in N_m(p)} r_m(p, o) \right)^{-1} , \label{eq:lrd}
 \]
 
 and the local outlier factor averages the ratio of the neighbors' densities to that of \(p\),
 
 \[
-\mathrm{LOF}(p) = \frac{1}{k} \sum_{o \in N_k(p)} \frac{\mathrm{lrd}(o)}{\mathrm{lrd}(p)} . \label{eq:lof}
+\mathrm{LOF}(p) = \frac{1}{m} \sum_{o \in N_m(p)} \frac{\mathrm{lrd}(o)}{\mathrm{lrd}(p)} . \label{eq:lof}
 \]
 
-For a point inside a cluster of roughly uniform density, LOF is close to 1; Breunig et al. prove bounds that make this precise. A point whose neighbors are much denser than itself has LOF well above 1. They suggested at least 10 neighbors, because the statistic fluctuates for smaller values. Duplicated records are a practical hazard. If a point has at least \(k\) exact copies, its reachability distances can all be zero and its density infinite, which is one more reason to remove the collector duplicates of the course data before fitting.
+For a point inside a cluster of roughly uniform density, LOF is close to 1; Breunig et al. prove bounds that make this precise. A point whose neighbors are much denser than itself has LOF well above 1. They suggested at least 10 neighbors, because the statistic fluctuates for smaller values. Duplicated records are a practical hazard. If a point has at least \(m\) exact copies, its reachability distances can all be zero and its density infinite, which is one more reason to remove the collector duplicates of the course data before fitting.
 
 By default scikit-learn's `LocalOutlierFactor` only scores the data it was fitted on. To score new records, as in both settings of the lab, it must be created with `novelty=True`.
 
 ## The one-class support vector machine
 
-[+@scholkopf2001] adapted the support vector machine to data from one class. Records are mapped into a feature space by a kernel, usually the radial basis function (RBF) kernel \(k(x, x') = \exp(-\gamma \lVert x - x' \rVert^2)\), and the method finds a hyperplane that separates the mapped training data from the origin with maximum margin, allowing some training points to fall on the wrong side. The decision function has the form \(f(x) = \sum_i \alpha_i k(x_i, x) - \rho\), positive on the estimated support of the data and negative outside, and the training points with \(\alpha_i > 0\) are the support vectors. A parameter \(\nu \in (0, 1]\) controls the trade-off. Their \(\nu\)-property states that, when the solution has \(\rho \ne 0\), \(\nu\) is an upper bound on the fraction of training points that fall outside (the outliers) and a lower bound on the fraction of training points that are support vectors, and that both fractions approach \(\nu\) asymptotically, with probability 1, for data from a distribution without discrete components and an analytic kernel such as the RBF kernel.
+[+@scholkopf2001] adapted the support vector machine to data from one class. Records are mapped into a feature space by a kernel, usually the radial basis function (RBF) kernel \(K(x, x') = \exp(-\gamma \lVert x - x' \rVert^2)\), and the method finds a hyperplane that separates the mapped training data from the origin with maximum margin, allowing some training points to fall on the wrong side. The decision function has the form \(f(x) = \sum_i \alpha_i K(x_i, x) - \rho\), positive on the estimated support of the data and negative outside, and the training points with \(\alpha_i > 0\) are the support vectors. A parameter \(\nu \in (0, 1]\) controls the trade-off. Their \(\nu\)-property states that, when the solution has \(\rho \ne 0\), \(\nu\) is an upper bound on the fraction of training points that fall outside (the outliers) and a lower bound on the fraction of training points that are support vectors, and that both fractions approach \(\nu\) asymptotically, with probability 1, for data from a distribution without discrete components and an analytic kernel such as the RBF kernel.
 
-Because \(\nu\) bounds the fraction of training points treated as outliers, it should reflect how contaminated the training data may be, not the attack rate expected in deployment. The kernel width \(\gamma\) matters as much. A large \(\gamma\) wraps the boundary tightly around each training point, and a small one draws a smooth blob. Training slows as the training set grows, because the method works with kernel values between pairs of training points, which is why Lab 4 trains the one-class SVM on a random sample of 5,000 records in each setting.
+Because \(\nu\) bounds the fraction of training points treated as outliers, it should reflect how contaminated the training data may be, not the attack rate expected in deployment. The kernel parameter \(\gamma\), which sets how quickly similarity decays with distance (Lesson 3.2), matters as much. A large \(\gamma\) wraps the boundary tightly around each training point, and a small one draws a smooth blob. Training slows as the training set grows, because the method works with kernel values between pairs of training points, which is why Lab 4 trains the one-class SVM on a random sample of 5,000 records in each setting.
 
 ::: note Check your understanding
 An isolation forest uses subsamples of 256 records. Record A has an average path length of 5 and record B of 20. Compute both scores, and say which is more anomalous.
 :::
 
 ::: answer
-With \(c(256) \approx 10.245\), record A scores \(2^{-5/10.245} \approx 0.713\) and record B scores \(2^{-20/10.245} \approx 0.259\). Record A is isolated in fewer splits and has the higher score, so it is the more anomalous of the two. Record B needed far more splits than an average record and looks normal.
+With \(c(256) \approx 10.245\), record A scores \(2^{-5/10.245} \approx 0.713\) and record B scores \(2^{-20/10.245} \approx 0.258\). Record A is isolated in fewer splits and has the higher score, so it is the more anomalous of the two. Record B needed far more splits than an average record and looks normal.
 :::
 
 ## From scores to alerts with the contamination parameter
@@ -81,7 +84,10 @@ A threshold derived from the training data says how many training records would 
 Average precision (AP, Lesson 2.3) summarizes the whole ranking. When the budget is fixed, the more direct measure is *precision at k*, the share of attacks among the \(k\) highest-scored records,
 
 \[
-P@k = \frac{\text{attacks among the top } k}{k} , \qquad P@k \le \min\left(1, \frac{A}{k}\right) , \label{eq:patk}
+\begin{gathered}
+P@k = \frac{\text{attacks among the top } k}{k} , \\
+P@k \le \min\left(1, \frac{A}{k}\right) ,
+\end{gathered} \label{eq:patk}
 \]
 
 where \(A\) is the number of attacks in the evaluated period. The bound holds because there are only \(A\) attacks to place in the list; for \(k > A\), even a perfect ranking has precision \(A/k\). A random ranking has expected precision equal to the base rate at every \(k\). Precision at k can also be measured in deployment, where labels are missing, because estimating it requires investigating only the top \(k\) records, which the alerts trigger anyway. Recall requires knowing how many attacks were missed, which a periodic review of a random sample of unflagged records can estimate.
@@ -89,10 +95,10 @@ where \(A\) is the number of attacks in the evaluated period. The bound holds be
 The test period of Lab 4 contains {{res:lab04-anomaly.n_test:,}} records, of which {{res:lab04-anomaly.n_test_attacks}} are attacks (a base rate of {{res:lab04-anomaly.test_base_rate:.1%}}). [[fig:u04-ap-settings]] shows the AP of the three detectors in both settings.
 
 ::: figure u04-ap-settings
-Average precision on the test days (10 to 13) of Lab 4 for three detectors, each trained on the normal records of days 0 to 9 (novelty setting, blue) or on all records of days 0 to 9 (contaminated setting, gold). The dotted line is the AP of a random ranking, equal to the test base rate. Eleven standardized flow features; the one-class SVM is trained on 5,000 sampled records.
+Average precision on the test days (10 to 13) of Lab 4 for three detectors, each trained on the normal records of days 0 to 9 (novelty setting, blue) or on all records of days 0 to 9 (contaminated setting, gold). The dotted line is the test base rate, approximately the AP of a random ranking. Eleven standardized flow features; the one-class SVM is trained on 5,000 sampled records.
 :::
 
-Trained on clean data, the one-class SVM (AP {{res:lab04-anomaly.ap_ocsvm_novelty:.3f}}) and LOF ({{res:lab04-anomaly.ap_lof_novelty:.3f}}) rank attacks better than the isolation forest ({{res:lab04-anomaly.ap_iforest_novelty:.3f}}). Trained on contaminated data, LOF falls to {{res:lab04-anomaly.ap_lof_contaminated:.3f}} and becomes the worst of the three, the one-class SVM falls to {{res:lab04-anomaly.ap_ocsvm_contaminated:.3f}}, and the isolation forest rises slightly to {{res:lab04-anomaly.ap_iforest_contaminated:.3f}}, moving from last place to first. LOF judges a record by its neighbors. When the training data contains earlier attacks of the same kind, a test attack finds them among its neighbors and no longer looks locally sparse. The isolation forest, which grows each tree on a small random subsample, was not harmed by the contamination in this data. [[fig:u04-precision-at-k]] shows precision at k for every k up to {{res:lab04-anomaly.n_test_attacks}}.
+Trained on clean data, the one-class SVM (AP {{res:lab04-anomaly.ap_ocsvm_novelty:.3f}}) and LOF ({{res:lab04-anomaly.ap_lof_novelty:.3f}}) rank attacks better than the isolation forest ({{res:lab04-anomaly.ap_iforest_novelty:.3f}}). Trained on contaminated data, LOF falls to {{res:lab04-anomaly.ap_lof_contaminated:.3f}} and becomes the worst of the three, the one-class SVM falls to {{res:lab04-anomaly.ap_ocsvm_contaminated:.3f}}, and the isolation forest rises slightly to {{res:lab04-anomaly.ap_iforest_contaminated:.3f}}, moving from last place to first. LOF judges a record by its neighbors. When the training data contains earlier attacks of the same kind, a test attack finds them among its neighbors and no longer looks locally sparse. The isolation forest, which grows each tree on a small random subsample, was not harmed by the contamination in this data. [[fig:u04-precision-at-k]] shows precision at k for every k from 10 to {{res:lab04-anomaly.n_test_attacks}}.
 
 ::: figure u04-precision-at-k
 Precision at k, equation \eqref{eq:patk}, on the test days of Lab 4 for k from 10 to the number of test attacks, for the three detectors trained (a) on normal records only and (b) on all records of days 0 to 9. The dashed vertical line marks a budget of 100 alerts over the four test days; the dotted horizontal line is the base rate, the expected precision of a random ranking.
@@ -147,7 +153,7 @@ The `contamination` parameter of `IsolationForest` does not change `score_sample
 ::: lab lab04-anomaly
 :::
 
-Sections 5 to 9 of Lab 4 produce every result of this lesson; the "Try this" suggestions at the end vary the features, the training data and the budget.
+Sections 1 and 5 to 9 of Lab 4 produce every result of this lesson; the "Try this" suggestions at the end vary the features, the training data and the budget.
 
 ## Summary
 

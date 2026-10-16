@@ -15,7 +15,12 @@ a symmetric \(p \times p\) matrix whose diagonal holds the variances of the feat
 The first principal component is the direction that maximizes this variance. Maximizing \(a^\top S a\) subject to \(a^\top a = 1\) with a Lagrange multiplier \(\lambda\) gives the condition \(S a = \lambda a\), so \(a\) must be an eigenvector of \(S\), and the variance along it, \(a^\top S a = \lambda\), is the corresponding eigenvalue [@jolliffe2016]. The maximum is attained by the eigenvector with the largest eigenvalue. The second component maximizes variance among directions orthogonal to the first, and so on. Writing the eigenvalues in decreasing order \(\lambda_1 \ge \lambda_2 \ge \dots \ge \lambda_p \ge 0\) with orthonormal eigenvectors \(a_1, \dots, a_p\),
 
 \[
-S = \sum_{j=1}^{p} \lambda_j a_j a_j^\top , \qquad \operatorname{var}(X a_j) = \lambda_j , \qquad a_j^\top a_l = 0 \text{ for } j \ne l . \label{eq:eig}
+\begin{gathered}
+S = \sum_{j=1}^{p} \lambda_j a_j a_j^\top , \\
+\operatorname{var}(X a_j) = \lambda_j , \\
+a_j^\top a_k = 0 \text{ for } j \ne k .
+\end{gathered}
+\label{eq:eig}
 \]
 
 The vectors \(a_j\) are the *loadings* and the projections \(X a_j\) are the *scores* of the \(j\)-th principal component. The scores of different components are uncorrelated. The signs of the eigenvectors are arbitrary, so the same analysis run with different software or on slightly different data may flip a component, which is harmless but worth knowing before comparing plots.
@@ -24,7 +29,7 @@ The vectors \(a_j\) are the *loadings* and the projections \(X a_j\) are the *sc
 
 ## The same components from the singular value decomposition
 
-Any \(n \times p\) matrix of rank \(r\) can be written as \(X = U L A^\top\), where \(U\) (\(n \times r\)) and \(A\) (\(p \times r\)) have orthonormal columns and \(L\) is diagonal with the positive singular values \(l_1 \ge \dots \ge l_r\). Substituting into \eqref{eq:cov} gives \((n-1) S = A L^2 A^\top\), so the columns of \(A\) are the eigenvectors of \(S\), the eigenvalues are \(\lambda_j = l_j^2/(n-1)\), and the scores are the columns of \(U L\) [@jolliffe2016]. Both routes give the same components, and scikit-learn's `PCA` chooses between them according to the shape of the data. It centers the data with the mean of the data it is fitted on and stores the loadings as the rows of `components_` and the eigenvalues as `explained_variance_`.
+Any \(n \times p\) matrix of rank \(r\) can be written as \(X = U L A^\top\), where \(U\) (\(n \times r\)) and \(A\) (\(p \times r\)) have orthonormal columns and \(L\) is diagonal with the positive singular values \(l_1 \ge \dots \ge l_r\). Substituting into \eqref{eq:cov} gives \((n-1) S = A L^2 A^\top\), so the columns of \(A\), the right singular vectors of \(X\), are the eigenvectors of \(S\), the eigenvalues are \(\lambda_j = l_j^2/(n-1)\), and the scores are the columns of \(U L\) [@jolliffe2016]. Both routes give the same components, and scikit-learn's `PCA` chooses between them according to the shape of the data. It centers the data with the mean of the data it is fitted on and stores the loadings as the rows of `components_` and the eigenvalues as `explained_variance_`.
 
 ## How many components to keep
 
@@ -38,7 +43,7 @@ A common rule keeps the smallest \(q\) for which \(\rho_q\) reaches a chosen lev
 
 ## A worked example in two dimensions
 
-Take five records with two features, (1, 2), (2, 1), (3, 4), (4, 3) and (5, 5). Their mean is (3, 3), and the centered records are (−2, −1), (−1, −2), (0, 1), (1, 0) and (2, 2). The sums of squares and cross-products are \(\sum x_1^2 = 10\), \(\sum x_2^2 = 10\) and \(\sum x_1 x_2 = 8\), so with \(n - 1 = 4\),
+Take five records with two features, (1, 2), (2, 1), (3, 4), (4, 3) and (5, 5). Their mean is (3, 3), and the centered records are (−2, −1), (−1, −2), (0, 1), (1, 0) and (2, 2). The sums of squares and cross-products of the centered records are \(\sum_i X_{i1}^2 = 10\), \(\sum_i X_{i2}^2 = 10\) and \(\sum_i X_{i1} X_{i2} = 8\), so with \(n - 1 = 4\),
 
 \[
 S = \begin{pmatrix} 2.5 & 2 \\ 2 & 2.5 \end{pmatrix} . \label{eq:worked-cov}
@@ -46,20 +51,20 @@ S = \begin{pmatrix} 2.5 & 2 \\ 2 & 2.5 \end{pmatrix} . \label{eq:worked-cov}
 
 The eigenvalues solve \((2.5 - \lambda)^2 - 4 = 0\), which gives \(\lambda_1 = 4.5\) and \(\lambda_2 = 0.5\). The eigenvectors are \(a_1 = (1, 1)/\sqrt{2}\) and \(a_2 = (1, -1)/\sqrt{2}\). Their inner product is \((1 - 1)/2 = 0\), so they are orthogonal, and both principal axes pass through the mean (3, 3), as [[fig:u04-pca-worked]] shows. The total variance is \(2.5 + 2.5 = 5 = 4.5 + 0.5\), and the first component explains \(\rho_1 = 4.5/5 = 0.90\). Under a 90% rule, one component is kept, because one already reaches 90%.
 
-The scores on the first component are the centered records multiplied by \(a_1\), namely \((-3, -3, 1, 1, 4)/\sqrt{2}\), whose variance is \((9 + 9 + 1 + 1 + 16)/(2 \times 4) = 4.5 = \lambda_1\). The scores on the second component are \((-1, 1, -1, 1, 0)/\sqrt{2}\), with variance 0.5. Keeping one component reconstructs each record as its projection onto the first axis, and the squared residual is the squared second score, 0.5 for each of the first four records and 0 for (5, 5), which lies exactly on the axis. The residuals add up to \(2 = (n-1)\lambda_2\), the variance that the dropped component carried. The singular values of the centered data are \(\sqrt{4 \times 4.5} = \sqrt{18} \approx 4.24\) and \(\sqrt{4 \times 0.5} = \sqrt{2} \approx 1.41\), consistent with \(\lambda_j = l_j^2/(n-1)\).
+The scores on the first component are the centered records multiplied by \(a_1\), namely \((-3, -3, 1, 1, 4)/\sqrt{2}\), whose squares sum to \(36/2 = 18\), so their variance is \(18/4 = 4.5 = \lambda_1\). The scores on the second component are \((-1, 1, -1, 1, 0)/\sqrt{2}\), with variance 0.5. Keeping one component reconstructs each record as its projection onto the first axis, and the squared residual is the squared second score, 0.5 for each of the first four records and 0 for (5, 5), which lies exactly on the axis. The squared residuals add up to \(2 = (n-1)\lambda_2\), the sum of squares that the dropped component carried. The singular values of the centered data are \(\sqrt{4 \times 4.5} = \sqrt{18} \approx 4.24\) and \(\sqrt{4 \times 0.5} = \sqrt{2} \approx 1.41\), consistent with \(\lambda_j = l_j^2/(n-1)\).
 
 ::: figure u04-pca-worked
-The worked example of this lesson, with five points (blue), their mean (3, 3) (cross), the first principal axis (solid, variance 4.5) and the second (dashed, variance 0.5), both through the mean and orthogonal to each other. Gray segments join each point to its projection on the first axis. A new point (4, 2) (red diamond) projects onto the mean; its residual, the red segment, has squared length 2.0, four times the largest residual among the original points.
+The worked example of this lesson, with five points (blue), their mean (3, 3) (cross), the first principal axis (solid, variance 4.5) and the second (dashed, variance 0.5), both through the mean and orthogonal to each other. Gray segments join each point to its projection on the first axis. A new point (4, 2) (red diamond) projects onto the mean; its residual, the red segment, has squared length 2.0, four times the largest squared residual among the original points (0.5).
 :::
 
-Now score a new record (4, 2). Centered, it is (1, −1). Its first score is \((1 - 1)/\sqrt{2} = 0\) and its second is \((1 + 1)/\sqrt{2} = \sqrt{2}\), so its squared residual is 2. The record is not far from the mean, at distance \(\sqrt{2}\), and each of its features is within the range of the data. What is unusual is the combination. The two features moved together in every training record, and in this one they move in opposite directions. The residual measures exactly that departure from the correlation structure, which a check on each feature separately would miss.
+Now score a new record (4, 2). Centered, it is (1, −1). Its first score is \((1 - 1)/\sqrt{2} = 0\) and its second is \((1 + 1)/\sqrt{2} = \sqrt{2}\), so its squared residual is 2. The record is not far from the mean, at distance \(\sqrt{2}\), and each of its features is within the range of the data. What is unusual is the combination. In no training record did the two features deviate from their means in opposite directions, and in this one they do. The residual measures exactly that departure from the correlation structure, which a check on each feature separately would miss.
 
 ::: note Check your understanding
 Suppose the five training records also included (1, 5). Without computing anything, would the share of variance explained by the first component rise or fall, and why?
 :::
 
 ::: answer
-It would fall. The record (1, 5) lies far from the mean along the direction (−1, 1), which is the second principal axis of the original data. Adding it increases the variance in that direction much more than along (1, 1), so \(\lambda_2\) grows relative to \(\lambda_1\) and the first component's share drops. This is also how anomalies in the training data contaminate PCA. A few extreme records can pull a principal axis toward themselves, after which they no longer have large residuals.
+It would fall. The record (1, 5) lies far from the mean along the direction (−1, 1), which is the second principal axis of the original data. Its offset from the original mean, (−2, 2), has no component along (1, 1). Adding it therefore raises the variance along (−1, 1), from 0.5 to about 1.73, while the variance along (1, 1) falls from 4.5 to 3.6, because the sum of squares in that direction is unchanged and \(n - 1\) grows. Hence \(\lambda_2\) grows relative to \(\lambda_1\), and the first component's share drops from 0.90 to 0.675. This is also how anomalies in the training data contaminate PCA. A few extreme records can pull a principal axis toward themselves, after which they no longer have large residuals.
 :::
 
 ## Standardize before PCA
@@ -70,7 +75,7 @@ The scaling statistics and the components themselves are learned from data, so b
 
 ## PCA on the course data
 
-Lab 4 applies PCA to eleven log-transformed and standardized flow features on the training period. [[fig:u04-pca-variance]] shows the explained variance. The first component explains {{res:lab04-anomaly.pca_evr1:.1%}} of the total and the second {{res:lab04-anomaly.pca_evr2:.1%}}, so a two-dimensional picture shows {{res:lab04-anomaly.pca_cum2:.1%}} of it. Under a 90% rule the lab keeps {{res:lab04-anomaly.pca_n90}} components, which together explain {{res:lab04-anomaly.pca_cum_at_n90:.1%}}; one component fewer would explain {{res:lab04-anomaly.pca_cum_at_n90_minus1:.1%}}, short of the threshold.
+Lab 4 applies PCA to eleven flow features of the training period, seven of them log-transformed and all eleven standardized. [[fig:u04-pca-variance]] shows the explained variance. The first component explains {{res:lab04-anomaly.pca_evr1:.1%}} of the total and the second {{res:lab04-anomaly.pca_evr2:.1%}}, so a two-dimensional picture shows {{res:lab04-anomaly.pca_cum2:.1%}} of it. Under a 90% rule the lab keeps {{res:lab04-anomaly.pca_n90}} components, which together explain {{res:lab04-anomaly.pca_cum_at_n90:.1%}}; one component fewer would explain {{res:lab04-anomaly.pca_cum_at_n90_minus1:.1%}}, short of the threshold.
 
 ::: figure u04-pca-variance
 Explained variance of the eleven principal components of the standardized training features in Lab 4 (days 0 to 9). Bars give the share of the total variance of each component, the line the cumulative share, equation \eqref{eq:evr}. The dotted line marks 90%, and the red point the smallest number of components whose cumulative share reaches it.
@@ -87,7 +92,11 @@ A random sample of 3,000 training records of Lab 4 projected on the first two pr
 Let \(P\) be the \(p \times q\) matrix whose columns are the first \(q\) loadings. The reconstruction of a record \(x\) from \(q\) components is \(\hat{x} = \bar{x} + P P^\top (x - \bar{x})\), and its *reconstruction error* is
 
 \[
-e(x) = \lVert (I - P P^\top)(x - \bar{x}) \rVert^2 = \sum_{j=q+1}^{p} \left(a_j^\top (x - \bar{x})\right)^2 , \label{eq:recon}
+\begin{aligned}
+e(x) &= \lVert (I - P P^\top)(x - \bar{x}) \rVert^2 \\
+&= \sum_{j=q+1}^{p} \left(a_j^\top (x - \bar{x})\right)^2 ,
+\end{aligned}
+\label{eq:recon}
 \]
 
 the squared length of the part of \(x\) that the leading components do not explain, the red segment in [[fig:u04-pca-worked]]. A record that follows the correlations of the training data has a small error even when it is far from the mean along a leading axis. A record that breaks them has a large error. Jolliffe and Cadima mention outlier detection as one of the situations in which the last components, not the first, are of interest.
@@ -103,7 +112,7 @@ In the worked example, which has the larger reconstruction error with one compon
 :::
 
 ::: answer
-Both have reconstruction error zero, because both lie on the first principal axis through (3, 3). Their centered vectors (2, 2) and (3, 3) are multiples of (1, 1). The record (6, 6) is farther from the mean, at distance \(3\sqrt{2} \approx 4.24\) against \(2\sqrt{2} \approx 2.83\). A residual-based detector ignores magnitude along the leading directions. If extreme volume along the normal pattern matters (a flood that follows normal correlations), it must be measured separately, for example by the score on the first component or by Mahalanobis distance within the normal subspace.
+Both have reconstruction error zero, because both lie on the first principal axis through (3, 3). Their centered vectors (2, 2) and (3, 3) are multiples of (1, 1). The record (6, 6) is farther from the mean, at distance \(3\sqrt{2} \approx 4.24\) against \(2\sqrt{2} \approx 2.83\). A residual-based detector ignores magnitude along the leading directions. If extreme volume along the normal pattern matters (a flood that follows normal correlations), it must be measured separately, for example by the score on the first component or by the Mahalanobis distance within the normal subspace, whose square divides each of the first \(q\) scores \(a_j^\top (x - \bar{x})\) by the standard deviation \(\sqrt{\lambda_j}\) of its component and sums the squared results.
 :::
 
 ## Pitfalls specific to security data

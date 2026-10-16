@@ -25,13 +25,19 @@ where the *discount factor* \(\gamma \in [0, 1)\) weights nearer rewards more he
 Two value functions summarize how good a situation is under a policy \(\pi\). The *state-value* \(V^\pi(s)\) is the expected return from state \(s\), and the *action-value* \(Q^\pi(s, a)\) is the expected return from taking action \(a\) in state \(s\) and following \(\pi\) thereafter,
 
 \[
-Q^\pi(s, a) = \mathbb{E}_\pi\!\left[ G_t \mid s_t = s,\, a_t = a \right]. \label{eq:qvalue}
+\begin{aligned}
+&Q^\pi(s, a) \\
+&\quad = \mathbb{E}_\pi\!\left[ G_t \mid s_t = s,\, a_t = a \right].
+\end{aligned} \label{eq:qvalue}
 \]
 
 The optimal action-value \(Q^\star(s, a)\) is the largest action-value achievable by any policy. It satisfies the *Bellman optimality equation*, which relates the value of a state-action pair to the values of its successors,
 
 \[
-Q^\star(s, a) = \sum_{s'} P(s' \mid s, a)\left[ r(s, a, s') + \gamma \max_{a'} Q^\star(s', a') \right]. \label{eq:bellman}
+\begin{aligned}
+&Q^\star(s, a) = \sum_{s'} P(s' \mid s, a) \\
+&\quad \times \Big[ r(s, a, s') + \gamma \max_{a'} Q^\star(s', a') \Big].
+\end{aligned} \label{eq:bellman}
 \]
 
 The optimal policy acts greedily with respect to \(Q^\star\), choosing \(\arg\max_a Q^\star(s, a)\) in each state. When the transition rule and rewards are known, as in the lab, equation \eqref{eq:bellman} can be solved directly by value iteration, which gives a reference policy to check learning against.
@@ -41,7 +47,7 @@ Simplify the lab MDP so that every move succeeds, keep the detection probability
 :::
 
 ::: answer
-On the safe route the only reward is \(+1\) on the fourth move, so \(G_0 = \gamma^3 = 0.95^3 = 0.857\). On the other route the second move enters the monitored host. With probability 0.9 the episode ends there with reward \(-1\), contributing \(\gamma \times (-1) = -0.95\), and with probability 0.1 the agent continues and reaches the target on the third move, contributing \(\gamma^2 = 0.9025\). The expected return is \(0.9 \times (-0.95) + 0.1 \times 0.9025 = -0.765\). The extra move of the safe route costs only a factor of 0.95, while the detection penalty dominates the shorter route, so the optimal policy avoids the monitored host.
+On the safe route the only reward is \(+1\) on the fourth move, so \(G_0 = \gamma^3 = 0.95^3 = 0.857\). On the other route the second move enters the monitored host. With probability 0.9 the episode ends there with reward \(-1\), contributing \(\gamma \times (-1) = -0.95\), and with probability 0.1 the agent continues and reaches the target on the third move, contributing \(\gamma^2 = 0.9025\). The expected return is \(0.9 \times (-0.95)\) plus \(0.1 \times 0.9025\), which equals \(-0.765\). The extra move of the safe route costs only a factor of 0.95, while the detection penalty dominates the shorter route, so the optimal policy avoids the monitored host.
 :::
 
 ## Q-learning
@@ -49,12 +55,16 @@ On the safe route the only reward is \(+1\) on the fourth move, so \(G_0 = \gamm
 Reinforcement learning is needed when the transition rule and rewards are not known in advance and must be learned from experience. Q-learning [@watkins1992] estimates \(Q^\star\) from observed transitions without a model. After taking action \(a_t\) in state \(s_t\) and observing reward \(r_{t+1}\) and next state \(s_{t+1}\), it updates
 
 \[
-Q(s_t, a_t) \leftarrow Q(s_t, a_t) + \alpha\left[ r_{t+1} + \gamma \max_{a} Q(s_{t+1}, a) - Q(s_t, a_t) \right], \label{eq:qlearning}
+\begin{aligned}
+&Q(s_t, a_t) \leftarrow Q(s_t, a_t) \\
+&\quad + \alpha\Big[ r_{t+1} + \gamma \max_{a} Q(s_{t+1}, a) \\
+&\qquad - Q(s_t, a_t) \Big],
+\end{aligned} \label{eq:qlearning}
 \]
 
 where the *learning rate* \(\alpha \in (0, 1]\) controls how much each new experience moves the estimate. The bracketed quantity is the temporal-difference error, the gap between the current estimate and a one-step-ahead target built from the observed reward and the best next-state value. [+@watkins1992] proved that, for a finite MDP with bounded rewards, these estimates converge to \(Q^\star\) with probability one, provided every state-action pair is tried infinitely often and the learning rates decrease appropriately (their sum diverges while the sum of their squares stays finite).
 
-A worked example shows the update propagating value backward. Take \(\alpha = 0.5\) and \(\gamma = 0.95\), with all action-values starting at zero. The first time the agent takes an action that reaches the target, with reward \(1\) and no successor because the episode ends, equation \eqref{eq:qlearning} gives \(Q \leftarrow 0 + 0.5(1 - 0) = 0.5\). Later, from a state whose best action leads to that state with reward \(0\), the update is \(Q \leftarrow 0 + 0.5(0 + 0.95 \times 0.5 - 0) = 0.2375\). The reward at the target has begun to flow back to the states that lead to it, one step per update.
+A worked example shows the update propagating value backward. Take \(\alpha = 0.5\) and \(\gamma = 0.95\), with all action-values starting at zero. The first time the agent takes an action from a state \(s\) that reaches the target, with reward \(1\) and no successor because the episode ends, equation \eqref{eq:qlearning} gives \(Q \leftarrow 0 + 0.5(1 - 0) = 0.5\). Later, an action that leads from a predecessor state to \(s\) with reward \(0\) is updated. Since now \(\max_a Q(s, a) = 0.5\), its target is \(0 + 0.95 \times 0.5 = 0.475\), and the update is \(Q \leftarrow 0 + 0.5(0.475 - 0)\), which equals \(0.2375\). The reward at the target has begun to flow back to the states that lead to it, one step per update.
 
 ## Exploration and the tie-breaking pitfall
 
@@ -74,10 +84,10 @@ The exploration rate itself trades learning against earning. [[fig:u06-epsilon]]
 Mean discounted return over the last 200 of 3000 training episodes as a function of the exploration rate epsilon, with random tie-breaking, averaged over {{res:lab06-qlearning.n_eps_seeds}} seeds. Larger epsilon spends more steps on random actions and lowers the realized return on this MDP. Produced by Lab 6c.
 :::
 
-The trained agent recovers a safe route. The exact optimal value of the start state, computed by value iteration, is {{res:lab06-qlearning.optimal_value_start:.3f}}. The learned greedy route equals the optimal route through hosts 2, 5 and 6 for {{res:lab06-qlearning.seeds_matching_optimal}} of {{res:lab06-qlearning.n_seeds}} seeds, and the other seeds take the other safe route, through hosts 1, 3 and 6, whose exact value is {{res:lab06-qlearning.q_star_via_host1:.3f}}. The agent's own estimate of the start value, the largest of its action-values at the start host averaged over seeds, is {{res:lab06-qlearning.learned_value_start:.3f}}, and it exceeds the exact optimum in {{res:lab06-qlearning.seeds_value_above_optimal}} of {{res:lab06-qlearning.n_seeds}} seeds. This is an instance of *maximization bias* [@sutton2018]. The learning rate stays at 0.5, so each action-value keeps moving with the most recent sampled transitions instead of settling at its expectation, and a maximum taken over several such noisy estimates, as in the target of \eqref{eq:qlearning} and in reading out the start value, is biased upward. A decreasing learning rate shrinks the noise, and double Q-learning, which uses one set of estimates to choose the maximizing action and another to evaluate it, reduces the bias [@sutton2018].
+The trained agent recovers a safe route. The exact optimal value of the start state, computed by value iteration, is {{res:lab06-qlearning.optimal_value_start:.3f}}. The learned greedy route equals the optimal route through hosts 2, 5 and 6 for {{res:lab06-qlearning.seeds_matching_optimal}} of {{res:lab06-qlearning.n_seeds}} seeds, and the other seeds take the other safe route, through hosts 1, 3 and 6. The exact action-value of that route's first move, \(Q^\star(0, 1)\), is {{res:lab06-qlearning.q_star_via_host1:.3f}}. This is the value of moving to host 1 and acting optimally afterwards, slightly below the optimum. The agent's own estimate of the start value, the largest of its action-values at the start host averaged over seeds, is {{res:lab06-qlearning.learned_value_start:.3f}}, and it exceeds the exact optimum in {{res:lab06-qlearning.seeds_value_above_optimal}} of {{res:lab06-qlearning.n_seeds}} seeds. This is an instance of *maximization bias* [@sutton2018]. The learning rate stays at 0.5, so each action-value keeps moving with the most recent sampled transitions instead of settling at its expectation, and a maximum taken over several such noisy estimates, as in the target of \eqref{eq:qlearning} and in reading out the start value, is biased upward. A decreasing learning rate shrinks the noise, and double Q-learning, which uses one set of estimates to choose the maximizing action and another to evaluate it, reduces the bias [@sutton2018].
 
 ::: note Check your understanding
-In the worked update above, suppose instead the agent reaches the monitored host, which ends the episode with reward \(-1\). With \(\alpha = 0.5\) and the action-value starting at zero, what does that action's value become after the update, and how does that steer the policy?
+In the worked update above, suppose instead the agent enters the monitored host and is detected, which ends the episode with reward \(-1\). With \(\alpha = 0.5\) and the action-value starting at zero, what does that action's value become after the update, and how does that steer the policy?
 :::
 
 ::: answer
@@ -101,8 +111,8 @@ Finally, reinforcement learning is one of the methods used to align language mod
 ::: lab lab06-qlearning
 :::
 
-In Lab 6c you build the eight-host MDP, solve it exactly for reference, and train tabular Q-learning with random tie-breaking, recovering the safe route of [[fig:u06-mdp-network]]. You then vary \(\varepsilon\) and reproduce the tie-breaking failure of [[fig:u06-q-curve]], watching the first-index agent learn nothing while the random-tie-breaking agent succeeds.
+In Lab 6c you build the eight-host MDP, solve it exactly for reference, and train tabular Q-learning with random tie-breaking, recovering a safe route, the optimal route of [[fig:u06-mdp-network]] for most seeds. You then vary \(\varepsilon\) and reproduce the tie-breaking failure of [[fig:u06-q-curve]], watching the first-index agent learn nothing while the random-tie-breaking agent succeeds.
 
 ## Summary
 
-Reinforcement learning fits a policy for acting in an MDP to maximize the discounted return of equation \eqref{eq:return}, using value functions and the Bellman optimality equation \eqref{eq:bellman}. Q-learning estimates the optimal action-values from experience with the update in equation \eqref{eq:qlearning}, exploring with an epsilon-greedy rule. The way ties in the greedy choice are broken can decide whether learning succeeds. A first-index argmax with zero-initialized values can keep an agent from reaching a sparse reward often enough to learn, and random tie-breaking or optimistic initialization fixes it, as the lab shows directly. Deep Q-networks scale the method with a function approximator, experience replay and a target network. In security, reinforcement learning is studied in simulators such as CybORG and the network attack simulator of Schwartz and Kurniawati, with bounded, carefully reported scope, it is vulnerable to reward hacking, and it underlies one common method for aligning language models.
+Reinforcement learning fits a policy for acting in an MDP to maximize the discounted return of equation \eqref{eq:return}, using value functions and the Bellman optimality equation \eqref{eq:bellman}. Q-learning estimates the optimal action-values from experience with the update in equation \eqref{eq:qlearning}, exploring with an epsilon-greedy rule. The way ties in the greedy choice are broken can decide whether learning succeeds. A first-index argmax with zero-initialized values can keep an agent from reaching a sparse reward often enough to learn. The lab shows directly that random tie-breaking fixes it, and optimistic initialization is another remedy. Deep Q-networks scale the method with a function approximator, experience replay and a target network. In security, reinforcement learning is studied in simulation and emulation environments such as CybORG and in simulators such as the network attack simulator of Schwartz and Kurniawati, with bounded, carefully reported scope. It is vulnerable to reward hacking, and it underlies one common method for aligning language models.

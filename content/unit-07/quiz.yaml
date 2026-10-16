@@ -14,7 +14,7 @@
     - "The attacker's capability"
     - "The model's clean accuracy"
   answer: 2
-  explain: "The capability dimension states what the attacker can modify, when, and in feature or problem space. Setting arbitrary feature values is a feature-space capability that a real attacker, who must ship a working program, may not have, and an attack that is trivial in feature space can be impossible under problem-space constraints. The goal (evasion) and the knowledge (white-box or not) are not what makes the attack unrealistic, and clean accuracy is not part of the threat model."
+  explain: "The capability dimension states what the attacker can modify, when, and in feature or problem space. Setting arbitrary feature values is a feature-space capability that a real attacker, who must ship a working program, may not have, and an attack that is trivial in feature space can be impossible under problem-space constraints. The goal (an integrity violation, since the attacker wants the malware classified as normal) and the knowledge (white-box or not) are not what makes the attack unrealistic, and clean accuracy is not part of the threat model."
 
 - q: "Under the \\(L_\\infty\\) norm with pixels in the interval from 0 to 1, the conventional CIFAR-10 budget of \\(8/255\\) is approximately which decimal?"
   options:
@@ -23,7 +23,7 @@
     - "0.008"
     - "0.063"
   answer: 1
-  explain: "\\(8/255 \\approx 0.031\\). The value 0.314 is \\(80/255\\), 0.008 is about \\(2/255\\), and 0.063 is \\(16/255\\). A budget is only meaningful with its norm and input scale, and \\(8/255\\) is much smaller than the 0.3 used for MNIST because color photographs tolerate far less per-pixel change before the change is obvious."
+  explain: "\\(8/255 \\approx 0.031\\). The value 0.314 is \\(80/255\\), 0.008 is about \\(2/255\\), and 0.063 is \\(16/255\\). A budget is only meaningful with its norm and input scale, and \\(8/255\\) is much smaller than the 0.3 used for MNIST because a change of 0.3 per pixel leaves MNIST digits recognizable to a person, while on CIFAR-10 color photographs the same change would be glaring."
 
 - q: "How does PGD differ from simply applying FGSM several times?"
   options:
@@ -34,14 +34,14 @@
   answer: 1
   explain: "PGD starts from a random point inside the epsilon-ball and, after each small gradient-sign step, projects back onto the intersection of the epsilon-ball and the valid input range, so it is genuine constrained optimization, not a fixed step repeated. Minimizing perturbation size describes the Carlini-Wagner attack, and attacks use the gradient with respect to the input, not the parameters."
 
-- q: "Which gradient does an evasion attack use, and how does it use it?"
+- q: "Which gradient does an untargeted evasion attack use, and how does it use it?"
   options:
     - "The gradient with respect to the parameters, descended to lower the loss"
     - "The gradient with respect to the input, descended to lower the loss"
     - "The gradient with respect to the parameters, negated from the training step"
     - "The gradient with respect to the input, ascended to raise the loss"
   answer: 3
-  explain: "An attack holds the parameters fixed and computes the gradient of the loss with respect to the input, then moves the input to raise the loss (gradient ascent in input space). Training uses the gradient with respect to the parameters; an attack is not that step reversed or negated but a different gradient of the same loss."
+  explain: "An attack holds the parameters fixed and computes the gradient of the loss with respect to the input, then moves the input to raise the loss (gradient ascent in input space). Training uses the gradient with respect to the parameters; an attack is not that step reversed or negated but a different gradient of the same loss. A targeted attack instead lowers the loss of its chosen target class, but it still uses the gradient with respect to the input."
 
 - q: "A single PGD run finds an adversarial example for a vulnerable input with probability 0.6. Using three independent random restarts, what is the probability that all three fail to find one?"
   options:
@@ -56,10 +56,10 @@
   options:
     - "The model is genuinely robust, since accuracy did not reach zero"
     - "Suspect the evaluation, because a strong in-range attack should drive accuracy toward zero"
-    - "The budget was too small and should be reduced"
+    - "The budget was too large to be meaningful and should be reduced"
     - "Robust accuracy and clean accuracy must be equal"
   answer: 1
-  explain: "At a large enough in-range budget a correct attack can turn inputs into something the model cannot classify, so accuracy should fall toward zero or chance. A plateau well above that is a sign the attack is failing, often from gradient masking, not that the model is robust. The rule is a diagnostic, not a claim that any model breaks under any large perturbation."
+  explain: "At a large enough in-range budget a correct attack can turn inputs into something the model cannot classify, so accuracy should fall toward zero. A plateau well above zero is a sign the attack is failing, often from gradient masking, not that the model is robust. Reducing the budget would only hide the warning sign, since the sanity check deliberately uses a large in-range budget. The rule is a diagnostic, not a claim that any model breaks under any large perturbation."
 
 - q: "Athalye, Carlini and Wagner studied the nine non-certified ICLR 2018 defenses that claimed robustness in a white-box threat model. How many of the nine did they find relied on obfuscated gradients?"
   options:
@@ -68,7 +68,7 @@
     - "Seven of nine"
     - "All nine"
   answer: 2
-  explain: "They found seven of the nine relied on obfuscated gradients, and their new attacks circumvented six of those completely and one partially, under each paper's own threat model. The result is why surviving a gradient-based attack is weak evidence when the defense may have broken the gradient the attack used."
+  explain: "They found seven of the nine relied on obfuscated gradients, and their new attacks circumvented six of those completely and one partially, under each paper's own threat model. The result is why surviving a gradient-based attack is weak evidence when the defense may have broken the gradient the attack used. Choosing all nine overstates the finding, since the other two defenses, adversarial training and cascade adversarial training, did not rely on obfuscated gradients."
 
 - q: "Why does the image notion of an imperceptible perturbation not transfer to evading a malware detector?"
   options:
@@ -77,7 +77,7 @@
     - "Because malware detectors do not use gradients"
     - "Because any perturbation to a malware file is always visible"
   answer: 0
-  explain: "A malware file is not viewed, so there is nothing to keep imperceptible; the binding constraint is that the modified file still functions as malware. This is the problem-space setting of Pierazzi et al. (2020) and Grosse et al. (2017), where features change only as a side effect of transformations that preserve behavior. Calling such perturbations invisible misstates the constraint."
+  explain: "A malware file is not viewed, so there is nothing to keep imperceptible; the binding constraint is that the modified file still functions as malware. This is the problem-space setting formalized by Pierazzi et al. (2020), in which features change only as a side effect of transformations that preserve behavior; Grosse et al. (2017) respected the same functional constraint by adding only manifest features that do not interfere with the application's functionality. Calling such perturbations invisible misstates the constraint."
 
 - q: "In MITRE ATLAS (release 2026.09), evading an AI-based malware or network detector with Evade AI Model (AML.T0015) is categorized under which tactic?"
   options:

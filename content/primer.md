@@ -50,7 +50,7 @@ Libraries are imported once at the top of a notebook, usually under short conven
 
 ## Reading errors
 
-When something goes wrong, Python stops and prints a *traceback*. Read it from the bottom up. The last line names the type of error and gives a message, and the lines above it show the chain of calls that led there, ending with the line of your own code that failed. Asking a dictionary for a key it does not contain produces this traceback (file paths shortened).
+When something goes wrong, Python stops and prints a *traceback*. Read it from the bottom up. The last line names the type of error and gives a message, and the lines above it show the chain of calls that led there, ending with the line where the error was raised, which in the example below is a line of your own code. Asking a dictionary for a key it does not contain produces this traceback (file paths shortened).
 
 ```
 Traceback (most recent call last):
@@ -64,7 +64,7 @@ The last line says that the key `'telnet'` is missing, and the line above points
 
 ## Virtual environments and pinned versions
 
-A *virtual environment* is a folder that holds its own Python interpreter and its own installed packages, so that the packages of one project do not interfere with those of another. On your own computer, create one for this course in the top folder of the repository with `python -m venv .venv`, activate it (`.venv\Scripts\activate` on Windows, `source .venv/bin/activate` on macOS and Linux), and install the packages with `python -m pip install -r requirements.txt`. The file `requirements.txt` pins the exact version of each package, such as `numpy==2.5.2`. Pinning matters because a new release of a library can change a default or a numerical routine and with it the printed results. To see what is installed, run `python -m pip list`, and to check one package from Python, print its `__version__` attribute, for example `np.__version__`.
+A *virtual environment* is a folder that holds its own Python interpreter and its own installed packages, so that the packages of one project do not interfere with those of another. On your own computer, create one for this course in the top folder of the repository with `python -m venv .venv` and activate it with `.venv\Scripts\activate` (on macOS and Linux, create it with `python3 -m venv .venv` and activate it with `source .venv/bin/activate`). Once it is active, install the packages with `python -m pip install -r requirements.txt`. The file `requirements.txt` pins the exact version of each package, such as `numpy==2.5.2`. Pinning matters because a new release of a library can change a default or a numerical routine and with it the printed results. To see what is installed, run `python -m pip list`, and to check one package from Python, print its `__version__` attribute, for example `np.__version__`.
 
 ## NumPy
 
@@ -114,7 +114,8 @@ rng = np.random.default_rng(42)
 print(rng.integers(0, 100, size=5))   # [ 8 77 65 43 43]
 
 rng = np.random.default_rng(0)
-coin = rng.random(10_000) < 0.03      # 10,000 draws, each True with probability 0.03
+# 10,000 draws, each True with probability 0.03
+coin = rng.random(10_000) < 0.03
 print(coin.mean())                    # 0.0297
 ```
 
@@ -129,20 +130,23 @@ import os
 import pandas as pd
 
 LOCAL = "../../data/flows.csv"
-URL = "https://raw.githubusercontent.com/aalbata/machine-learning-for-cybersecurity/main/data/flows.csv"
+URL = ("https://raw.githubusercontent.com/aalbata/"
+       "machine-learning-for-cybersecurity/main/data/flows.csv")
 flows = pd.read_csv(LOCAL if os.path.exists(LOCAL) else URL)
-print(flows.shape)                 # (37873, 21)
-print(flows.columns.tolist())   # output wrapped here to fit the page
-# ['timestamp', 'day', 'hour', 'site', 'src_host', 'protocol', 'service', 'duration',
-#  'src_bytes', 'dst_bytes', 'packets', 'failed_logins', 'count', 'srv_count',
-#  'serror_rate', 'rerror_rate', 'same_srv_rate', 'dst_host_count', 'ticket_opened',
-#  'attack_type', 'label']
+print(flows.shape)               # (37873, 21)
+print(flows.columns.tolist())    # output wrapped here to fit the page
+# ['timestamp', 'day', 'hour', 'site', 'src_host', 'protocol',
+#  'service', 'duration', 'src_bytes', 'dst_bytes', 'packets',
+#  'failed_logins', 'count', 'srv_count', 'serror_rate',
+#  'rerror_rate', 'same_srv_rate', 'dst_host_count',
+#  'ticket_opened', 'attack_type', 'label']
 ```
 
 The first things to do with a new table are to look at a few rows, the column types and summary statistics. Double brackets select several columns as a smaller DataFrame. In pandas 3, text columns have the type `str`.
 
 ```python
-print(flows[["timestamp", "site", "service", "src_bytes", "attack_type", "label"]].head(3))
+print(flows[["timestamp", "site", "service", "src_bytes",
+             "attack_type", "label"]].head(3))
 #               timestamp site service  src_bytes attack_type  label
 # 0  2025-03-03T00:03:05Z    B   https    8539765      normal      0
 # 1  2025-03-03T00:04:24Z    A     dns         65      normal      0
@@ -154,7 +158,8 @@ print(flows.dtypes.value_counts())
 # float64     4
 # Name: count, dtype: int64
 
-print(flows[["duration", "src_bytes", "failed_logins"]].describe().round(1))
+print(flows[["duration", "src_bytes", "failed_logins"]]
+      .describe().round(1))
 #        duration    src_bytes  failed_logins
 # count   37873.0      37873.0        37873.0
 # mean       19.4     211119.4            0.0
@@ -195,7 +200,8 @@ Rows are filtered with a boolean mask, just as in NumPy. Conditions are combined
 ssh = flows[flows["service"] == "ssh"]
 print(len(ssh))                                       # 1728
 
-night_uploads = flows[(flows["src_bytes"] > 100_000) & (flows["hour"] < 5)]
+night_uploads = flows[(flows["src_bytes"] > 100_000)
+                      & (flows["hour"] < 5)]
 print(len(night_uploads))                             # 430
 print(night_uploads["attack_type"].value_counts())
 # attack_type
@@ -217,7 +223,9 @@ print(flows.loc[:2, ["site", "service", "label"]])
 # 0    B   https      0
 # 1    A     dns      0
 # 2    A     dns      0
-print(flows.loc[flows["failed_logins"] >= 5, ["src_host", "service", "failed_logins", "attack_type"]].head(4))
+mask = flows["failed_logins"] >= 5
+cols = ["src_host", "service", "failed_logins", "attack_type"]
+print(flows.loc[mask, cols].head(4))
 #      src_host service  failed_logins attack_type
 # 2525     B036     ssh              5  bruteforce
 # 4496     A026     ssh              6  bruteforce
@@ -230,7 +238,8 @@ Use `.loc` whenever you assign values to a subset of rows, as in `flows.loc[mask
 The method `groupby` splits the rows by the values of a column, applies an aggregate to each group, and combines the results.
 
 ```python
-print(flows.groupby("site")["label"].agg(["size", "sum", "mean"]).round(4))
+print(flows.groupby("site")["label"]
+      .agg(["size", "sum", "mean"]).round(4))
 #        size  sum    mean
 # site
 # A     25512  504  0.0198
@@ -246,12 +255,13 @@ print(flows.groupby("attack_type")["src_bytes"].median())
 # Name: src_bytes, dtype: float64
 ```
 
-The base rate at site B is more than twice that at site A, a difference Unit 11 returns to. New columns are computed from existing ones, which is how features are engineered. Adding 1 before taking a logarithm or dividing avoids errors on zeros.
+The share of attacks, which Lesson 1.2 calls the base rate, is more than twice as high at site B as at site A, a difference Unit 11 returns to. New columns are computed from existing ones, which is how features are engineered. Adding 1 before taking a logarithm or dividing avoids the infinite values that zeros would otherwise produce.
 
 ```python
 flows["log_src_bytes"] = np.log10(flows["src_bytes"] + 1)
 flows["bytes_ratio"] = flows["src_bytes"] / (flows["dst_bytes"] + 1)
-print(flows[["src_bytes", "dst_bytes", "log_src_bytes", "bytes_ratio"]].head(3).round(3))
+cols = ["src_bytes", "dst_bytes", "log_src_bytes", "bytes_ratio"]
+print(flows[cols].head(3).round(3))
 #    src_bytes  dst_bytes  log_src_bytes  bytes_ratio
 # 0    8539765        682          6.931    12503.316
 # 1         65        165          1.820        0.392
@@ -268,7 +278,8 @@ print(flows.duplicated().sum())    # 1103
 Real data usually has gaps. The method `isna` marks them, and `fillna` replaces them, here with the median of the column. Whether to fill, drop or flag missing values is a modeling decision that Unit 2 discusses.
 
 ```python
-small = pd.DataFrame({"host": ["A001", "A002", "A003"], "duration": [1.5, None, 0.2]})
+small = pd.DataFrame({"host": ["A001", "A002", "A003"],
+                      "duration": [1.5, None, 0.2]})
 print(small.isna().sum())
 # host        0
 # duration    1
@@ -312,13 +323,14 @@ Label every axis with the quantity and its unit, and avoid titles that repeat wh
 
 ## scikit-learn
 
-Every scikit-learn model follows the same pattern. You create it with its settings, call `fit` on training data, and call `predict` or `predict_proba` on new data. The features are a table `X` with one row per example, and the labels are a vector `y`.
+Every scikit-learn classifier follows the same pattern. You create it with its settings, call `fit` on training data, and call `predict` or `predict_proba` on new data. The features are a table `X` with one row per example, and the labels are a vector `y`.
 
 A detector learns from the past and is used on the future, so the course splits the data by time. Here the first ten days are used for training and the last four for testing. The features are eleven numeric measurements of each connection, all known when the connection ends. They leave out `ticket_opened`, which an analyst fills in later, the identifiers and times (`src_host`, `timestamp`, `day` and `hour`), the categorical columns, and of course `label` and `attack_type`.
 
 ```python
-features = ["duration", "src_bytes", "dst_bytes", "packets", "failed_logins", "count",
-            "srv_count", "serror_rate", "rerror_rate", "same_srv_rate", "dst_host_count"]
+features = ["duration", "src_bytes", "dst_bytes", "packets",
+            "failed_logins", "count", "srv_count", "serror_rate",
+            "rerror_rate", "same_srv_rate", "dst_host_count"]
 train = flows[flows["day"] <= 9]
 test = flows[flows["day"] >= 10]
 X_train, y_train = train[features], train["label"]
@@ -338,7 +350,8 @@ model = make_pipeline(FunctionTransformer(np.log1p), StandardScaler(),
                       LogisticRegression(max_iter=1000))
 model.fit(X_train, y_train)
 pred = model.predict(X_test)               # 0 or 1 for each test record
-score = model.predict_proba(X_test)[:, 1]  # estimated probability of an attack
+# estimated probability of an attack for each test record
+score = model.predict_proba(X_test)[:, 1]
 print(pred[:10])                           # [0 0 0 0 0 0 0 0 0 0]
 print(score[:3].round(4))                  # [0.0026 0.0033 0.053 ]
 ```
@@ -346,13 +359,18 @@ print(score[:3].round(4))                  # [0.0026 0.0033 0.053 ]
 The label in this dataset depends on the features, because the generator gives each kind of behavior its own distributions, so the model has something real to learn. Accuracy would say little here (Lesson 1.2), so the evaluation uses the confusion matrix, recall, precision and the false positive rate.
 
 ```python
-from sklearn.metrics import confusion_matrix, precision_score, recall_score
+from sklearn.metrics import (confusion_matrix, precision_score,
+                             recall_score)
 
 tn, fp, fn, tp = confusion_matrix(y_test, pred).ravel()
-print(f"TP={tp} FN={fn} FP={fp} TN={tn}")       # TP=146 FN=296 FP=13 TN=10379
-print(f"recall    {recall_score(y_test, pred):.3f}")      # recall    0.330
-print(f"precision {precision_score(y_test, pred):.3f}")   # precision 0.918
-print(f"FPR       {fp / (fp + tn):.4f}")                  # FPR       0.0013
+print(f"TP={tp} FN={fn} FP={fp} TN={tn}")
+# TP=146 FN=296 FP=13 TN=10379
+print(f"recall    {recall_score(y_test, pred):.3f}")
+# recall    0.330
+print(f"precision {precision_score(y_test, pred):.3f}")
+# precision 0.918
+print(f"FPR       {fp / (fp + tn):.4f}")
+# FPR       0.0013
 ```
 
 The method `predict` applies a threshold of 0.5 to the score. A lower threshold catches more attacks and raises more false alerts.
@@ -360,7 +378,8 @@ The method `predict` applies a threshold of 0.5 to the score. A lower threshold 
 ```python
 pred_low = (score >= 0.1).astype(int)
 tn, fp, fn, tp = confusion_matrix(y_test, pred_low).ravel()
-print(f"TP={tp} FN={fn} FP={fp} TN={tn}")       # TP=205 FN=237 FP=148 TN=10244
+print(f"TP={tp} FN={fn} FP={fp} TN={tn}")
+# TP=205 FN=237 FP=148 TN=10244
 print(f"recall {tp / (tp + fn):.3f}, precision {tp / (tp + fp):.3f}")
 # recall 0.464, precision 0.581
 ```
@@ -375,10 +394,13 @@ Many models and utilities use randomness, and each accepts a `random_state` argu
 from sklearn.ensemble import RandomForestClassifier
 
 for seed in [0, 0, 1]:
-    forest = RandomForestClassifier(n_estimators=50, random_state=seed, n_jobs=1)
+    forest = RandomForestClassifier(n_estimators=50,
+                                    random_state=seed, n_jobs=1)
     forest.fit(X_train, y_train)
     pred_rf = forest.predict(X_test)
-    print(seed, round(recall_score(y_test, pred_rf), 4), round(precision_score(y_test, pred_rf), 4))
+    rec = round(recall_score(y_test, pred_rf), 4)
+    prec = round(precision_score(y_test, pred_rf), 4)
+    print(seed, rec, prec)
 # 0 0.4774 0.9769
 # 0 0.4774 0.9769
 # 1 0.4774 0.9814
@@ -386,36 +408,41 @@ for seed in [0, 0, 1]:
 
 Seeds 0 and 1 happen to give the same recall, but the two forests flag different test records and their precision differs. The variation across seeds is a reminder that a single run is one sample. When two models differ by less than the variation across seeds, the difference should not be reported as an improvement.
 
-The function `train_test_split` makes random splits and also takes `random_state`. Its argument `stratify` keeps the share of each class equal in both parts.
+The function `train_test_split` makes random splits and also takes `random_state`. Its argument `stratify` keeps the share of each class nearly equal in both parts, as close as whole numbers of records allow.
 
 ```python
 from sklearn.model_selection import train_test_split
 
-X_a, X_b, y_a, y_b = train_test_split(flows[features], flows["label"], test_size=0.3,
-                                      random_state=42, stratify=flows["label"])
+X_a, X_b, y_a, y_b = train_test_split(
+    flows[features], flows["label"], test_size=0.3,
+    random_state=42, stratify=flows["label"])
 print(X_a.shape, X_b.shape)                  # (26511, 11) (11362, 11)
 print(f"{y_a.mean():.4f} {y_b.mean():.4f}")  # 0.0281 0.0282
 ```
 
-A random split like this is reproducible, but it is the wrong split for this dataset. It mixes future days into training and places copies of duplicated records on both sides, so the test overstates how the detector would perform. Use it only when the examples really are independent of time, and prefer a split by time for detection data (Lesson 1.3 and Unit 2). A seed makes a result repeatable, and only a sound design makes it meaningful. In PyTorch, used from Unit 5 on, the equivalent call is `torch.manual_seed(seed)`.
+A random split like this is reproducible, but it is the wrong split for this dataset. It mixes future days into training, so the test overstates how the detector would perform, and it places copies of duplicated records on both sides of the split. Use it only when the examples really are independent of time, and prefer a split by time for detection data (Lesson 1.3 and Unit 2). The seed fixes which records fall on each side of the split, but it does not remove either problem. In PyTorch, used from Unit 5 on, the equivalent call is `torch.manual_seed(seed)`.
 
 ## Quick reference
 
-The table below collects the operations of this primer, in the order they appear, with the code that performs each.
+The table below collects the operations of this primer, in the order they appear, with the code that performs each. In it, `df` stands for any DataFrame and `g` for a grouped DataFrame.
 
 | Task | Code |
 |---|---|
+| Seeded random numbers | `rng = np.random.default_rng(seed)` |
 | Load a CSV file | `pd.read_csv(path)` |
 | Look at a table | `df.head()`, `df.dtypes`, `df.describe()` |
-| Count values and class shares | `df["label"].value_counts()`, `df["label"].mean()` |
+| Count values | `df["label"].value_counts()` |
+| Share of a class | `df["label"].mean()` |
 | Filter rows | `df[(df["a"] > 1) & (df["b"] == "x")]` |
-| Select rows and columns by label | `df.loc[mask, ["a", "b"]]` |
-| Aggregate by group | `df.groupby("site")["label"].mean()` |
+| Select by label | `df.loc[mask, ["a", "b"]]` |
+| Group rows | `g = df.groupby("site")` |
+| Aggregate groups | `g["label"].mean()` |
 | Make a feature | `df["log_a"] = np.log10(df["a"] + 1)` |
-| Check missing values and duplicates | `df.isna().sum()`, `df.duplicated().sum()` |
-| Random numbers with a seed | `rng = np.random.default_rng(seed)` |
+| Missing values | `df.isna().sum()` |
+| Duplicates | `df.duplicated().sum()` |
 | Plot a distribution | `ax.hist(values, bins=40, density=True)` |
 | Split by time | `train = df[df["day"] <= 9]` |
-| Train and score a model | `model.fit(X_train, y_train)`, `model.predict_proba(X_test)[:, 1]` |
+| Train a model | `model.fit(X_train, y_train)` |
+| Score new data | `model.predict_proba(X_test)[:, 1]` |
 | Evaluate a detector | `confusion_matrix`, `recall_score`, `precision_score` |
-| Fix a model's randomness | `random_state=seed` |
+| Fix randomness | `random_state=seed` |

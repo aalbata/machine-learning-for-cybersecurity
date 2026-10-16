@@ -11,10 +11,11 @@
 <script>
 MathJax = {
   tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  output: { displayOverflow: "linebreak", linebreaks: { inline: true, width: "100%" } },
   svg: { fontCache: "global" }
 };
 </script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/4.1.3/tex-svg.js"></script>
 </head>
 <body>
 <a class="skip" href="#content">Skip to the content</a>
@@ -92,7 +93,7 @@ print(f&quot;training records {len(train):,} ({y_train.sum()} attacks), test rec
 <pre class="nbout">training records 27,039 (624 attacks), test records 10,834 (442 attacks)
 </pre>
 <h2 id="1-label-flipping">1. Label flipping</h2>
-<p>An attacker who can influence labeling (for example by getting attack traffic marked as benign during triage, or by controlling part of a labeled feed) flips the label of a fraction of the training attacks from 1 to 0. We flip 0% to 50% of the training attacks, chosen at random, and repeat each setting with three random choices of which labels to flip.</p>
+<p>An attacker who can influence labeling (for example by getting attack traffic marked as benign during triage, or by controlling part of a labeled feed) flips the label of a fraction of the training attacks from 1 to 0. We flip 0% to 50% of the training attacks, chosen at random, and repeat each setting three times, each time with a different random choice of which labels to flip and a different random seed for the forest (so at 0% the three forest runs differ only through that seed).</p>
 <p>The labels are copied into a NumPy array before flipping. Assigning into a pandas Series by label after shuffling an index is a common way to flip the wrong rows without noticing.</p>
 <pre class="nbcode"><code>fractions = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5]
 repeats = 3
@@ -109,21 +110,22 @@ for i, frac in enumerate(fractions):
             m = make_model(kind, seed=r).fit(X_train, y_poison)
             ap_flip[kind][i, r] = average_precision_score(y_test, m.predict_proba(X_test)[:, 1])
     print(f&quot;flipped {frac:&gt;4.0%}: AP logistic regression {ap_flip[&#x27;lr&#x27;][i].mean():.3f}, &quot;
-          f&quot;random forest {ap_flip[&#x27;rf&#x27;][i].mean():.3f}&quot;)</code></pre>
-<pre class="nbout">flipped   0%: AP logistic regression 0.520, random forest 0.688
+          f&quot;random forest {ap_flip[&#x27;rf&#x27;][i].mean():.3f} &quot;
+          f&quot;(runs {ap_flip[&#x27;rf&#x27;][i].min():.3f} to {ap_flip[&#x27;rf&#x27;][i].max():.3f})&quot;)</code></pre>
+<pre class="nbout">flipped   0%: AP logistic regression 0.520, random forest 0.688 (runs 0.679 to 0.698)
 </pre>
-<pre class="nbout">flipped  10%: AP logistic regression 0.509, random forest 0.690
+<pre class="nbout">flipped  10%: AP logistic regression 0.509, random forest 0.690 (runs 0.670 to 0.712)
 </pre>
-<pre class="nbout">flipped  20%: AP logistic regression 0.505, random forest 0.694
+<pre class="nbout">flipped  20%: AP logistic regression 0.505, random forest 0.694 (runs 0.671 to 0.724)
 </pre>
-<pre class="nbout">flipped  30%: AP logistic regression 0.499, random forest 0.678
+<pre class="nbout">flipped  30%: AP logistic regression 0.499, random forest 0.678 (runs 0.672 to 0.682)
 </pre>
-<pre class="nbout">flipped  40%: AP logistic regression 0.495, random forest 0.657
+<pre class="nbout">flipped  40%: AP logistic regression 0.495, random forest 0.657 (runs 0.619 to 0.691)
 </pre>
-<pre class="nbout">flipped  50%: AP logistic regression 0.490, random forest 0.708
+<pre class="nbout">flipped  50%: AP logistic regression 0.490, random forest 0.708 (runs 0.699 to 0.723)
 </pre>
-<p>Average precision depends only on how the test records are ranked. Flipping attack labels at random lowers the scores of attacks in general, but a model trained on the remaining attacks still ranks most of them above normal traffic, so much of the ranking survives. The cell above shows a small decline for logistic regression and, for the random forest, changes no larger than the differences between the three random choices. Random flipping is a weak attack for that reason. An attacker with a goal flips selectively. The next cell flips the labels of every training record of one family, <code>bruteforce</code>, and measures how many test brute-force attacks still reach an analyst.</p>
-<p>Throughout this lab the alert budget is 100 alerts per day. The threshold is the score of the 400th highest-scoring record in the four clean test days, so the detector raises exactly 100 alerts per day on clean traffic.</p>
+<p>Average precision depends only on how the test records are ranked. Flipping attack labels at random lowers the scores of attacks in general, but a model trained on the remaining attacks still ranks most of them above normal traffic, so much of the ranking survives. The cell above shows a small decline for logistic regression and, for the random forest, changes no larger than the differences between the three runs at a single setting, printed in parentheses. Random flipping is a weak attack for that reason. An attacker with a goal flips selectively. The next cell flips the labels of every training record of one family, <code>bruteforce</code>, and measures how many test brute-force attacks still reach an analyst.</p>
+<p>Throughout this lab the alert budget is 100 alerts per day. The threshold is the score of the 400th highest-scoring record in the four clean test days, so the detector raises about 400 alerts on the clean test traffic, 100 per day on average (the count varies from day to day, and a forest can raise a few more because every record tied at the threshold score is alerted).</p>
 <pre class="nbcode"><code>BUDGET_PER_DAY = 100
 n_test_days = test[&quot;day&quot;].nunique()
 
@@ -146,11 +148,11 @@ for setting in (&quot;clean&quot;, &quot;flipped&quot;):
         recall_bf[(kind, setting)] = float((s[bf_test] &gt;= thr).mean())
         print(f&quot;{kind}, {setting:&lt;7}: recall on test brute-force attacks at 100 alerts per day {recall_bf[(kind, setting)]:.3f}&quot;)
 print(f&quot;training brute-force records relabeled: {len(bf_train)}; test brute-force records: {bf_test.sum()}&quot;)</code></pre>
-<pre class="nbout">lr, clean  : recall on test brute-force attacks at 100 alerts per day 0.762</pre>
-<pre class="nbout">
+<pre class="nbout">lr, clean  : recall on test brute-force attacks at 100 alerts per day 0.762
 </pre>
 <pre class="nbout">rf, clean  : recall on test brute-force attacks at 100 alerts per day 0.964
-lr, flipped: recall on test brute-force attacks at 100 alerts per day 0.000
+</pre>
+<pre class="nbout">lr, flipped: recall on test brute-force attacks at 100 alerts per day 0.000
 </pre>
 <pre class="nbout">rf, flipped: recall on test brute-force attacks at 100 alerts per day 0.107
 training brute-force records relabeled: 182; test brute-force records: 84
@@ -212,7 +214,7 @@ for n_p in n_poisons:
 </pre>
 <pre class="nbout"> 320 poisoned records: RF clean AP 0.698, RF attack success 0.860 | LR clean AP 0.513, LR attack success 0.808
 </pre>
-<p>With no poisoned records, the "attack success rate" is just the miss rate of triggered attacks, which is the baseline the attacker must beat. Compare it with the share of untriggered test attacks that the same model misses, printed below. A trigger made of rare values makes an attack more conspicuous to a clean model, so the attacker starts from a low baseline. As poisoned records are added, the share of triggered attacks that slip under the threshold rises, erratically at first (a forest's response to a few records depends on which trees happen to split on them) and steadily from about 40 records on, while clean AP moves only within the variation that retraining causes anyway. The logistic regression cannot represent a conjunction of feature values; it can only lower the weights of <code>service = smtp</code>, of the hour and of the destination count, which also affects ordinary records with those values. It misses many triggered attacks even without poison, because mail is far more common among normal training records than among training attacks.</p>
+<p>With no poisoned records, the "attack success rate" is just the miss rate of triggered attacks, which is the baseline the attacker must beat. Compare it with the share of untriggered test attacks that the same model misses, printed below. For the random forest, a trigger made of rare values makes an attack more conspicuous, so against the forest the attacker starts from a low baseline. As poisoned records are added, the share of triggered attacks that slip under the threshold rises, erratically at first (a forest's response to a few records depends on which trees happen to split on them) and steadily from about 40 records on, while clean AP moves only within the variation that retraining causes anyway. The logistic regression cannot represent a conjunction of feature values; it can only lower the weight of <code>service = smtp</code> and shift the linear weights of the hour and of the destination count (both trigger values lie below the training means, so these two weights rise), and each change also moves the scores of ordinary records, every mail record for the first and every record for the other two. It misses many triggered attacks even without poison, mostly because it misses about half of the untriggered test attacks at this budget as well (compare its attack success rate at zero poison in the cell above with the first logistic regression value printed below). Setting the service to mail, which is far more common among normal training records than among training attacks, adds to those misses.</p>
 <pre class="nbcode"><code>for kind in (&quot;lr&quot;, &quot;rf&quot;):
     print(kind, &quot;miss rate of untriggered test attacks:&quot;, [f&quot;{v:.3f}&quot; for v in bd[kind][&quot;miss_clean&quot;]])</code></pre>
 <pre class="nbout">lr miss rate of untriggered test attacks: [&#x27;0.514&#x27;, &#x27;0.511&#x27;, &#x27;0.514&#x27;, &#x27;0.516&#x27;, &#x27;0.520&#x27;, &#x27;0.523&#x27;, &#x27;0.523&#x27;]
@@ -233,7 +235,7 @@ plt.show()</code></pre>
 <img class="nbimg" src="img/lab08-poisoning-1.png" alt="Plot produced by the cell above" loading="lazy">
 <h2 id="3-looking-for-the-poisoned-records">3. Looking for the poisoned records</h2>
 <p>The defender does not know the trigger, so it cannot measure the attack success rate. What it can do is inspect its own training data. We try two filters on the training set with 80 poisoned records.</p>
-<p>The first is the spectral signature method of Tran et al. (2018). It trains a network, takes the hidden-layer representation of every training record with a given label, centers the representations, and scores each record by its squared projection onto the top singular vector. Poisoned records tend to have large scores when they form a distinct sub-population. Following Tran et al., we remove 1.5 times the number of poisoned records the defender assumes at most, here 120 of the more than 26,000 records labeled normal. The network is a small multilayer perceptron (MLP) trained on the poisoned data.</p>
+<p>The first is the spectral signature method of Tran et al. (2018). It trains a network, takes the hidden-layer representation of every training record with a given label, centers the representations, and scores each record by its squared projection onto the top singular vector. Poisoned records receive large scores when they are the dominant source of variation within their class, so that the top singular vector points toward them. Lesson 8.1 works through an example. Following Tran et al., we remove 1.5 times the number of poisoned records the defender assumes at most, here 120 of the more than 26,000 records labeled normal. The network is a small multilayer perceptron (MLP) trained on the poisoned data.</p>
 <pre class="nbcode"><code>N_POISON = 80
 X_p, y_p, is_poison = poisoned_training_set(N_POISON)
 prep = make_prep().fit(X_p)
@@ -248,6 +250,15 @@ mlp = MLPClassifier(hidden_layer_sizes=(64, 32), alpha=1e-4, max_iter=200, rando
 s_mlp = mlp.predict_proba(dense(prep.transform(X_test)))[:, 1]
 asr_mlp = float((mlp.predict_proba(dense(prep.transform(X_test_trig)))[:, 1] &lt; budget_threshold(s_mlp)).mean())
 print(f&quot;the MLP itself: clean AP {average_precision_score(y_test, s_mlp):.3f}, attack success {asr_mlp:.3f}&quot;)
+
+X_0, y_0, _ = poisoned_training_set(0)
+prep_0 = make_prep().fit(X_0)
+mlp_0 = MLPClassifier(hidden_layer_sizes=(64, 32), alpha=1e-4, max_iter=200, random_state=0)
+mlp_0.fit(dense(prep_0.transform(X_0)), y_0)
+s_mlp_0 = mlp_0.predict_proba(dense(prep_0.transform(X_test)))[:, 1]
+s_trig_0 = mlp_0.predict_proba(dense(prep_0.transform(X_test_trig)))[:, 1]
+asr_mlp_0 = float((s_trig_0 &lt; budget_threshold(s_mlp_0)).mean())
+print(f&quot;the same MLP without poison: attack success {asr_mlp_0:.3f}&quot;)
 
 
 def hidden(mlp, Z):
@@ -271,10 +282,12 @@ rank = np.argsort(np.argsort(-spectral_score))
 print(f&quot;spectral signature: removed {n_remove} records, of which poisoned: {caught_spectral} of {N_POISON}&quot;)
 print(f&quot;median rank of a poisoned record among {len(normal_rows):,} records labeled normal: {np.median(rank[is_poison[normal_rows]]):.0f}&quot;)</code></pre>
 <pre class="nbout">the MLP itself: clean AP 0.589, attack success 0.760
+</pre>
+<pre class="nbout">the same MLP without poison: attack success 0.491
 spectral signature: removed 120 records, of which poisoned: 0 of 80
 median rank of a poisoned record among 26,495 records labeled normal: 14704
 </pre>
-<p>The network has learned the backdoor (its own attack success rate is printed first), yet the spectral filter removes none of the poisoned records, and their median rank lies in the middle of the ranking. The records labeled normal are a mixture of very different behaviors (web browsing, name lookups, mail, administration, backups, the IT scanner), and that legitimate variety dominates the top singular direction. The poisoned records are themselves a mixture of attack families, so they do not line up along one direction. There are also few of them, 80 among more than 26,000 records labeled normal, about 0.3% of the class; Tran et al. (2018) tested their method with poison making up 5% and 10% of the target class. A cell further down repeats the filter with four times as much poison.</p>
+<p>The network has learned the backdoor (its attack success rate, printed first, is well above that of the same network trained without poison, printed second), yet the spectral filter removes none of the poisoned records, and their median rank lies in the middle of the ranking. The records labeled normal are a mixture of very different behaviors (web browsing, name lookups, mail, administration, backups, the IT scanner), and that legitimate variety dominates the top singular direction. The poisoned records are themselves a mixture of attack families, so they do not line up along one direction. There are also few of them, 80 among more than 26,000 records labeled normal, about 0.3% of the class; Tran et al. (2018) tested their method with poison making up 5% and 10% of the target class. A cell further down repeats the filter with four times as much poison.</p>
 <p>The second filter checks whether each label agrees with the rest of the data. A random forest is trained in five folds, each record is scored by a model that did not see it, and the records labeled normal with the highest out-of-fold attack scores are removed, again 120 of them.</p>
 <pre class="nbcode"><code>from sklearn.model_selection import StratifiedKFold, cross_val_predict
 
@@ -315,9 +328,9 @@ print(f&quot;out-of-fold filter: clean AP {ap_oof:.3f}, attack success {asr_oof:
 spectral signature: clean AP 0.659, attack success 0.441
 out-of-fold filter: clean AP 0.686, attack success 0.452
 </pre>
-<p>Removing half of the poisoned records did not lower the attack success rate, because the 40 records left behind still teach the forest the trigger. Retraining on a slightly different training set also moves the rate by several points in either direction, as the spectral filter's line shows, since that filter removed only clean records. In practice, the strongest control is often outside the model.</p>
+<p>Removing half of the poisoned records did not lower the attack success rate, because the 40 records left behind still teach the forest the trigger. Retraining on a slightly different training set also moves the rate by several points in either direction, as the spectral filter's line shows, since that filter removed only clean records. Controls outside the model do not depend on the poison standing out statistically. If every training record carries its provenance (which sensor logged it, which analyst or feed labeled it), records from a source that should not be trusted can be dropped as a group, and a label change can be traced to whoever made it. Lesson 8.1 discusses these controls.</p>
 <h2 id="4-more-poison">4. More poison</h2>
-<p>Spectral signatures need the poison to be a large enough sub-population of its class. The next cell repeats both filters on a training set with 320 poisoned records (1.2% of the class labeled normal), removing 1.5 times as many records as there are poisoned ones. Besides the top singular direction that the method uses, it also scores the records along each of the next four directions, to show where the poison appears. If every training record carries its provenance (which sensor logged it, which analyst or feed labeled it), records from a source that should not be trusted can be dropped as a group, and a label change can be traced to whoever made it. Lesson 8.1 discusses this.</p>
+<p>Spectral signatures need the poison to be a large enough sub-population of its class. The next cell repeats both filters on a training set with 320 poisoned records (1.2% of the class labeled normal), removing 1.5 times as many records as there are poisoned ones. Besides the top singular direction that the method uses, it also scores the records along each of the next four directions, to show where the poison appears.</p>
 <pre class="nbcode"><code>X_p4, y_p4, is_poison4 = poisoned_training_set(4 * N_POISON)
 prep4 = make_prep().fit(X_p4)
 Z4 = dense(prep4.transform(X_p4))
@@ -388,6 +401,7 @@ spectral signature, poisoned records caught along singular directions 1 to 5: [1
     &quot;n_removed&quot;: n_remove,
     &quot;n_normal_labeled&quot;: int(len(normal_rows)),
     &quot;asr_mlp&quot;: asr_mlp,
+    &quot;asr_mlp_0&quot;: asr_mlp_0,
     &quot;spectral_caught&quot;: caught_spectral,
     &quot;spectral_median_rank&quot;: float(np.median(rank[is_poison[normal_rows]])),
     &quot;oof_caught&quot;: caught_oof,
@@ -479,6 +493,7 @@ n_poison_def             80
 n_removed                120
 n_normal_labeled         26495
 asr_mlp                  0.7601809954751131
+asr_mlp_0                0.49095022624434387
 spectral_caught          0
 spectral_median_rank     14704.0
 oof_caught               40

@@ -21,9 +21,9 @@ The course has twelve units in five parts: foundations (Units 1 to 4), deep lear
 
 Units 1 to 11 each have three lessons, one or more labs, a set of exercises with worked solutions, and a self-check quiz. A lesson develops one topic with its definitions, equations, at least one worked example you can check by hand, figures, and citations to the sources it relies on. Questions headed "Check your understanding" appear where they belong in the text, with the answer hidden until you open it. Try each one before you look. A lab is a notebook that runs the methods of the unit on data, and the lessons quote its results. The exercises mix calculation, derivation, short coding tasks and design questions, and the quiz checks the main ideas in a few minutes. Unit 12 is a guide to planning, running and reporting a project of your own, using the evaluation checklist that the course builds up.
 
-Expect to spend about 8 to 10 hours on a unit, including the lab, the exercises and the quiz. The units are meant to be taken in order, since later units use the measures, the dataset and the evaluation rules of Units 1 and 2. If you already know the standard supervised and unsupervised methods and basic neural networks, you can move quickly through Units 3 to 5, but do not skip Units 1 and 2.
+Expect to spend about 8 to 10 hours on each of Units 1 to 11, including the labs, the exercises and the quiz. Unit 12 takes about 2 hours for the lesson, exercises and quiz, plus the time for the project itself (about 10, 25 or 50 hours for a small, medium or large project). The units are meant to be taken in order, since later units use the measures, the dataset and the evaluation rules of Units 1 and 2. If you already know the standard supervised and unsupervised methods and basic neural networks, you can move quickly through Units 3 to 5, but do not skip Units 1 and 2.
 
-Every number in a lesson that comes from running code is filled in from the results file of the lab that produced it, so the text and the notebooks always agree. Numbers in worked examples are computed in the text, and you can check them with a calculator.
+Every number in a lesson that comes from a lab is filled in from the results file of that lab, so the text and the notebooks always agree. Numbers in worked examples and in the short code snippets of the lessons are given in the text, and you can check them with a calculator or by running the snippet.
 
 ## Running the labs
 
@@ -44,7 +44,7 @@ python -m pip install -r requirements.txt
 jupyter lab
 ```
 
-The activation command above is for Windows. On macOS or Linux it is `source .venv/bin/activate`. Then open a notebook under `labs/`, for example `labs/unit-01/lab01-first-look.ipynb`. Run it from its own folder, which Jupyter does by default, so that the relative path to `data/` resolves. With the pinned versions, the labs should reproduce the printed results, apart from possible differences in the last digits on other processors or operating systems. The Python primer explains virtual environments and why the versions are pinned.
+The commands above are for Windows. On macOS or Linux, create the environment with `python3 -m venv .venv` and activate it with `source .venv/bin/activate`; once it is active, the remaining commands work as shown. Then open a notebook under `labs/`, for example `labs/unit-01/lab01-first-look.ipynb`. Run it from its own folder, which Jupyter does by default, so that the relative path to `data/` resolves. With the pinned versions, the labs should reproduce the printed results, apart from possible differences in the last digits on other processors or operating systems. The Python primer explains virtual environments and why the versions are pinned.
 
 ## Ethics and authorization
 

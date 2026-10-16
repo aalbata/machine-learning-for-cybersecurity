@@ -17,6 +17,43 @@ def lab(name):
     return json.loads((ROOT / "labs" / "results" / f"{name}.json").read_text(encoding="utf-8"))
 
 
+def ols_worked():
+    """Least-squares line of the seven-site log-volume example (Lesson 3.1)."""
+    from scipy import stats
+    x = np.array([1.0, 3.0, 5.0, 7.0, 9.0, 11.0, 13.0])
+    y = np.array([62.0, 72.0, 85.0, 95.0, 108.0, 119.0, 130.0])
+    n = len(x)
+    xb, yb = x.mean(), y.mean()
+    sxx = np.sum((x - xb) ** 2)
+    w = np.sum((x - xb) * (y - yb)) / sxx
+    b = yb - w * xb
+    s = np.sqrt(np.sum((y - b - w * x) ** 2) / (n - 2))
+    x0 = 15.0
+    y0 = b + w * x0
+    half = stats.t.ppf(0.975, n - 2) * s * np.sqrt(1 + 1 / n + (x0 - xb) ** 2 / sxx)
+    print(f"ols: w={w:.4f} b={b:.4f} yhat(15)={y0:.2f} PI=({y0 - half:.2f}, {y0 + half:.2f})")
+    fig, ax = plt.subplots(figsize=(WIDTH, 3.2))
+    ax.axvspan(13, 16, color=COLORS["light"], alpha=0.45, lw=0, zorder=0)
+    ax.text(14.5, 57, "beyond the\nobserved sites", ha="center", va="bottom", fontsize=8, color=COLORS["gray"])
+    xs = np.array([1.0, 13.0])
+    ax.plot(xs, b + w * xs, "-", color=COLORS["accent"], lw=1.4, label="fitted line, observed range")
+    xe = np.array([13.0, 15.0])
+    ax.plot(xe, b + w * xe, "--", color=COLORS["accent"], lw=1.4, label="extrapolated to 15")
+    ax.scatter(x, y, s=24, color=COLORS["accent"], zorder=3, label="sites")
+    ax.plot([xb], [yb], "D", ms=8, mfc="white", mec=COLORS["gold"], mew=1.8, zorder=4,
+            label=rf"mean point $(\bar{{x}}, \bar{{y}})$ = ({xb:.0f}, {yb:.2f})")
+    ax.errorbar([x0], [y0], yerr=[[half], [half]], fmt="o", ms=6, mfc="white", mec=COLORS["purple"],
+                ecolor=COLORS["purple"], mew=1.5, capsize=3, zorder=4,
+                label="prediction at 15 with 95% prediction interval")
+    ax.set_xlim(0, 16)
+    ax.set_ylim(50, 160)
+    ax.set_xticks([1, 3, 5, 7, 9, 11, 13, 15])
+    ax.set_xlabel("Monitored hosts at the site (hundreds)")
+    ax.set_ylabel("Log volume (GB per day)")
+    ax.legend(loc="upper left", fontsize=8)
+    save(fig, "u03-ols-worked")
+
+
 def gradient_descent():
     """Gradient descent on the MSE of the four-point example (Lesson 3.1)."""
     x = np.array([1.0, 2.0, 3.0, 4.0])
@@ -120,7 +157,7 @@ def distance_concentration():
     ax.set_xscale("log")
     ax.set_yscale("log")
     ax.set_xlabel("Dimension")
-    ax.set_ylabel("(d_max − d_min) / d_min")
+    ax.set_ylabel("(D_max − D_min) / D_min")
     save(fig, "u03-distance-concentration")
 
 
@@ -314,6 +351,7 @@ def importance():
 
 
 if __name__ == "__main__":
+    ols_worked()
     gradient_descent()
     sigmoid_logloss()
     regularization_path()

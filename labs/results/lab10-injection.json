@@ -149,8 +149,8 @@
   "entropy_t05": 3.324962346857062,
   "entropy_t1": 6.76136444258007,
   "entropy_t2": 11.837186203415675,
-  "gen_seconds": 324.8,
-  "lab_seconds": 327.3,
+  "gen_seconds": 329.9,
+  "lab_seconds": 333.7,
   "max_new_tokens": 32,
   "n_docs": 30,
   "n_generations": 300,
@@ -196,5 +196,5 @@
   "top_token_t1": "used",
   "vocab_size": 49152
  },
- "seconds": 396.2
+ "seconds": 411.6
 }

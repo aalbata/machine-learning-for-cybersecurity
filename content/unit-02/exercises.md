@@ -6,10 +6,18 @@ These exercises practice the calculations of Lesson 2.3, the encodings of Lesson
 
 A detector scores ten connections. The table below lists them sorted by decreasing score, with their labels.
 
-| Rank | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Score | 0.90 | 0.80 | 0.70 | 0.60 | 0.50 | 0.40 | 0.30 | 0.20 | 0.10 | 0.05 |
-| Label | A | A | N | A | N | N | N | A | N | N |
+| Rank | Score | Label |
+|---|---|---|
+| 1 | 0.90 | A |
+| 2 | 0.80 | A |
+| 3 | 0.70 | N |
+| 4 | 0.60 | A |
+| 5 | 0.50 | N |
+| 6 | 0.40 | N |
+| 7 | 0.30 | N |
+| 8 | 0.20 | A |
+| 9 | 0.10 | N |
+| 10 | 0.05 | N |
 
 A is an attack and N a normal connection.
 
@@ -21,9 +29,9 @@ A is an attack and N a normal connection.
 ::: answer
 (a) There are 4 attacks and 6 normal records, so 24 pairs. The attack at rank 1 is above all 6 normal records, the one at rank 2 also above 6, the one at rank 4 above 5 (ranks 5, 6, 7, 9, 10), and the one at rank 8 above 2 (ranks 9 and 10). The count is \(6 + 6 + 5 + 2 = 19\), so \(\mathrm{AUC} = 19/24 \approx 0.792\).
 
-(b) The precision at the rank of each attack is \(1/1\), \(2/2\), \(3/4\) and \(4/8\). AP is their mean, \((1 + 1 + 0.75 + 0.5)/4 = 0.8125\). (Joining the points of the precision-recall curve with straight lines and applying the trapezoidal rule gives a different number, which is why the course uses the step-wise definition.)
+(b) The precision at the rank of each attack is \(1/1\), \(2/2\), \(3/4\) and \(4/8\). AP is their mean, \((1 + 1 + 0.75 + 0.5)/4\), which equals 0.8125. (Joining the points of the precision-recall curve with straight lines from \((0, 1)\) and applying the trapezoidal rule gives about 0.793. The course uses the step-wise definition because, as Lesson 2.3 explains, straight-line interpolation between points in precision-recall space is incorrect.)
 
-(c) About the base rate, \(4/10 = 0.4\).
+(c) A random ranking has expected precision equal to the base rate, \(4/10 = 0.4\), at every cutoff, and for a large set of records its AP is close to that value. With only ten records the expected AP is higher, about 0.53 (the mean over all 210 equally likely placements of the four attacks), because AP evaluates precision at the rank of each attack, a cutoff that always includes that attack. The value approaches the base rate as the number of records grows.
 
 (d) A threshold of 0.70 flags ranks 1 to 3. Two of the three alerts are attacks, so precision is \(2/3\) and recall is \(2/4 = 0.5\).
 :::
@@ -32,20 +40,23 @@ A is an attack and N a normal connection.
 
 A logistic regression was trained with `class_weight="balanced"`, so it behaves as if half of all records were attacks. In deployment the base rate is \(b' = 0.002\).
 
-(a) Starting from Bayes' rule, show that for a model trained at base rate \(b\) the odds of an attack at base rate \(b'\) are
+(a) Let \(p\) be the model's probability of attack for a record, assumed correct for a population with base rate \(b\), and \(p'\) the probability for the same record in a population with base rate \(b'\). Starting from Bayes' rule, show that
+
 \[
 \frac{p'}{1-p'} = \frac{p}{1-p}\cdot\frac{b'/(1-b')}{b/(1-b)}, \label{eq:ex-odds}
 \]
+
 assuming the class-conditional distributions of the features do not change.
+
 (b) Convert the outputs 0.5, 0.9, 0.99 and 0.999 of the balanced model to deployment probabilities.
 (c) Which balanced output corresponds to a deployment probability of 0.1?
 
 ::: answer
-(a) By Bayes' rule, \(p = P(x \mid A)\,b / P(x)\) and \(1 - p = P(x \mid N)(1-b)/P(x)\), so the odds are \(p/(1-p) = \Lambda(x)\, b/(1-b)\) with the likelihood ratio \(\Lambda(x) = P(x \mid A)/P(x \mid N)\). The same holds at \(b'\) with the same \(\Lambda(x)\), because the class-conditional distributions are unchanged. Dividing one expression by the other eliminates \(\Lambda(x)\) and gives \eqref{eq:ex-odds}. It is the odds form of Theorem 2 of Elkan (2001), the base-rate correction of predicted probabilities in Lesson 2.3.
+(a) By Bayes' rule, \(p = P(x \mid A)\,b / P(x)\) and \(1 - p = P(x \mid N)(1-b)/P(x)\), so the odds are \(p/(1-p) = \Lambda(x)\, b/(1-b)\) with the likelihood ratio \(\Lambda(x) = P(x \mid A)/P(x \mid N)\). The same holds at \(b'\) with the same \(\Lambda(x)\), because the class-conditional distributions are unchanged. Dividing one expression by the other eliminates \(\Lambda(x)\) and gives \eqref{eq:ex-odds}. It is the odds form of Theorem 2 of [+@elkan2001], the base-rate correction of predicted probabilities in Lesson 2.3.
 
 (b) With \(b = 0.5\) the denominator \(b/(1-b)\) is 1 and \(b'/(1-b') = 0.002/0.998\). An output of 0.5 has odds 1, giving \(p' = 0.002\). An output of 0.9 has odds 9, giving odds \(0.01804\) and \(p' \approx 0.0177\). An output of 0.99 gives \(p' \approx 0.166\), and 0.999 gives \(p' \approx 0.667\).
 
-(c) Deployment odds of \(0.1/0.9 = 0.1111\) require balanced odds of \(0.1111 \times 0.998/0.002 = 55.4\), so \(p = 55.4/56.4 \approx 0.982\).
+(c) Deployment odds of \(0.1/0.9 = 0.1111\) require balanced odds of \(0.1111 \times 0.998/0.002\), which is 55.4, so \(p = 55.4/56.4 \approx 0.982\).
 :::
 
 ## Exercise 3. Choosing an operating point from a budget
@@ -65,7 +76,7 @@ A network carries about 1,000,000 normal connections and 20 attack connections a
 ::: answer
 (a) At \(t_1\) there are 100 false and 18 true alerts, 118 in all, and precision is \(18/118 \approx 0.153\). At \(t_2\) there are 30 false and 15 true alerts, 45 in all, and precision is \(15/45 \approx 0.333\). At \(t_3\) there are 10 false and 10 true alerts, 20 in all, and precision is 0.5.
 
-(b) \(t_2\). It is the threshold with the highest recall whose expected volume fits within the budget of 50. \(t_1\) would more than double the analysts' workload, so in practice many of its alerts would not be investigated at all. \(t_3\) leaves budget unused and misses a quarter of the attacks that \(t_2\) would catch.
+(b) \(t_2\). It is the threshold with the highest recall whose expected volume fits within the budget of 50. \(t_1\) would more than double the analysts' workload, so in practice many of its alerts would not be investigated at all. \(t_3\) leaves budget unused and misses a third of the attacks that \(t_2\) would catch (5 of 15 a day).
 
 (c) Rates measured on validation days carry sampling error (at a false positive rate of \(3 \times 10^{-5}\), the estimate rests on a few dozen false alerts), and traffic changes. A software update, a new scanner or a new attack family can shift the score distribution, and a burst of attacks adds true alerts, as the denial-of-service traffic on day 11 does for the fixed threshold of Lab 2. The alert count has to be monitored.
 :::
@@ -74,22 +85,29 @@ A network carries about 1,000,000 normal connections and 20 attack connections a
 
 Ten training connections have the user agent and label given in the table below, with the cross-fitting fold of each row.
 
-| Row | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
-|---|---|---|---|---|---|---|---|---|---|---|
-| User agent | curl | curl | curl | curl | firefox | firefox | firefox | firefox | python | python |
-| Label | 1 | 1 | 0 | 1 | 0 | 0 | 1 | 0 | 1 | 0 |
-| Fold | 1 | 2 | 1 | 2 | 1 | 2 | 1 | 2 | 1 | 2 |
+| Row | User agent | Label | Fold |
+|---|---|---|---|
+| 1 | curl | 1 | 1 |
+| 2 | curl | 1 | 2 |
+| 3 | curl | 0 | 1 |
+| 4 | curl | 1 | 2 |
+| 5 | firefox | 0 | 1 |
+| 6 | firefox | 0 | 2 |
+| 7 | firefox | 1 | 1 |
+| 8 | firefox | 0 | 2 |
+| 9 | python | 1 | 1 |
+| 10 | python | 0 | 2 |
 
-Use the smoothed target encoding of Lesson 2.1 with \(m = 1\), where \(\bar y\) is the attack share of the rows used to compute the encoding.
+Use the smoothed target encoding of Lesson 2.1 with \(m = 1\). In it, \(s_c\) is the number of attacks among the \(n_c\) rows of category \(c\), and \(\bar y\) is the attack share of the rows used to compute the encoding.
 
 (a) Compute the encoding of each user agent from all ten rows. This is what `transform` would apply to new data.
 (b) Compute the cross-fitted encoding of the rows in fold 1 (statistics from fold 2) and of the rows in fold 2 (statistics from fold 1).
 (c) Compare the encoding of row 7 under (a) and (b). Why is (b) the right value to train on?
 
 ::: answer
-(a) \(\bar y = 5/10 = 0.5\). For curl, \(s = 3\) and \(n = 4\), so \((3 + 0.5)/5 = 0.7\). For firefox, \((1 + 0.5)/5 = 0.3\). For python, \((1 + 0.5)/3 = 0.5\).
+(a) \(\bar y = 5/10 = 0.5\). For curl, \(s_c = 3\) and \(n_c = 4\), so \((3 + 0.5)/5 = 0.7\). For firefox, \((1 + 0.5)/5 = 0.3\). For python, \((1 + 0.5)/3 = 0.5\).
 
-(b) Rows in fold 1 use fold 2 (rows 2, 4, 6, 8, 10), where \(\bar y = 2/5 = 0.4\). Curl has \(s = 2, n = 2\), giving \((2 + 0.4)/3 = 0.8\). Firefox has \(s = 0, n = 2\), giving \(0.4/3 = 0.133\). Python has \(s = 0, n = 1\), giving \(0.4/2 = 0.2\). Rows in fold 2 use fold 1 (rows 1, 3, 5, 7, 9), where \(\bar y = 3/5 = 0.6\). Curl has \(s = 1, n = 2\), giving \(1.6/3 = 0.533\). Firefox has \(s = 1, n = 2\), giving \(0.533\). Python has \(s = 1, n = 1\), giving \(1.6/2 = 0.8\).
+(b) Rows in fold 1 use fold 2 (rows 2, 4, 6, 8, 10), where \(\bar y = 2/5 = 0.4\). Curl has \(s_c = 2\), \(n_c = 2\), giving \((2 + 0.4)/3 = 0.8\). Firefox has \(s_c = 0\), \(n_c = 2\), giving \(0.4/3 = 0.133\). Python has \(s_c = 0\), \(n_c = 1\), giving \(0.4/2 = 0.2\). Rows in fold 2 use fold 1 (rows 1, 3, 5, 7, 9), where \(\bar y = 3/5 = 0.6\). Curl has \(s_c = 1\), \(n_c = 2\), giving \(1.6/3 = 0.533\). Firefox has \(s_c = 1\), \(n_c = 2\), giving \(0.533\). Python has \(s_c = 1\), \(n_c = 1\), giving \(1.6/2 = 0.8\).
 
 (Here the prior \(\bar y\) is computed from the rows used for the encoding. Using the overall attack share of 0.5 instead changes the numbers slightly but not the conclusion.)
 
@@ -104,16 +122,21 @@ Add a cell at the end of Lab 2 that estimates the AP of the gradient boosting de
 One solution, which uses `dedup` and `make_model` from the lab,
 
 ```python
-from sklearn.model_selection import StratifiedGroupKFold, cross_val_score
+from sklearn.model_selection import (StratifiedGroupKFold,
+                                     cross_val_score)
 
 cv = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=0)
-scores = cross_val_score(make_model("hgb"), dedup, dedup["label"], groups=dedup["src_host"],
-                         cv=cv, scoring="average_precision")
-print("grouped 5-fold AP per fold:", scores.round(3), "mean", scores.mean().round(3))
+scores = cross_val_score(make_model("hgb"), dedup, dedup["label"],
+                         groups=dedup["src_host"], cv=cv,
+                         scoring="average_precision")
+print("grouped 5-fold AP per fold:", scores.round(3),
+      "mean", scores.mean().round(3))
 
 by_day = dedup.sort_values("timestamp").reset_index(drop=True)
-folds = [(np.flatnonzero(by_day["day"] < d), np.flatnonzero(by_day["day"] == d)) for d in range(8, 14)]
-scores_t = cross_val_score(make_model("hgb"), by_day, by_day["label"], cv=folds, scoring="average_precision")
+folds = [(np.flatnonzero(by_day["day"] < d),
+          np.flatnonzero(by_day["day"] == d)) for d in range(8, 14)]
+scores_t = cross_val_score(make_model("hgb"), by_day, by_day["label"],
+                           cv=folds, scoring="average_precision")
 print("forward-chaining AP per test day 8 to 13:", scores_t.round(3))
 ```
 

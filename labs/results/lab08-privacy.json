@@ -2462,7 +2462,7 @@
   "loss_tpr_1": 0.0065032516258129065,
   "loss_tpr_1_hi": 0.012018509254627302,
   "loss_tpr_1_lo": 0.0015007503751875938,
-  "minutes_total": 2.46400359471639,
+  "minutes_total": 3.2869449694951376,
   "n_members": 1999,
   "n_nonmembers": 2001,
   "n_ref": 16,
@@ -2556,5 +2556,5 @@
   "target_acc_test": 0.9226999878883362,
   "target_acc_train": 1.0
  },
- "seconds": 157.4
+ "seconds": 210.0
 }

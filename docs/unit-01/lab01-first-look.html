@@ -11,10 +11,11 @@
 <script>
 MathJax = {
   tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  output: { displayOverflow: "linebreak", linebreaks: { inline: true, width: "100%" } },
   svg: { fontCache: "global" }
 };
 </script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/4.1.3/tex-svg.js"></script>
 </head>
 <body>
 <a class="skip" href="#content">Skip to the content</a>
@@ -31,7 +32,7 @@ import subprocess, sys
 if &quot;google.colab&quot; in sys.modules:
     subprocess.run([sys.executable, &quot;-m&quot;, &quot;pip&quot;, &quot;install&quot;, &quot;-q&quot;, &quot;scikit-learn==1.9.0&quot;], check=True)</code></pre>
 <h1 id="lab-1-a-first-look-at-the-network-data">Lab 1. A first look at the network data</h1>
-<p>This lab introduces the dataset used in most of the course and shows, with a real model, why accuracy says little about a detector when attacks are rare. It runs in a few minutes on a laptop CPU.</p>
+<p>This lab introduces the dataset used in most of the course and shows, with a real model, why accuracy says little about a detector when attacks are rare. It runs in under a minute on a laptop CPU.</p>
 <p>You will:</p>
 <ol>
 <li>load the connection records and see how rare the attacks are;</li>
@@ -251,6 +252,7 @@ ax = per_day.plot(kind=&quot;bar&quot;, stacked=True, figsize=(8, 3.2), width=0.
 ax.set_xlabel(&quot;Day&quot;)
 ax.set_ylabel(&quot;Attack records&quot;)
 ax.set_title(&quot;Attack records per day, by family&quot;)
+ax.legend(title=&quot;attack_type&quot;, loc=&quot;upper left&quot;, bbox_to_anchor=(1.01, 1))
 plt.tight_layout()
 plt.show()</code></pre>
 <img class="nbimg" src="img/lab01-first-look-1.png" alt="Plot produced by the cell above" loading="lazy">
@@ -263,7 +265,7 @@ print(&quot;attacks it detects: 0&quot;)</code></pre>
 attacks it detects: 0
 </pre>
 <h2 id="3-a-logistic-regression-trained-on-the-past-and-tested-on-the-future">3. A logistic regression trained on the past and tested on the future</h2>
-<p>We train on days 0 to 9 and test on days 10 to 13, the way a detector is used in practice, learning from the past and judged on what comes next. Unit 2 explains why this split matters. The byte and count features are heavily skewed, so we take their logarithm before scaling them.</p>
+<p>We train on days 0 to 9 and test on days 10 to 13, the way a detector is used in practice, learning from the past and judged on what comes next. Unit 2 explains why this split matters. The duration, byte, packet and connection-count features (<code>count</code> and <code>srv_count</code>) are heavily skewed, so we take their logarithm before scaling them.</p>
 <pre class="nbcode"><code>skewed = [&quot;duration&quot;, &quot;src_bytes&quot;, &quot;dst_bytes&quot;, &quot;packets&quot;, &quot;count&quot;, &quot;srv_count&quot;]
 plain = [&quot;failed_logins&quot;, &quot;serror_rate&quot;, &quot;rerror_rate&quot;, &quot;same_srv_rate&quot;, &quot;dst_host_count&quot;, &quot;hour&quot;]
 categorical = [&quot;protocol&quot;, &quot;service&quot;]
@@ -355,7 +357,7 @@ B       12361     60      562   0.045466
 days: 0 to 13, from 2025-03-03T00:03:05Z to 2025-03-16T23:59:51Z
 columns: 21
 </pre>
-<p>Next, the cells below count the records of each attack family, at each site and on each day it appears.</p>
+<p>Next, the cell below counts the records of each attack family and gives the first and last day on which it appears, the number of days on which it appears and the share of its records at site B.</p>
 <pre class="nbcode"><code>attacks = flows[flows[&quot;label&quot;] == 1]
 family = attacks.groupby(&quot;attack_type&quot;).agg(records=(&quot;label&quot;, &quot;size&quot;), first_day=(&quot;day&quot;, &quot;min&quot;),
                                             last_day=(&quot;day&quot;, &quot;max&quot;), days_present=(&quot;day&quot;, &quot;nunique&quot;))
@@ -397,7 +399,8 @@ for name, mask in lookalikes.items():
 print()
 print(&quot;attack records with failed logins:&quot;, int((attacks[&quot;failed_logins&quot;] &gt; 0).sum()))
 print(&quot;attack records with large uploads:&quot;, int((attacks[&quot;src_bytes&quot;] &gt; 100_000).sum()))</code></pre>
-<pre class="nbout">failed logins (admins)                     432 normal records
+<pre class="nbout">failed logins (admins)                     432 normal records</pre>
+<pre class="nbout">
 large uploads at night (backups)           462 normal records
 IT vulnerability scanner                   169 normal records
 no reply bytes (misconfigured service)     232 normal records

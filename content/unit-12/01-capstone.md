@@ -18,22 +18,22 @@ Write the threat model and the decision as one paragraph each, early. Every late
 
 The checklist in the table below gathers the evaluation practices of the course. [+@arp2022] list ten pitfalls of machine learning in security, from sampling bias and data snooping to the base-rate fallacy, lab-only evaluation and an inappropriate threat model, and in a study of 30 papers from top security venues found every paper affected, at least partly, by at least three of them. [+@kapoor2023] organize leakage into a taxonomy that runs from having no separate test set, through preprocessing or feature selection on training and test data together and duplicates across the split, to illegitimate features, temporal leakage, non-independence between training and test samples, and sampling bias in the test distribution. The protocol is designed to avoid both lists.
 
-| Item | What to do | Course reference |
-|---|---|---|
-| Split | Split in time when the model will predict the future, and by group (host, user, family, site) when records within a group are dependent; never a random split of time-ordered, grouped records | Lesson 2.2; [+@pendlebury2019] |
-| Leakage | Check for identifiers, post-event fields (such as `ticket_opened`), duplicates across the split, and preprocessing fitted on the test data | Lab 2; [+@kapoor2023] |
-| Threshold | Choose thresholds and hyperparameters on training or validation data only | Lessons 2.2 and 2.3 |
-| Base rate and budget | Report precision and alerts per day at the deployment base rate and alert budget | Lessons 1.2 and 2.3 |
-| Baselines | Include a simple rule written by hand and a simple model (logistic regression), and report the cost of each improvement over them | Lesson 3.1; [+@arp2022] |
-| Variation | Repeat with several random seeds and report the mean with an interval; report intervals for rates by bootstrap or Wilson | This lesson; Lessons 3.3 and 10.2 |
-| Disaggregation | Report results per attack family, per site or group, and per period | Lab 1; Lesson 11.2 |
-| Robustness | Test against evasion that respects problem-space constraints, and against poisoning if training data can be influenced | Units 7 and 8 |
-| Drift | Measure performance on later periods than the training data, and state how you would monitor it | Lessons 1.3 and 11.3 |
-| Ablations | Remove one component or feature group at a time to show which part of the system produces the result | This lesson |
+| Item | What to do |
+|---|---|
+| Split | Split in time when the model will predict the future, and by group (host, user, family, site) when records within a group are dependent; never a random split of time-ordered or grouped records. See Lesson 2.2 and [+@pendlebury2019]. |
+| Leakage | Check for identifiers, post-event fields (such as `ticket_opened`), duplicates across the split, and preprocessing fitted on the test data. See Lab 2 and [+@kapoor2023]. |
+| Threshold | Choose thresholds and hyperparameters on training or validation data only. See Lessons 2.2 and 2.3. |
+| Base rate and budget | Report precision and alerts per day at the deployment base rate and alert budget. See Lessons 1.2 and 2.3. |
+| Baselines | Include a simple rule written by hand and a simple model (logistic regression), and report the cost of each improvement over them. See Lesson 3.1 and [+@arp2022]. |
+| Variation | Repeat with several random seeds and report the mean with an interval; report intervals for rates by bootstrap or Wilson. See below and Lessons 3.3 and 10.2. |
+| Disaggregation | Report results per attack family, per site or group, and per period. See Lab 1 and Lesson 11.2. |
+| Robustness | Test against evasion that respects problem-space constraints, and against poisoning if training data can be influenced. See Units 7 and 8. |
+| Drift | Measure performance on later periods than the training data, and state how you would monitor it. See Lessons 1.3 and 11.3. |
+| Ablations | Remove one component or feature group at a time to show which part of the system produces the result. See below. |
 
 Two of the items need a word more. *Spatial bias*, in the terms of [+@pendlebury2019], arises when the share of attacks in the test data differs from the share in deployment, and *temporal bias* when the split lets the model learn from the future. They argue that both inflate published results. The split addresses temporal bias, and reporting at the deployment base rate addresses spatial bias in the test data. *Ablations* answer the question every reader asks of a new method, which part of it matters. If a detector combines new features with a new model, train the new model on the old features and the old model on the new features; if most of the gain comes from the features, the report should say so.
 
-For variation across seeds, report the mean of a metric over \(k\) runs with a \(t\) interval,
+For variation across seeds, report the mean \(\bar{m}\) of a metric over \(k\) runs with a 95% \(t\) interval,
 
 \[
 \bar{m} \pm t_{0.975,\,k-1}\,\frac{s}{\sqrt{k}}, \label{eq:seeds}
@@ -53,7 +53,7 @@ It fails the split item, since a random split of time-ordered records lets the m
 
 The job of a report is to let a reader decide whether to believe and use your result. A structure that serves that job has seven parts. The *problem and threat model* state what is detected, by whom, against which adversary, and which decision the model supports. The *data* section summarizes the datasheet: source, authorization, time span, labeling, base rate, duplicates and known artifacts. The *method* section gives the features and models with enough detail to reimplement them. The *evaluation protocol* states the split, the threshold choice, the metrics at the operating point, the baselines and the number of runs. The *results* report the main comparison with intervals, then disaggregated results, robustness and drift. An *analysis of errors* looks at the false positives and false negatives themselves, since a table of rates rarely shows why a detector fails. The *scope and limitations* paragraph states once, plainly, what the evaluation does not cover (for example, a single network, synthetic data, no adaptive attacker) and what further work would test.
 
-Every figure should be produced by code from saved results, with labeled axes and units and a caption that says what is plotted and on which data. Every number in the text should come from those results, not be typed by hand, so that rerunning the code updates the report; the labs of this course follow that rule.
+Every figure should be produced by code from saved results, with labeled axes and units and a caption that says what is plotted and on which data. Every number in the text should come from those results, not be typed by hand, so that rerunning the code updates the report; the lessons of this course follow that rule, quoting every lab result from the files the labs save (Lesson 1.3).
 
 ## The reproducibility package
 
@@ -63,24 +63,48 @@ For a security project, a package that someone else can run contains the code th
 
 ## A rubric for self-assessment
 
-The rubric in the table below describes three levels for each part of the project. A criterion reaches a level only when everything in that cell holds, and each level includes the one before it; a project that meets part of a cell stays at the level below. Use the rubric before you write the report, to find the weakest part while there is still time to fix it.
+The rubric in the table below describes three levels for each part of the project, with each criterion (in italics) followed by one row per level. A criterion reaches a level only when everything in that level's cell holds, and each level includes the one before it; a project that meets part of a cell stays at the level below. Use the rubric before you write the report, to find the weakest part while there is still time to fix it.
 
-| Criterion | Not yet | Adequate | Strong |
-|---|---|---|---|
-| Problem and threat model | Problem stated without an adversary or without the decision the model supports | Adversary and decision stated | Adversary's goal, knowledge and capabilities, the decision, the costs of errors and the alert budget stated, and used to choose the metrics |
-| Data | Source only, or authorization not checked | Source, license or terms of use, base rate and time span recorded | Full datasheet, including labeling, duplicates, known artifacts and the handling of personal data |
-| Evaluation protocol | Random split of time-ordered or grouped records, or accuracy as the main metric | Split in time or by group as the data require, and precision and recall at a stated threshold | Leakage checks done, thresholds and hyperparameters chosen without test data, precision and alerts per day reported at the deployment base rate and alert budget |
-| Baselines and ablations | No baseline | A simple model as baseline | A hand-written rule and a simple model, plus ablations that attribute the gain |
-| Uncertainty | Single run, no intervals | Several seeds or bootstrap intervals for the main result | Intervals on every reported rate, and paired comparisons across seeds |
-| Disaggregation and robustness | Aggregate results only | Per-family or per-group results | Per-family, per-group and per-period results, plus an evasion or poisoning test under realistic constraints |
-| Report | Results without a method section or without stated limitations | All seven sections present | All sections present, every number and figure generated from saved results, and an error analysis that examines individual false positives and false negatives |
-| Reproducibility | Code not shared | Code, pinned dependencies and run instructions shared | A clean-copy run of the package succeeds and reproduces every number |
+| Criterion and level | What must hold |
+|---|---|
+| *Problem and threat model* | |
+| Not yet | Problem stated without an adversary or without the decision the model supports |
+| Adequate | Adversary and decision stated |
+| Strong | Adversary's goal, knowledge and capabilities, the decision, the costs of errors and the alert budget stated, and used to choose the metrics |
+| *Data* | |
+| Not yet | Source only, or authorization not checked |
+| Adequate | Source, license or terms of use, base rate and time span recorded |
+| Strong | Full datasheet, including labeling, duplicates, known artifacts and the handling of personal data |
+| *Evaluation protocol* | |
+| Not yet | Random split of time-ordered or grouped records, or accuracy as the main metric |
+| Adequate | Split in time or by group as the data require, and precision and recall at a stated threshold |
+| Strong | Leakage checks done, thresholds and hyperparameters chosen without test data, precision and alerts per day reported at the deployment base rate and alert budget |
+| *Baselines and ablations* | |
+| Not yet | No baseline |
+| Adequate | A simple model as baseline |
+| Strong | A hand-written rule and a simple model, plus ablations that attribute the gain |
+| *Uncertainty* | |
+| Not yet | Single run, no intervals |
+| Adequate | Several seeds or bootstrap intervals for the main result |
+| Strong | Intervals on every reported rate, and paired comparisons across seeds |
+| *Disaggregation and robustness* | |
+| Not yet | Aggregate results only |
+| Adequate | Per-family or per-group results |
+| Strong | Per-family, per-group and per-period results, plus an evasion or poisoning test under realistic constraints |
+| *Report* | |
+| Not yet | Results without a method section or without stated limitations |
+| Adequate | All seven sections present |
+| Strong | All sections present, every number and figure generated from saved results, and an error analysis that examines individual false positives and false negatives |
+| *Reproducibility* | |
+| Not yet | Code not shared |
+| Adequate | Code, pinned dependencies and run instructions shared |
+| Strong | A clean-copy run of the package succeeds and reproduces every number |
 
 ## Project ideas at three sizes
 
-A *small* project (about 10 hours) extends a lab on the course data. For example, take Lab 1's logistic regression, which already uses a temporal split and reports recall per family, and add a hand-written rule baseline, a validation period inside the training days with a threshold chosen on it for an alert budget of 20 alerts a day (as Lab 2 does for gradient boosting), bootstrap intervals for precision and recall, and per-site results at that threshold. Or extend Lab 10a with an adaptive injection against the delimiter defense and a combined defense, with a number of documents chosen by the sample-size formula of Lesson 10.2.
+A *small* project (about 10 hours) extends one of the course's labs. For example, take Lab 1's logistic regression, which already uses a temporal split and reports recall per family, and add a hand-written rule baseline, a validation period inside the training days with a threshold chosen on it for an alert budget of 20 alerts a day (as Lab 2 does for gradient boosting), bootstrap intervals for precision and recall, and per-site results at that threshold. Or extend Lab 10a with an adaptive injection against the delimiter defense and a combined defense, with a number of documents chosen by the sample-size formula of Lesson 10.2.
 
-A *medium* project (about 25 hours) builds a detector for a new problem on a public dataset, with the full evaluation checklist. The public datasets of Lesson 1.3, CICIDS2017, UNSW-NB15 and EMBER, are starting points, to be used with their documented problems and their base rates in mind and under the terms stated on their own pages. Examples are a phishing URL detector trained on URLs from a public feed of reported phishing pages and evaluated on URLs reported after the training period, a log-anomaly detector evaluated per host with a drift analysis, or an audit of a published detector's model card against your own measurements.
+A *medium* project (about 25 hours) builds a detector for a new problem on a public dataset, with the full evaluation checklist. Three of the public datasets of Lesson 1.3, CICIDS2017, UNSW-NB15 and EMBER, are starting points, to be used with their documented problems and their base rates in mind and under the terms stated on their own pages. Examples are a phishing URL detector trained on URLs from a public feed of reported phishing pages and evaluated on URLs reported after the training period, a log-anomaly detector evaluated per host with a drift analysis, or an audit of a published detector's model card against your own measurements.
 
 A *large* project (about 50 hours) adds an adversary. Examples are a network-flow detector evaluated against problem-space evasion, extending Lab 7b, and retrained with the evasive samples, measuring the cost in false positives; a retrieval system for security advisories with a poisoning study and access-control tests; or a tool-using agent with injection tests on realistic tasks, comparing prompt-level defenses with least-privilege controls. A problem-space study of malware needs the executables themselves. EMBER releases extracted features with the SHA-256 hash of each file, not the files [@anderson2018], so such a project has to obtain samples lawfully and handle them in an isolated environment.
 
@@ -92,7 +116,7 @@ The stages of a capstone project and the artifact each produces, from a problem 
 
 ## Ethics and responsible disclosure
 
-Security projects can find real weaknesses, such as a vulnerable service in a laboratory image, a prompt injection in a commercial tool or a detector that misses a whole attack family. *Coordinated vulnerability disclosure* is the process of gathering information from the people who find vulnerabilities, coordinating the sharing of that information between the relevant parties, and disclosing the vulnerability and its mitigations, in the definition of the CERT guide [@householder2017]. The guide's principles include reducing harm, presuming benevolence, avoiding surprise and incentivizing desired behavior. ISO/IEC 29147:2018 gives vendors requirements and recommendations for receiving reports about potential vulnerabilities and for disclosing remediation information [@iso2018]. In practice, if your project finds a vulnerability in someone else's product, report it privately through the vendor's published channel, give them a reasonable time to fix it before publishing details, and in your report describe the weakness at the level needed to support your findings without publishing a working attack against unpatched systems.
+Security projects can find real weaknesses, such as a vulnerable service in a laboratory image, a prompt injection in a commercial tool or a detector that misses a whole attack family. *Coordinated vulnerability disclosure* is the process of gathering information from the people who find vulnerabilities, coordinating the sharing of that information between the relevant parties, and disclosing the vulnerability and its mitigations, in the definition of the CERT guide [@householder2017]. The guide's principles include reducing harm, presuming benevolence, avoiding surprise and incentivizing desired behavior. ISO/IEC 29147:2018 gives vendors requirements and recommendations for receiving reports about potential vulnerabilities and for disclosing remediation information [@iso2018]. In practice, if your project finds a vulnerability in someone else's product, report it privately through the vendor's published channel, give them a reasonable time to fix it before publishing details, and in your report describe the weakness at the level needed to support your findings, leaving out a working attack until the vendor has fixed the problem or that time has passed.
 
 Three further obligations apply to every project. Protect the people in your data by removing or pseudonymizing identifiers you do not need, and never publish raw logs that contain personal data. Do not release models or datasets whose main use would be attack, such as a classifier tuned to evade a specific vendor's detector, without considering who gains from them. And report results as they are. A negative result, such as a published method that fails under a temporal split, is a contribution when the protocol is sound.
 

@@ -17,7 +17,7 @@ I believe knowledge should be shared, and that no one should have to pay to lear
 
 Security teams are being asked to adopt machine learning, and attackers have started to use it as well. Much of the material that teaches both sides properly is spread across paid courses and papers behind paywalls. Someone studying at a small college, or an analyst whose organization has no training budget, should be able to learn it to the same depth as anyone else.
 
-I wrote this course so that they can, at no cost. The labs run in a free browser notebook, every result in the text comes from code you can run yourself, and claims that are not common knowledge cite their sources. Nothing here needs a GPU or a paid service. The only account you may want is a free Google account for Colab, and you can also run every lab on your own computer.
+I wrote this course so that they can, at no cost. The labs run in a free browser notebook, every lab result quoted in the text comes from code you can run yourself, and claims that are not common knowledge cite their sources. Nothing here needs a GPU or a paid service. To run the labs, the only account you may want is a free Google account for Colab, and you can also run every lab on your own computer.
 
 If it helps you, share it with someone who is starting out. If you find a mistake, please tell me by opening an issue on GitHub, so that the next reader learns it correctly.
 
@@ -49,7 +49,7 @@ In Colab, open a lab from the table above, choose File, then Save a copy in Driv
 To run everything on your own computer (Python 3.12):
 
 ```
-python -m venv .venv
+python -m venv .venv             # on macOS or Linux: python3 -m venv .venv
 .venv\Scripts\activate          # on macOS or Linux: source .venv/bin/activate
 python -m pip install -r requirements.txt
 jupyter lab

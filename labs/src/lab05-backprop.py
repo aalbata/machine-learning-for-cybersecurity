@@ -25,7 +25,7 @@ np.set_printoptions(precision=6, suppress=True)
 # %% [markdown]
 # ## 1. The worked example
 #
-# The network has two inputs, two hidden ReLU units and one sigmoid output. With input \(x\), the hidden pre-activations are \(z = Wx + b\), the hidden activations are \(h = \max(0, z)\), the output pre-activation is \(a = v^\top h + c\), the predicted probability is \(p = \sigma(a)\), and the loss is the binary cross-entropy \(L = -[y \ln p + (1-y)\ln(1-p)]\). The parameter names and values are those of Lesson 5.1.
+# The network has two inputs, two hidden ReLU units and one sigmoid output. With input \(x\) and label \(y \in \{0, 1\}\) (here \(y = 1\), an attack), the hidden pre-activations are \(z = Wx + b\), the hidden activations are \(h = \max(0, z)\), the output pre-activation is \(a = v^\top h + c\), the predicted probability is \(p = \sigma(a)\), and the loss is the binary cross-entropy \(\ell = -[y \ln p + (1-y)\ln(1-p)]\). The parameter names and values are those of Lesson 5.1.
 
 # %%
 x = np.array([1.0, 2.0])
@@ -56,7 +56,7 @@ for k, v in cache.items():
 # %% [markdown]
 # ## 2. The backward pass
 #
-# The chain rule, applied from the loss back to the inputs, gives each gradient from the one computed just before it. For a sigmoid output with cross-entropy loss, \(\partial L/\partial a = p - y\).
+# The chain rule, applied from the loss back toward the inputs, gives each gradient from the one computed just before it. For a sigmoid output with cross-entropy loss, \(\partial \ell/\partial a = p - y\).
 
 # %%
 def backward(p, x, y, cache_):
@@ -79,7 +79,7 @@ for k, v in grads.items():
 # %% [markdown]
 # ## 3. Check against finite differences
 #
-# For each parameter \(\theta\), the central difference \([L(\theta + \epsilon) - L(\theta - \epsilon)]/(2\epsilon)\) approximates \(\partial L/\partial\theta\) with an error of order \(\epsilon^2\). We use \(\epsilon = 10^{-6}\).
+# For each parameter \(\theta\), the central difference \([\ell(\theta + \epsilon) - \ell(\theta - \epsilon)]/(2\epsilon)\) approximates \(\partial \ell/\partial\theta\) with a truncation error of order \(\epsilon^2\). We use \(\epsilon = 10^{-6}\), so this term is of order \(10^{-12}\). In double precision each loss value also carries a rounding error of about \(10^{-16}\), and the division by \(2\epsilon\) magnifies it to about \(10^{-10}\). This rounding error sets the size of the difference printed below.
 
 # %%
 def numeric_grad(p, x, y, eps=1e-6):
@@ -119,7 +119,7 @@ print(f"largest |NumPy gradient - autograd gradient|: {torch_max_diff:.2e}")
 # %% [markdown]
 # ## 5. One gradient-descent step
 #
-# Backpropagation has produced the gradient; it has not changed any weight. The update is a separate step, here plain gradient descent with learning rate 0.5, \(\theta \leftarrow \theta - 0.5\,\partial L/\partial\theta\).
+# Backpropagation has produced the gradient; it has not changed any weight. The update is a separate step, here plain gradient descent with learning rate 0.5, \(\theta \leftarrow \theta - 0.5\,\partial \ell/\partial\theta\).
 
 # %%
 new_params = {k: params[k] - lr * grads[k] for k in params}
@@ -208,11 +208,11 @@ plt.tight_layout()
 plt.show()
 
 # %% [markdown]
-# At step 0 the boundary is wherever the random initialization put it. It bends toward the quadrant structure as training proceeds. The training accuracy cannot reach 1 here, because some labels were flipped on purpose (the cell before the plot prints their share).
+# At step 0 the boundary is wherever the random initialization put it. It bends toward the quadrant structure as training proceeds. The training accuracy stays below 1 because some labels were flipped on purpose (the cell before the plot prints their share); even the exact quadrant rule misclassifies them.
 #
 # ## Try this
 #
-# - Change the hidden ReLU to the identity, so the network becomes a stack of affine maps. Predict the training accuracy after 600 steps, then run it.
+# - Change the hidden ReLU to the identity, both in `batch_forward` and in its derivative `(Zh > 0)` in `batch_loss_grad` (replace the mask by 1), so the network becomes a stack of affine maps. Predict the training accuracy after 600 steps, then run it.
 # - Set the learning rate to 5.0 and then to 0.05. What happens to the loss curve in each case?
 # - In the worked example, change `b` to `[-0.6, -0.1]` so that the first hidden unit is inactive. Which gradients become exactly zero, and why?
 #

@@ -82,6 +82,15 @@ rombach2022:
   pages: "10674-10685"
   doi: "10.1109/CVPR52688.2022.01042"
 
+sauer2024:
+  type: inproceedings
+  authors: ["Sauer, Axel", "Lorenz, Dominik", "Blattmann, Andreas", "Rombach, Robin"]
+  year: 2024
+  title: "Adversarial diffusion distillation"
+  venue: "Computer Vision, ECCV 2024, Lecture Notes in Computer Science 15144"
+  pages: "87-103"
+  doi: "10.1007/978-3-031-73016-0_6"
+
 thies2016:
   type: inproceedings
   authors: ["Thies, Justus", "Zollhöfer, Michael", "Stamminger, Marc", "Theobalt, Christian", "Nießner, Matthias"]

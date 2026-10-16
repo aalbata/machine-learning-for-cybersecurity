@@ -1,7 +1,7 @@
 # %% [markdown]
 # # Lab 7b. Evading a network detector under realistic constraints
 #
-# This lab trains a differentiable detector on the course network flows and then attacks it with gradient steps, first with no constraints and then under the kind of constraints a real attacker faces (Lesson 7.2). An image attack only has to stay small and visually imperceptible; a network attack has to keep the connection functional, so only some features can change, only in feasible directions, with integer counts staying integers and rates staying in range. Comparing the two settings shows that feature-space evasion rates overstate what an attacker can actually do. It runs in a couple of minutes on CPU.
+# This lab trains a differentiable detector on the course network flows and then attacks it with gradient steps, first with only an L-infinity bound in feature space and then under the kind of constraints a real attacker faces (Lesson 7.2). An image attack only has to stay small and visually imperceptible; a network attack has to keep the connection functional, so only some features can change, only in feasible directions, with integer counts staying integers and rates staying in range. Comparing the two settings shows that feature-space evasion rates overstate what an attacker can actually do. It runs in under a minute on a laptop CPU.
 #
 # You will:
 #
@@ -150,11 +150,11 @@ print(f"unconstrained evasion rate: {unc_evaded.mean():.3f}")
 #
 # Now we impose the constraints an attacker on the network actually faces. The attack takes sign-gradient steps on the controllable features and enforces every constraint after each step, so every iterate is a feasible record. It runs once for each of five step sizes and keeps, for each record, the lowest-scoring iterate, which plays the role that restarts play for PGD.
 #
-# - Attacker control: only features the attacker shapes through its own connections may change. These are the duration, the bytes sent (source bytes), the bytes it causes the server to return (destination bytes, for example by requesting more data), the packet count, the connection count and the service count. Server-side outcomes (the error rates), failed logins, the destination host count and the hour are left fixed, and the same-service rate changes only through the consistency rule below.
-# - Feasible direction: bytes, duration and packets can only grow, since the attacker can add traffic but not remove the traffic its own activity produces. Connection and service counts may grow or shrink, because an attacker can also pace its activity, for example a slower scan.
-# - Integrality: packet, connection and service counts stay integers.
-# - Bounds and consistency: the packet and connection counts stay at least one, the service count stays between zero and the connection count, and the same-service rate is recomputed as the service count divided by the connection count, the relation that holds (to three decimals) for every record in flows.csv.
-# - Cost budget: the total absolute relative change across controllable features is capped, modeling a limit on how much the attacker will alter its traffic.
+# - Attacker control. Only features the attacker shapes through its own connections may change. These are the duration, the bytes sent (source bytes), the bytes it causes the server to return (destination bytes, for example by requesting more data), the packet count, the connection count and the service count. Server-side outcomes (the error rates), failed logins, the destination host count and the hour are left fixed, and the same-service rate changes only through the consistency rule below.
+# - Feasible direction. Bytes, duration and packets can only grow, since the attacker can add traffic but not remove the traffic its own activity produces. Connection and service counts may grow or shrink, because an attacker can also pace its activity, for example a slower scan.
+# - Integrality. Packet, connection and service counts stay integers.
+# - Bounds and consistency. Durations and byte counts stay nonnegative, the packet and connection counts stay at least one, the service count stays between zero and the connection count, and the same-service rate is recomputed as the service count divided by the connection count, the relation that holds (to three decimals) for every record in flows.csv.
+# - Cost budget. The sum over the controllable features of the absolute change divided by one plus the original value (a relative change that stays defined at zero) is capped at 3.0, modeling a limit on how much the attacker will alter its traffic.
 
 # %%
 CONTROLLABLE = ["duration", "src_bytes", "dst_bytes", "packets", "count", "srv_count"]
@@ -170,14 +170,18 @@ def enforce(Xa, X0, budget, direction=True):
     # fixed features revert to their original values
     Xa[:, ~ctrl_mask] = X0[:, ~ctrl_mask]
     # feasible direction: byte, duration and packet features may only increase
+    # (when relaxed, they stay nonnegative)
     if direction:
         Xa = torch.where(inc_mask, torch.maximum(Xa, X0), Xa)
-    # cost budget: cap total absolute relative change across controllable features
+    else:
+        Xa = torch.where(inc_mask, Xa.clamp(min=0), Xa)
+    # cost budget: cap the sum of |change| / (1 + |original|) over controllable features
     rel = (Xa - X0) / (X0.abs() + 1.0)
     total = (rel.abs() * ctrl_mask).sum(1, keepdim=True)
     scale = torch.clamp(budget / (total + 1e-9), max=1.0)
     Xa = X0 + (Xa - X0) * scale
-    # integrality and bounds: packets and count at least 1, 0 <= srv_count <= count
+    # integrality and bounds: durations and bytes at least 0 (kept by the direction step
+    # and the budget scaling), packets and count at least 1, 0 <= srv_count <= count
     for f in INTEGER:
         Xa[:, fi[f]] = torch.round(Xa[:, fi[f]])
     Xa[:, fi["packets"]] = Xa[:, fi["packets"]].clamp(min=1)

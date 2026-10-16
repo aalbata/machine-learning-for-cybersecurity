@@ -11,10 +11,11 @@
 <script>
 MathJax = {
   tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  output: { displayOverflow: "linebreak", linebreaks: { inline: true, width: "100%" } },
   svg: { fontCache: "global" }
 };
 </script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/4.1.3/tex-svg.js"></script>
 </head>
 <body>
 <a class="skip" href="#content">Skip to the content</a>
@@ -28,9 +29,12 @@ MathJax = {
 <p>Most classifiers do not output a decision. They output a score, such as a predicted probability of attack or a distance from a decision boundary, and an alert is raised when the score exceeds a threshold. Every threshold gives a different confusion matrix, so a single precision or recall describes one operating point of a detector, not the detector. This lesson describes all operating points at once with two curves, the receiver operating characteristic (ROC) curve and the precision-recall curve, explains how each depends on the base rate, and then shows how to choose the operating point at which a security team runs the detector, either from an alert budget or from the costs of errors. Choosing from costs requires calibrated probabilities, so the lesson ends with calibration.</p>
 <h2 id="the-roc-curve-and-its-area">The ROC curve and its area</h2>
 <p>Sort the test records by decreasing score and lower the threshold step by step. At each threshold, compute the true positive rate (recall) and the false positive rate of Lesson 1.2. The ROC curve plots the true positive rate against the false positive rate for every threshold, from <span class="arithmatex">\((0, 0)\)</span>, where nothing is flagged, to <span class="arithmatex">\((1, 1)\)</span>, where everything is. A detector that ranks records at random follows the diagonal, and a perfect ranking goes straight up to <span class="arithmatex">\((0, 1)\)</span> and then across.</p>
-<p>The area under the ROC curve (AUC) summarizes the whole curve in one number. It has a direct interpretation. <a class="cite" href="#ref-fawcett2006">Fawcett (2006)</a> notes that the AUC equals the probability that the classifier scores a randomly chosen positive record above a randomly chosen negative one. With <span class="arithmatex">\(P\)</span> attacks with scores <span class="arithmatex">\(s^+_i\)</span> and <span class="arithmatex">\(N\)</span> normal records with scores <span class="arithmatex">\(s^-_j\)</span>, the empirical AUC is</p>
+<p>The area under the ROC curve (AUC) summarizes the whole curve in one number. It has a direct interpretation. <a class="cite" href="#ref-fawcett2006">Fawcett (2006)</a> notes that the AUC equals the probability that the classifier scores a randomly chosen positive record above a randomly chosen negative one. With <span class="arithmatex">\(N_+\)</span> attacks with scores <span class="arithmatex">\(s^+_i\)</span> and <span class="arithmatex">\(N_-\)</span> normal records with scores <span class="arithmatex">\(s^-_j\)</span>, the empirical AUC is</p>
 <div class="arithmatex">\[
-\mathrm{AUC} = \frac{1}{PN}\sum_{i=1}^{P}\sum_{j=1}^{N}\Big(\mathbb{1}[s^+_i &gt; s^-_j] + \tfrac{1}{2}\,\mathbb{1}[s^+_i = s^-_j]\Big), \label{eq:auc}
+\begin{aligned}
+&amp;\mathrm{AUC} = \frac{1}{N_+ N_-}\sum_{i=1}^{N_+}\sum_{j=1}^{N_-}\Big( \\
+&amp;\; \mathbb{1}[s^+_i &gt; s^-_j] + \tfrac{1}{2}\,\mathbb{1}[s^+_i = s^-_j]\Big),
+\end{aligned} \label{eq:auc}
 \]</div>
 <p>where <span class="arithmatex">\(\mathbb{1}[\cdot]\)</span> is 1 when the condition holds and 0 otherwise, so ties count one half. An AUC of 0.5 is a random ranking and 1 a perfect one.</p>
 <h2 id="a-worked-example">A worked example</h2>
@@ -39,109 +43,115 @@ MathJax = {
 <thead>
 <tr>
 <th>Rank</th>
-<th>1</th>
-<th>2</th>
-<th>3</th>
-<th>4</th>
-<th>5</th>
-<th>6</th>
-<th>7</th>
-<th>8</th>
+<th>Score</th>
+<th>Label</th>
+<th>Recall</th>
+<th>False positive rate</th>
+<th>Precision</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Score</td>
+<td>1</td>
 <td>0.92</td>
-<td>0.81</td>
-<td>0.74</td>
-<td>0.60</td>
-<td>0.55</td>
-<td>0.43</td>
-<td>0.30</td>
-<td>0.12</td>
-</tr>
-<tr>
-<td>Label</td>
 <td>A</td>
-<td>N</td>
-<td>A</td>
-<td>N</td>
-<td>N</td>
-<td>A</td>
-<td>N</td>
-<td>N</td>
-</tr>
-<tr>
-<td>Recall if the threshold is this score</td>
 <td>1/3</td>
-<td>1/3</td>
-<td>2/3</td>
-<td>2/3</td>
-<td>2/3</td>
-<td>1</td>
-<td>1</td>
-<td>1</td>
-</tr>
-<tr>
-<td>False positive rate</td>
 <td>0</td>
-<td>1/5</td>
-<td>1/5</td>
-<td>2/5</td>
-<td>3/5</td>
-<td>3/5</td>
-<td>4/5</td>
 <td>1</td>
 </tr>
 <tr>
-<td>Precision</td>
-<td>1</td>
+<td>2</td>
+<td>0.81</td>
+<td>N</td>
+<td>1/3</td>
+<td>1/5</td>
 <td>1/2</td>
+</tr>
+<tr>
+<td>3</td>
+<td>0.74</td>
+<td>A</td>
 <td>2/3</td>
-<td>2/4</td>
+<td>1/5</td>
+<td>2/3</td>
+</tr>
+<tr>
+<td>4</td>
+<td>0.60</td>
+<td>N</td>
+<td>2/3</td>
 <td>2/5</td>
+<td>2/4</td>
+</tr>
+<tr>
+<td>5</td>
+<td>0.55</td>
+<td>N</td>
+<td>2/3</td>
+<td>3/5</td>
+<td>2/5</td>
+</tr>
+<tr>
+<td>6</td>
+<td>0.43</td>
+<td>A</td>
+<td>1</td>
+<td>3/5</td>
 <td>3/6</td>
+</tr>
+<tr>
+<td>7</td>
+<td>0.30</td>
+<td>N</td>
+<td>1</td>
+<td>4/5</td>
 <td>3/7</td>
+</tr>
+<tr>
+<td>8</td>
+<td>0.12</td>
+<td>N</td>
+<td>1</td>
+<td>1</td>
 <td>3/8</td>
 </tr>
 </tbody>
 </table>
-<p>Each column of the table is one threshold, flagging the records of that rank and above. The ROC curve passes through <span class="arithmatex">\((0, 0)\)</span>, <span class="arithmatex">\((0, 1/3)\)</span>, <span class="arithmatex">\((0.2, 1/3)\)</span>, <span class="arithmatex">\((0.2, 2/3)\)</span>, <span class="arithmatex">\((0.4, 2/3)\)</span>, <span class="arithmatex">\((0.6, 2/3)\)</span>, <span class="arithmatex">\((0.6, 1)\)</span>, <span class="arithmatex">\((0.8, 1)\)</span> and <span class="arithmatex">\((1, 1)\)</span>. To compute the AUC from \eqref{eq:auc}, count for each attack the normal records ranked below it. The attack at rank 1 is above all five, the one at rank 3 is above four (ranks 4, 5, 7 and 8), and the one at rank 6 is above two. That gives <span class="arithmatex">\(5 + 4 + 2 = 11\)</span> correctly ordered pairs out of <span class="arithmatex">\(3 \times 5 = 15\)</span>, so <span class="arithmatex">\(\mathrm{AUC} = 11/15 \approx 0.733\)</span>, which is also the area under the staircase in <a href="../unit-02/03-curves-and-thresholds.html#fig-u02-worked-curves">Figure 2.7</a>(a).</p>
+<p>Each row of the table is one threshold, set at the score in that row so that it flags the records of that rank and above. The last three columns give the recall, false positive rate and precision at that threshold. The ROC curve passes through <span class="arithmatex">\((0, 0)\)</span>, <span class="arithmatex">\((0, 1/3)\)</span>, <span class="arithmatex">\((0.2, 1/3)\)</span>, <span class="arithmatex">\((0.2, 2/3)\)</span>, <span class="arithmatex">\((0.4, 2/3)\)</span>, <span class="arithmatex">\((0.6, 2/3)\)</span>, <span class="arithmatex">\((0.6, 1)\)</span>, <span class="arithmatex">\((0.8, 1)\)</span> and <span class="arithmatex">\((1, 1)\)</span>. To compute the AUC from \eqref{eq:auc}, count for each attack the normal records ranked below it. The attack at rank 1 is above all five, the one at rank 3 is above four (ranks 4, 5, 7 and 8), and the one at rank 6 is above two. That gives <span class="arithmatex">\(5 + 4 + 2 = 11\)</span> correctly ordered pairs out of <span class="arithmatex">\(3 \times 5 = 15\)</span>, so <span class="arithmatex">\(\mathrm{AUC} = 11/15 \approx 0.733\)</span>, which is also the area under the staircase in <a href="../unit-02/03-curves-and-thresholds.html#fig-u02-worked-curves">Figure 2.7</a>(a).</p>
 <h2 id="the-precision-recall-curve-and-average-precision">The precision-recall curve and average precision</h2>
 <p>The precision-recall curve plots precision against recall for every threshold. Its natural summary is average precision (AP). Scikit-learn computes it as</p>
 <div class="arithmatex">\[
 \mathrm{AP} = \sum_{n} (R_n - R_{n-1})\,P_n, \label{eq:ap}
 \]</div>
-<p>where <span class="arithmatex">\(P_n\)</span> and <span class="arithmatex">\(R_n\)</span> are the precision and recall at the <span class="arithmatex">\(n\)</span>-th threshold in decreasing order of score and <span class="arithmatex">\(R_0 = 0\)</span>. Recall changes only when an attack is passed, by <span class="arithmatex">\(1/P\)</span> each time, so when all scores are distinct, AP is the mean of the precision values at the ranks of the attacks. In the example these are 1 at rank 1, <span class="arithmatex">\(2/3\)</span> at rank 3 and <span class="arithmatex">\(3/6\)</span> at rank 6, so</p>
+<p>where <span class="arithmatex">\(P_n\)</span> and <span class="arithmatex">\(R_n\)</span> are the precision and recall at the <span class="arithmatex">\(n\)</span>-th threshold in decreasing order of score and <span class="arithmatex">\(R_0 = 0\)</span>. Recall changes only when an attack is passed, by <span class="arithmatex">\(1/N_+\)</span> each time, so when all scores are distinct, AP is the mean of the precision values at the ranks of the attacks. In the example these are 1 at rank 1, <span class="arithmatex">\(2/3\)</span> at rank 3 and <span class="arithmatex">\(3/6\)</span> at rank 6, so</p>
 <div class="arithmatex">\[
-\mathrm{AP} = \tfrac{1}{3}\left(1 + \tfrac{2}{3} + \tfrac{1}{2}\right) = 0.722. \label{eq:ap-example}
+\mathrm{AP} = \tfrac{1}{3}\left(1 + \tfrac{2}{3} + \tfrac{1}{2}\right) \approx 0.722. \label{eq:ap-example}
 \]</div>
 <p>Equation \eqref{eq:ap} is a step-wise sum, and it differs from the area obtained by joining the points of the precision-recall curve with straight lines, starting from the point <span class="arithmatex">\((0, 1)\)</span>, and applying the trapezoidal rule, which for the example gives 0.678. The difference is not a matter of numerical accuracy. <a class="cite" href="#ref-davis2006">Davis and Goadrich (2006)</a> show that linear interpolation between points in precision-recall space is incorrect, because the precision achievable between two operating points does not in general lie on the straight line joining them. This course therefore reports AP as defined in \eqref{eq:ap} and does not call it an area under the precision-recall curve. <a href="../unit-02/03-curves-and-thresholds.html#fig-u02-worked-curves">Figure 2.7</a> draws both curves for the example.</p>
-<figure id="fig-u02-worked-curves"><a href="../figures/u02-worked-curves.svg"><img src="../figures/u02-worked-curves.svg" alt="Figure 2.7. The worked example of eight scored records (three attacks). (a) ROC curve; the shaded area is the AUC of 11/15 = 0.733 and the dotted diagonal is a random ranking. (b) Precision-recall curve drawn as the step function used by average precision (solid), whose weighted sum gives AP = 0.722" loading="lazy"></a><figcaption><p><span class="fignum">Figure 2.7.</span> The worked example of eight scored records (three attacks). (a) ROC curve; the shaded area is the AUC of 11/15 = 0.733 and the dotted diagonal is a random ranking. (b) Precision-recall curve drawn as the step function used by average precision (solid), whose weighted sum gives AP = 0.722, with the points joined by straight lines from <span class="arithmatex">\((0, 1)\)</span> for comparison (dashed, trapezoidal area 0.678). The dotted horizontal line is the base rate 0.375, the precision of a random ranking. Computed from the table in the text.</p></figcaption></figure>
+<figure id="fig-u02-worked-curves"><a href="../figures/u02-worked-curves.svg"><img src="../figures/u02-worked-curves.svg" alt="Figure 2.7. The worked example of eight scored records (three attacks). (a) ROC curve; the shaded area is the AUC of \(11/15 \approx 0.733\) and the dotted diagonal is a random ranking. (b) Precision-recall curve drawn as the step function used by average precision (solid), whose weighted sum gives " loading="lazy"></a><figcaption><p><span class="fignum">Figure 2.7.</span> The worked example of eight scored records (three attacks). (a) ROC curve; the shaded area is the AUC of <span class="arithmatex">\(11/15 \approx 0.733\)</span> and the dotted diagonal is a random ranking. (b) Precision-recall curve drawn as the step function used by average precision (solid), whose weighted sum gives AP = 0.722, with the points joined by straight lines from <span class="arithmatex">\((0, 1)\)</span> for comparison (dashed, trapezoidal area 0.678). The dotted horizontal line is the base rate 0.375, the precision of a random ranking. Computed from the table in the text.</p></figcaption></figure>
 
 <aside class="note"><p class="note-title">Check your understanding</p><p>Swap the scores of the records at ranks 5 and 6 in the example, so that the third attack moves up to rank 5. Compute the new AUC and AP.</p></aside>
 
-<details class="answer"><summary>Show the answer</summary><p>The third attack now has three normal records below it (the former rank 5 and ranks 7 and 8), so the correctly ordered pairs are <span class="arithmatex">\(5 + 4 + 3 = 12\)</span> and <span class="arithmatex">\(\mathrm{AUC} = 12/15 = 0.8\)</span>. The precision at the third attack's rank is <span class="arithmatex">\(3/5\)</span>, so <span class="arithmatex">\(\mathrm{AP} = (1 + 2/3 + 3/5)/3 = 0.756\)</span>. Moving one attack up by one rank raised both measures.</p></details>
+<details class="answer"><summary>Show the answer</summary><p>The third attack now has three normal records below it (the former rank 5 and ranks 7 and 8), so the correctly ordered pairs are <span class="arithmatex">\(5 + 4 + 3 = 12\)</span> and <span class="arithmatex">\(\mathrm{AUC} = 12/15 = 0.8\)</span>. The precision at the third attack's rank is <span class="arithmatex">\(3/5\)</span>, so <span class="arithmatex">\(\mathrm{AP} = (1 + 2/3 + 3/5)/3 \approx 0.756\)</span>. Moving one attack up by one rank raised both measures.</p></details>
 
 <h2 id="how-the-curves-depend-on-the-base-rate">How the curves depend on the base rate</h2>
 <p>The two curves respond differently to the share of attacks. The true and false positive rates are each computed within one class, so the ROC curve does not change when the class proportions change. <a class="cite" href="#ref-fawcett2006">Fawcett (2006)</a> lists this insensitivity to the class distribution as an attractive property of ROC curves. Precision mixes the classes, so the precision-recall curve moves with the base rate, exactly as the Bayes-rule formula for precision in Lesson 1.2 predicts. A detector that ranks at random has a precision equal to the base rate <span class="arithmatex">\(\pi\)</span> at every recall, so the baseline of the precision-recall plot is the horizontal line at <span class="arithmatex">\(\pi\)</span> and the AP of a random ranking is about <span class="arithmatex">\(\pi\)</span> (<a class="cite" href="#ref-saito2015">Saito and Rehmsmeier, 2015</a>).</p>
-<p>Two practical consequences follow. First, AP values computed at different base rates cannot be compared. An AP of 0.3 is no better than a random ranking when 30% of records are attacks and strong when 0.1% are. If two datasets differ in their attack share, compare their ROC curves or report AP together with the base rate. Second, when attacks are rare, the ROC curve compresses the region that matters into its left edge. A false positive rate of 0.01 looks small on a ROC plot but produces a hundred false alerts for every ten thousand normal records. <a class="cite" href="#ref-saito2015">Saito and Rehmsmeier (2015)</a> show with simulations and real data that the precision-recall plot is more informative than the ROC plot for imbalanced data, and <a class="cite" href="#ref-davis2006">Davis and Goadrich (2006)</a> note that differences between algorithms can be visible in precision-recall space that are not apparent in ROC space. Both curves are computed from the same confusion matrices, though. Davis and Goadrich prove that one curve dominates another in ROC space if and only if it dominates in precision-recall space, so the two plots never disagree about a detector that is better at every threshold; the precision-recall curve displays the consequence of the base rate more directly. <a class="cite" href="#ref-arp2022">Arp et al. (2022)</a> add a caution in the other direction. When the share of attacks in a dataset is inflated, for example by sampling bias, precision and recall measured on it are misleading too.</p>
+<p>Two practical consequences follow. First, AP values computed at different base rates cannot be compared. An AP of 0.3 is no better than a random ranking when 30% of records are attacks and strong when 0.1% are. If two datasets differ in their attack share, compare their ROC curves or report AP together with the base rate. Second, when attacks are rare, the ROC curve compresses the region that matters into its left edge. A false positive rate of 0.01 looks small on a ROC plot but produces a hundred false alerts for every ten thousand normal records. <a class="cite" href="#ref-saito2015">Saito and Rehmsmeier (2015)</a> show with simulations and real data that the precision-recall plot is more informative than the ROC plot for imbalanced data, and <a class="cite" href="#ref-davis2006">Davis and Goadrich (2006)</a> note that differences between algorithms can be visible in precision-recall space that are not apparent in ROC space. Both curves are computed from the same confusion matrices, though. Davis and Goadrich prove that one curve dominates another in ROC space if and only if it dominates in precision-recall space, so the two plots never disagree about a detector that is better at every threshold; the precision-recall curve displays the consequence of the base rate more directly. <a class="cite" href="#ref-arp2022">Arp et al. (2022)</a> add a caution in the other direction. When the share of attacks in a dataset is inflated, for example by sampling bias, precision and recall measured on it can be misleading too.</p>
 <p>Lab 2 draws both curves for the gradient boosting detector and the logistic regression on the temporal split, where the test base rate is 4.1% (<a href="../unit-02/03-curves-and-thresholds.html#fig-u02-temporal-curves">Figure 2.8</a>). The gradient boosting detector (a single model, trained with seed 0, so its AP differs slightly from the five-seed mean in Lesson 2.2) has an AUC of 0.901 and an AP of 0.653; the logistic regression has 0.845 and 0.519.</p>
-<figure id="fig-u02-temporal-curves"><a href="../figures/u02-temporal-curves.svg"><img src="../figures/u02-temporal-curves.svg" alt="Figure 2.8. ROC curves (a) and precision-recall curves (b) of the gradient boosting detector and the logistic regression of Lab 2, trained on days 0 to 9 and tested on days 10 to 13. The dotted lines are random rankings (the diagonal in (a), the test base rate in (b)). The marker shows the operating" loading="lazy"></a><figcaption><p><span class="fignum">Figure 2.8.</span> ROC curves (a) and precision-recall curves (b) of the gradient boosting detector and the logistic regression of Lab 2, trained on days 0 to 9 and tested on days 10 to 13. The dotted lines are random rankings (the diagonal in (a), the test base rate in (b)). The marker shows the operating point of the gradient boosting detector at an alert budget of 20 alerts per day. In (a) it lies on the vertical axis, because all 80 alerts are attacks and the false positive rate is zero. Precision falls steeply once recall passes a little over one half, because the remaining attacks, mostly command-and-control beacons absent from training, score no higher than much of the normal traffic.</p></figcaption></figure>
+<figure id="fig-u02-temporal-curves"><a href="../figures/u02-temporal-curves.svg"><img src="../figures/u02-temporal-curves.svg" alt="Figure 2.8. ROC curves (a) and precision-recall curves (b) of the gradient boosting detector and the logistic regression of Lab 2, trained on days 0 to 9 and tested on days 10 to 13. The dotted lines are random rankings (the diagonal in (a), the test base rate in (b)). The marker shows the operating" loading="lazy"></a><figcaption><p><span class="fignum">Figure 2.8.</span> ROC curves (a) and precision-recall curves (b) of the gradient boosting detector and the logistic regression of Lab 2, trained on days 0 to 9 and tested on days 10 to 13. The dotted lines are random rankings (the diagonal in (a), the test base rate in (b)). The marker shows the operating point of the gradient boosting detector at an alert budget of 20 alerts per day. In (a) it lies on the vertical axis, because all 80 alerts are attacks and the false positive rate is zero. The precision of the gradient boosting detector falls steeply once its recall passes a little over one half, because the remaining attacks, mostly command-and-control beacons absent from training, score no higher than much of the normal traffic.</p></figcaption></figure>
 
 <p>To see the base-rate effect on real scores, Lab 2 reweights the normal test records so that attacks make up 1% and 0.1% of the weighted test set. The true and false positive rates, and so the ROC curve, stay exactly the same. The AP of the gradient boosting detector falls from 0.653 at the actual base rate to 0.571 at 1% and 0.504 at 0.1%, as <a href="../unit-02/03-curves-and-thresholds.html#fig-u02-pr-base-rate">Figure 2.9</a> shows.</p>
 <figure id="fig-u02-pr-base-rate"><a href="../figures/u02-pr-base-rate.svg"><img src="../figures/u02-pr-base-rate.svg" alt="Figure 2.9. The precision-recall curve of the gradient boosting detector of Lab 2 at its actual test base rate and at two lower base rates, obtained by weighting the normal test records so that attacks make up 1% and 0.1% of the weighted total, which is equivalent to applying the Bayes-rule formula " loading="lazy"></a><figcaption><p><span class="fignum">Figure 2.9.</span> The precision-recall curve of the gradient boosting detector of Lab 2 at its actual test base rate and at two lower base rates, obtained by weighting the normal test records so that attacks make up 1% and 0.1% of the weighted total, which is equivalent to applying the Bayes-rule formula for precision of Lesson 1.2 to the same true and false positive rates. Its ROC curve is identical at all three base rates. Each dotted line is the corresponding random baseline. Precision at high recall collapses as attacks become rarer, because the same false positive rate is applied to more normal records per attack.</p></figcaption></figure>
 
 <h2 id="choosing-a-threshold-from-an-alert-budget">Choosing a threshold from an alert budget</h2>
-<p>A security operations team can investigate only so many alerts. If the budget is <span class="arithmatex">\(B\)</span> alerts per day and the detector scores the traffic of <span class="arithmatex">\(D\)</span> days, the threshold that exhausts the budget is the score of the <span class="arithmatex">\(k\)</span>-th highest record, <span class="arithmatex">\(k = BD\)</span>. On the four test days of Lab 2, a budget of 20 alerts per day means 80 alerts. At that threshold the gradient boosting detector has a precision of 1.00 and a recall of 0.185. Every alert is a real attack, yet four in five attacks go unflagged. The budget, not the detector, limits the recall here, because the test days contain 432 attack records and the budget allows 80 alerts. Recall varies strongly by family. For example, 66% of denial-of-service records are flagged and 0% of the beacons.</p>
-<p>That threshold was chosen by looking at the test days, which no deployed system can do. Lab 2 therefore also trains on days 0 to 7, sets the threshold so that days 8 and 9 together produce 40 alerts, 20 per day on average, and applies the fixed threshold to days 10 to 13. The detector then produces between 22 and 65 alerts per test day, over budget on every day, with a recall of 0.317 and a precision of 1.00. Every alert is an attack, so the overrun is caused by attacks above the threshold. The largest count falls on day 11, the only test day with denial-of-service traffic, which contributes 43 of the alerts. A threshold fixes a score, not a number of alerts, and the number of records above it changes from day to day with the volume of attacks and of attack-like benign traffic. <a class="cite" href="#ref-arp2022">Arp et al. (2022)</a> note a related difficulty for intrusion detection, where an operating point chosen from a ROC curve on test data can be hard to reproduce on the diversity of real traffic. In practice the alert count is monitored and the threshold revisited, or the detector is run in ranking mode, sending analysts the top <span class="arithmatex">\(B\)</span> records each day whatever their scores.</p>
+<p>A security operations team can investigate only so many alerts. If the budget is <span class="arithmatex">\(q\)</span> alerts per day and the detector scores the traffic of <span class="arithmatex">\(D\)</span> days, the threshold that exhausts the budget is the score of the <span class="arithmatex">\(k\)</span>-th highest record, <span class="arithmatex">\(k = qD\)</span>. On the four test days of Lab 2, a budget of 20 alerts per day means 80 alerts. At that threshold the gradient boosting detector has a precision of 1.00 and a recall of 0.185. Every alert is a real attack, yet four in five attacks go unflagged. The budget, not the detector, limits the recall here, because the test days contain 432 attack records and the budget allows 80 alerts. Recall varies strongly by family. For example, 66% of denial-of-service records are flagged and 0% of the beacons.</p>
+<p>That threshold was chosen by looking at the test days, which no deployed system can do. Lab 2 therefore also trains on days 0 to 7, sets the threshold so that days 8 and 9 together produce 40 alerts, 20 per day on average, and applies the fixed threshold to days 10 to 13. The detector then produces between 22 and 65 alerts per test day, over budget on every day, with a recall of 0.317 and a precision of 1.00. Every alert is an attack, so the overrun is caused by attacks above the threshold. The largest count, 65, falls on day 11, the only test day with denial-of-service traffic, and 43 of those alerts are denial-of-service records. A threshold fixes a score, not a number of alerts, and the number of records above it changes from day to day with the volume of attacks and of attack-like benign traffic. <a class="cite" href="#ref-arp2022">Arp et al. (2022)</a> note a related difficulty for intrusion detection, where an operating point chosen from a ROC curve on test data can be hard to reproduce on the diversity of real traffic. In practice the alert count is monitored and the threshold revisited, or the detector is run in ranking mode, sending analysts the top <span class="arithmatex">\(q\)</span> records each day whatever their scores.</p>
 <h2 id="choosing-a-threshold-from-costs">Choosing a threshold from costs</h2>
-<p>Lesson 1.2 derived the decision rule of <a class="cite" href="#ref-elkan2001">Elkan (2001)</a>. If a false alert costs <span class="arithmatex">\(c_{\mathrm{FP}}\)</span>, a missed attack costs <span class="arithmatex">\(c_{\mathrm{FN}}\)</span>, correct decisions cost nothing, and <span class="arithmatex">\(p\)</span> is the probability that a record is an attack, alerting is the cheaper choice when <span class="arithmatex">\(p \ge c_{\mathrm{FP}}/(c_{\mathrm{FP}} + c_{\mathrm{FN}})\)</span>. If a missed attack costs fifty times as much as a false alert, the threshold is <span class="arithmatex">\(1/51 \approx 0.020\)</span>. The rule needs <span class="arithmatex">\(p\)</span> to be a probability in the frequency sense, meaning that among records scored 0.02 about 2% must be attacks. A score that ranks well but is not calibrated gives the wrong operating point however good its AUC.</p>
+<p>Lesson 1.2 derived the decision rule of <a class="cite" href="#ref-elkan2001">Elkan (2001)</a>. If a false alert costs <span class="arithmatex">\(c_{\mathrm{FP}}\)</span>, a missed attack costs <span class="arithmatex">\(c_{\mathrm{FN}}\)</span>, correct decisions cost nothing, and <span class="arithmatex">\(p\)</span> is the probability that a record is an attack, alerting costs no more than staying quiet when <span class="arithmatex">\(p \ge c_{\mathrm{FP}}/(c_{\mathrm{FP}} + c_{\mathrm{FN}})\)</span>. If a missed attack costs fifty times as much as a false alert, the threshold is <span class="arithmatex">\(1/51 \approx 0.020\)</span>. The rule needs <span class="arithmatex">\(p\)</span> to be a probability in the frequency sense, meaning that among records scored 0.02 about 2% must be attacks. A score that ranks well but is not calibrated gives the wrong operating point however good its AUC.</p>
 <h2 id="calibration">Calibration</h2>
-<p>A classifier is calibrated if, among the records to which it assigns probability <span class="arithmatex">\(p\)</span>, a share <span class="arithmatex">\(p\)</span> are positive. A reliability diagram checks this. <a class="cite" href="#ref-niculescu2005">Niculescu-Mizil and Caruana (2005)</a> describe the standard construction. Divide the predicted probabilities into ten bins of width 0.1, and for each bin plot the mean predicted probability against the observed share of positives. A calibrated model lies on the diagonal. The Brier score, the mean squared difference between predicted probabilities <span class="arithmatex">\(p_i\)</span> and labels <span class="arithmatex">\(y_i\)</span> over <span class="arithmatex">\(n\)</span> records,</p>
+<p>A classifier is calibrated if, among the records to which it assigns probability <span class="arithmatex">\(p\)</span>, a share <span class="arithmatex">\(p\)</span> are positive. A reliability diagram checks this. <a class="cite" href="#ref-niculescu2005">Niculescu-Mizil and Caruana (2005)</a> describe the standard construction. Divide the predicted probabilities into ten bins of width 0.1, and for each bin plot the observed share of positives against the mean predicted probability. A calibrated model lies on the diagonal. The Brier score, the mean squared difference between the predicted probabilities of attack <span class="arithmatex">\(p_i\)</span> and the labels <span class="arithmatex">\(y_i\)</span> (1 for an attack, 0 for a normal record) over <span class="arithmatex">\(m\)</span> records,</p>
 <div class="arithmatex">\[
-\mathrm{Brier} = \frac{1}{n}\sum_{i=1}^{n}(p_i - y_i)^2, \label{eq:brier}
+\mathrm{Brier} = \frac{1}{m}\sum_{i=1}^{m}(p_i - y_i)^2, \label{eq:brier}
 \]</div>
 <p>summarizes calibration and ranking together; lower is better.</p>
 <p>Different models miscalibrate in characteristic ways. Niculescu-Mizil and Caruana found that maximum-margin methods such as support vector machines and boosted trees push predicted probabilities away from 0 and 1, producing a sigmoid-shaped reliability diagram, while naive Bayes pushes them toward 0 and 1. Two post-processing methods correct this. Platt scaling, introduced for support vector machines, fits a sigmoid <span class="arithmatex">\(p = 1/(1 + \exp(A f + B))\)</span> to the model's score <span class="arithmatex">\(f\)</span>, with the two parameters <span class="arithmatex">\(A\)</span> and <span class="arithmatex">\(B\)</span> chosen by maximizing the likelihood of the labels. Isotonic regression fits an arbitrary nondecreasing step function from scores to probabilities. Isotonic regression can correct any monotone distortion, but Niculescu-Mizil and Caruana found it more prone to overfitting than Platt scaling when calibration data is scarce. Both must be fitted on data the model was not trained on; in scikit-learn, <code>CalibratedClassifierCV</code> does this by cross-validation, or on a held-out set when the trained model is wrapped in <code>FrozenEstimator</code>.</p>
@@ -149,7 +159,11 @@ MathJax = {
 <div class="arithmatex">\[
 p' = b'\,\frac{p - p\,b}{b - p\,b + b'\,p - b\,b'}. \label{eq:elkan}
 \]</div>
-<p>For a balanced model, <span class="arithmatex">\(b = 0.5\)</span>. With a true base rate <span class="arithmatex">\(b' = 0.04\)</span>, an output of <span class="arithmatex">\(p = 0.5\)</span> becomes <span class="arithmatex">\(p' = 0.04\)</span>, and an output of <span class="arithmatex">\(p = 0.9\)</span> becomes <span class="arithmatex">\(p' = 0.04 \times 0.45/(0.05 + 0.016) \approx 0.273\)</span>. A balanced detector that is "90% sure" is right about a quarter of the time.</p>
+<p>For a balanced model, <span class="arithmatex">\(b = 0.5\)</span>. With a true base rate <span class="arithmatex">\(b' = 0.04\)</span>, an output of <span class="arithmatex">\(p = 0.5\)</span> becomes <span class="arithmatex">\(p' = 0.04\)</span>, and an output of <span class="arithmatex">\(p = 0.9\)</span> becomes</p>
+<div class="arithmatex">\[
+p' = \frac{0.04 \times 0.45}{0.05 + 0.016} \approx 0.273. \label{eq:elkan-example}
+\]</div>
+<p>A balanced detector that is "90% sure" is right about a quarter of the time.</p>
 <p>Lab 2 trains logistic regressions on days 0 to 7, recalibrates on days 8 and 9, and measures calibration on days 10 to 13, where 4.1% of records are attacks. <a href="../unit-02/03-curves-and-thresholds.html#fig-u02-calibration">Figure 2.10</a> shows the reliability diagrams, and the table below gives each model's mean predicted probability, Brier score and AP.</p>
 <table>
 <thead>
@@ -187,19 +201,30 @@ p' = b'\,\frac{p - p\,b}{b - p\,b + b'\,p - b\,b'}. \label{eq:elkan}
 </tr>
 </tbody>
 </table>
-<p>The table compares the four models on the test days. The balanced model's mean prediction is about twice the actual share of attacks and its Brier score is the worst. Both recalibrations bring the mean prediction down, close to the base rate of the calibration days, which is lower than that of the test days. Platt scaling is a monotone transformation and leaves the ranking, and therefore the AP, unchanged. Isotonic regression maps many different scores to the same value, and the resulting ties cost AP here. No calibration is perfect on the test days, because the beacons that appear on day 10 were absent from both the training and the calibration days. Calibration is a property of a model on a distribution, and it must be rechecked when the distribution drifts.</p>
-<figure id="fig-u02-calibration"><a href="../figures/u02-calibration.svg"><img src="../figures/u02-calibration.svg" alt="Figure 2.10. Reliability diagrams on the test days of Lab 2 for four logistic regressions trained on days 0 to 7. Each point is one bin of width 0.1 of predicted probability (bins with no records are omitted); its position is the mean predicted probability in the bin against the share of attacks amo" loading="lazy"></a><figcaption><p><span class="fignum">Figure 2.10.</span> Reliability diagrams on the test days of Lab 2 for four logistic regressions trained on days 0 to 7. Each point is one bin of width 0.1 of predicted probability (bins with no records are omitted); its position is the mean predicted probability in the bin against the share of attacks among the records in it, and its area grows with the number of records in the bin. The dotted diagonal is perfect calibration. The balanced model lies below the diagonal (it overestimates the probability of attack). Platt scaling and isotonic regression were fitted on days 8 and 9, where attacks are rarer than on the test days, so the recalibrated models lie above the diagonal (they underestimate it).</p></figcaption></figure>
+<p>The table compares the four models on the test days. The balanced model's mean prediction is about twice the actual share of attacks and its Brier score is the worst. Both recalibrations bring the mean prediction down, close to the base rate of the calibration days, which is lower than that of the test days. Platt scaling is a monotone transformation and leaves the ranking, and therefore the AP, unchanged. Isotonic regression maps many different scores to the same value, and the resulting ties cost AP here. No calibration is perfect on the test days. The beacons that appear on day 10, absent from both the training and the calibration days, account for part of this, since almost all of their records fall in the lowest bin and raise the share of attacks there. The higher bins, which contain almost no beacons, also deviate from the diagonal, so a calibration fitted on days 8 and 9 does not carry over exactly to the test days. Calibration is a property of a model on a distribution, and it must be rechecked when the distribution drifts.</p>
+<figure id="fig-u02-calibration"><a href="../figures/u02-calibration.svg"><img src="../figures/u02-calibration.svg" alt="Figure 2.10. Reliability diagrams on the test days of Lab 2 for four logistic regressions trained on days 0 to 7. Each point is one bin of width 0.1 of predicted probability (bins with no records are omitted); its horizontal position is the mean predicted probability in the bin, its vertical positio" loading="lazy"></a><figcaption><p><span class="fignum">Figure 2.10.</span> Reliability diagrams on the test days of Lab 2 for four logistic regressions trained on days 0 to 7. Each point is one bin of width 0.1 of predicted probability (bins with no records are omitted); its horizontal position is the mean predicted probability in the bin, its vertical position is the share of attacks among the records in it, and its area grows with the number of records in the bin. The dotted diagonal is perfect calibration. The balanced model lies below the diagonal (it overestimates the probability of attack). Platt scaling and isotonic regression were fitted on days 8 and 9, where attacks are rarer than on the test days, so the recalibrated models lie above the diagonal (they underestimate it).</p></figcaption></figure>
 
 <aside class="note"><p class="note-title">Check your understanding</p><p>A detector trained with balanced class weights outputs 0.7 for a connection. The base rate in your network is 0.5%. Using equation \eqref{eq:elkan}, what probability should an analyst attach to the alert, and what threshold on the balanced output corresponds to a cost-based threshold of 0.05?</p></aside>
 
-<details class="answer"><summary>Show the answer</summary><p>With <span class="arithmatex">\(b = 0.5\)</span>, <span class="arithmatex">\(b' = 0.005\)</span> and <span class="arithmatex">\(p = 0.7\)</span>, equation \eqref{eq:elkan} gives <span class="arithmatex">\(p' = 0.005 \times 0.35/(0.5 - 0.35 + 0.0035 - 0.0025) = 0.00175/0.151 \approx 0.0116\)</span>, about 1.2%. For the threshold, solve <span class="arithmatex">\(p' = 0.05\)</span> for <span class="arithmatex">\(p\)</span>. Since <span class="arithmatex">\(p'\)</span> increases with <span class="arithmatex">\(p\)</span>, you can search numerically or invert the formula. For <span class="arithmatex">\(b = 0.5\)</span> it simplifies to <span class="arithmatex">\(p'/(1-p') = (p/(1-p))\,b'/(1-b')\)</span>, so the balanced odds must be <span class="arithmatex">\((0.05/0.95)/(0.005/0.995) \approx 10.47\)</span>, which is <span class="arithmatex">\(p \approx 0.913\)</span>. Only balanced outputs above about 0.91 justify an alert at that cost ratio.</p></details>
+<details class="answer"><summary>Show the answer</summary><p>With <span class="arithmatex">\(b = 0.5\)</span>, <span class="arithmatex">\(b' = 0.005\)</span> and <span class="arithmatex">\(p = 0.7\)</span>, the numerator of equation \eqref{eq:elkan}, <span class="arithmatex">\(b'(p - p\,b)\)</span>, is <span class="arithmatex">\(0.005 \times 0.35\)</span>, or 0.00175. Its denominator, <span class="arithmatex">\(b - p\,b + b'\,p - b\,b'\)</span>, is <span class="arithmatex">\(0.5 - 0.35\)</span> plus <span class="arithmatex">\(0.0035 - 0.0025\)</span>, or 0.151. So <span class="arithmatex">\(p' = 0.00175/0.151\)</span>, which is about 0.0116, or 1.2%. For the threshold, solve <span class="arithmatex">\(p' = 0.05\)</span> for <span class="arithmatex">\(p\)</span>. Since <span class="arithmatex">\(p'\)</span> increases with <span class="arithmatex">\(p\)</span>, you can search numerically or invert the formula. For <span class="arithmatex">\(b = 0.5\)</span> it simplifies to</p>
+<div class="arithmatex">\[
+\frac{p'}{1-p'} = \frac{p}{1-p}\cdot\frac{b'}{1-b'}, \label{eq:elkan-odds}
+\]</div>
+<p>so the balanced odds must be</p>
+<div class="arithmatex">\[
+\begin{aligned}
+\frac{p}{1-p} &amp;= \frac{0.05/0.95}{0.005/0.995} \\
+&amp;\approx 10.47,
+\end{aligned} \label{eq:elkan-odds-answer}
+\]</div>
+<p>which is <span class="arithmatex">\(p \approx 0.913\)</span>. Only balanced outputs above about 0.91 justify an alert at that cost ratio.</p></details>
 
 <h2 id="what-the-lab-shows">What the lab shows</h2>
 <div class="labcard"><p class="labcard-kind">Lab 2</p><p class="labcard-title"><a href="../unit-02/lab02-leakage.html">How leakage inflates a detector</a></p><p class="labcard-links"><a href="https://colab.research.google.com/github/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-02/lab02-leakage.ipynb">Open in Colab</a><a href="../unit-02/lab02-leakage.html">Read with outputs</a><a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-02/lab02-leakage.ipynb">Notebook on GitHub</a><span>About 2 minutes to run on a laptop CPU</span></p></div>
 
 <p>Sections 5 to 7 of Lab 2 produce the curves, the alert-budget thresholds and the reliability diagrams of this lesson. Try a budget of 5 alerts per day and see which families vanish from the alerts first.</p>
 <h2 id="summary">Summary</h2>
-<p>A detector's score defines a family of operating points. The ROC curve and its area describe the ranking independently of the base rate, and the AUC is the probability that a random attack outscores a random normal record. The precision-recall curve and average precision describe what analysts experience at the actual base rate. AP is a step-wise sum, it equals about the base rate for a random ranking, and it cannot be compared across datasets with different attack shares. A threshold can be set from an alert budget, which must be fixed on past data and monitored as traffic drifts, or from the costs of errors, which requires calibrated probabilities. Reliability diagrams and the Brier score check calibration; Platt scaling and isotonic regression repair it on held-out data; and class weighting, convenient for training on rare attacks, inflates probabilities by a factor that Elkan's formula undoes.</p>
+<p>A detector's score defines a family of operating points. The ROC curve and its area describe the ranking independently of the base rate, and the AUC is the probability that a random attack outscores a random normal record. The precision-recall curve and average precision describe what analysts experience at the actual base rate. AP is a step-wise sum, it equals about the base rate for a random ranking, and it cannot be compared across datasets with different attack shares. A threshold can be set from an alert budget, which must be fixed on past data and monitored as traffic drifts, or from the costs of errors, which requires calibrated probabilities. Reliability diagrams and the Brier score check calibration; Platt scaling and isotonic regression repair it on held-out data; and class weighting, convenient for training on rare attacks, inflates the odds of attack by a constant factor, which Elkan's formula undoes.</p>
 <section class="references"><h2 id="references">References</h2><ol class="refs"><li id="ref-arp2022">Arp, D., Quiring, E., Pendlebury, F., Warnecke, A., Pierazzi, F., Wressnegger, C., Cavallaro, L., and Rieck, K. (2022). Dos and don&#x27;ts of machine learning in computer security. <i>Proceedings of the 31st USENIX Security Symposium</i>, 3971-3988. <a href="https://www.usenix.org/conference/usenixsecurity22/presentation/arp">https://www.usenix.org/conference/usenixsecurity22/presentation/arp</a></li>
 <li id="ref-davis2006">Davis, J., and Goadrich, M. (2006). The relationship between precision-recall and ROC curves. <i>Proceedings of the 23rd International Conference on Machine Learning</i>, 233-240. <a href="https://doi.org/10.1145/1143844.1143874">https://doi.org/10.1145/1143844.1143874</a></li>
 <li id="ref-elkan2001">Elkan, C. (2001). The foundations of cost-sensitive learning. <i>Proceedings of the Seventeenth International Joint Conference on Artificial Intelligence (IJCAI)</i>, 973-978. <a href="https://www.ijcai.org/Proceedings/01/IJCAI-2001-k.pdf">https://www.ijcai.org/Proceedings/01/IJCAI-2001-k.pdf</a></li>

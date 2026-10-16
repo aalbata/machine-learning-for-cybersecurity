@@ -7,7 +7,11 @@ A fully connected network treats its input as a flat list of numbers and learns 
 A convolutional layer stores a small set of weights called a *filter* or *kernel* and slides it across the input, computing a weighted sum at each location. Let the input be a stack of \(C_{\mathrm{in}}\) channels, written \(x[d, r, c]\) for channel \(d\) at row \(r\) and column \(c\). A layer with \(C_{\mathrm{out}}\) filters, each of size \(K \times K\), stride \(S\) and zero-padding \(P\), produces an output
 
 \[
-y[k, i, j] = b[k] + \sum_{d,\, m,\, n} x[d,\, i + m,\, j + n]\, w[k, d, m, n], \label{eq:conv}
+\begin{aligned}
+y[k, i, j] &= b[k] \\
+&\quad + \sum_{d,\, m,\, n} x[d,\, i + m,\, j + n] \\
+&\qquad {} \times w[k, d, m, n],
+\end{aligned} \label{eq:conv}
 \]
 
 where the sum runs over input channels \(d = 0, \ldots, C_{\mathrm{in}} - 1\) and filter offsets \(m, n = 0, \ldots, K - 1\), the weight \(w[k, d, m, n]\) belongs to filter \(k\) for input channel \(d\) at offset \((m, n)\), and \(b[k]\) is that filter's bias. Equation \eqref{eq:conv} is written for stride 1 with the padding folded into the input indexing; with a general stride \(S\) and padding \(P\) the input index becomes \(iS + m - P\) along each axis. The sum runs over the small \(K \times K\) window and over all input channels, so one output value depends only on a local region of the input, called its *receptive field*. The decisive property is that the same weights \(w[k, \cdot, \cdot, \cdot]\) appear in \eqref{eq:conv} for every output position \((i, j)\). This weight sharing is what distinguishes a convolution from a dense layer, in which each position would have its own weights. [+@lecun1998] describe convolutional networks as combining local receptive fields, shared weights and spatial subsampling, and present the network LeNet-5 built on these ideas. [[fig:u06-convolution]] shows one filter evaluated at two positions and the pooling operation described below.
@@ -24,7 +28,7 @@ H_{\mathrm{out}} = \left\lfloor \frac{H_{\mathrm{in}} - K + 2P}{S} \right\rfloor
 
 With \(K = 3\), \(P = 1\) and \(S = 1\), equation \eqref{eq:outsize} gives \(H_{\mathrm{out}} = H_{\mathrm{in}}\), so the map keeps its size; this is the padding used in the lab. A stride larger than one skips positions and shrinks the output. After the weighted sum, a nonlinearity such as the rectified linear unit is applied elementwise.
 
-*Pooling* reduces the spatial resolution between convolutional layers. Max pooling with a \(K \times K\) window reports the largest activation in each window, as in [[fig:u06-convolution]](b); average pooling reports the mean instead. Reducing resolution lowers the cost of later layers and makes the representation less sensitive to the exact position of a feature. Max pooling discards everything but the single strongest response in each window, while average pooling blends the whole window, so a description of pooling as keeping the strongest responses applies only to the maximum.
+*Pooling* reduces the spatial resolution between convolutional layers. Max pooling reports the largest activation in each pooling window (2 by 2 with stride 2 in the lab), as in [[fig:u06-convolution]](b); average pooling reports the mean instead. Reducing resolution lowers the cost of later layers and makes the representation less sensitive to the exact position of a feature. Max pooling discards everything but the single strongest response in each window, while average pooling blends the whole window, so a description of pooling as keeping the strongest responses applies only to the maximum.
 
 ::: note Check your understanding
 An input feature map is 32 by 32. A convolutional layer uses 5 by 5 filters with stride 1 and no padding, followed by 2 by 2 max pooling with stride 2. What is the spatial size after the convolution, and after the pooling?
@@ -36,9 +40,9 @@ From equation \eqref{eq:outsize} with \(H_{\mathrm{in}} = 32\), \(K = 5\), \(P =
 
 ## Why convolution saves parameters, and where the parameters go
 
-A convolutional layer has \(C_{\mathrm{out}}(C_{\mathrm{in}} K^2 + 1)\) weights, counting one bias per filter, and that count does not depend on the input's spatial size. The lab trains a small network on the MNIST handwritten-digit images [@lecun1998] whose first layer has eight 3 by 3 filters on a single input channel, so its parameter count is \(8 \times (1 \times 3 \times 3 + 1) = 80\). A dense layer that mapped the 784 input pixels to the same number of first-layer values, \(8 \times 28 \times 28 = 6272\) outputs, would need \(784 \times 6272 + 6272 = {{res:lab06-cnn.dense_equiv_params:,}}\) weights. The convolution achieves the same spatial coverage with almost five orders of magnitude fewer parameters, because it reuses one filter everywhere instead of learning a weight for every pair of positions.
+A convolutional layer has \(C_{\mathrm{out}}(C_{\mathrm{in}} K^2 + 1)\) weights, counting one bias per filter, and that count does not depend on the input's spatial size. The lab trains a small network on the MNIST handwritten-digit images [@lecun1998]. Its first layer has eight 3 by 3 filters on a single input channel, so that layer has \(8 \times (1 \times 3 \times 3 + 1) = 80\) parameters. A dense layer that mapped the 784 input pixels to the same number of first-layer values, \(8 \times 28 \times 28 = 6272\) outputs, would need {{res:lab06-cnn.dense_equiv_params:,}} weights (\(784 \times 6272 + 6272\)). The convolution achieves the same spatial coverage with almost five orders of magnitude fewer parameters, because it reuses one filter everywhere instead of learning a weight for every pair of positions.
 
-Counting the parameters of the whole lab network is instructive, because the saving is not uniform. [[fig:u06-cnn-params]] lists the four layers. The two convolutional layers together hold {{res:lab06-cnn.conv_params:,}} parameters, while the fully connected layers hold {{res:lab06-cnn.fc_params:,}}, which is {{res:lab06-cnn.fc_fraction:.1%}} of the {{res:lab06-cnn.total_params:,}} total. Almost all of that is in the first fully connected layer, which maps the flattened \(16 \times 7 \times 7 = 784\) values after the second pooling to 64 units, for \(784 \times 64 + 64 = {{res:lab06-cnn.fc1_params:,}}\) weights. The lesson for a security practitioner sizing a model is that the convolutional feature extractor is cheap and the dense classifier on top is where the parameters, and the risk of overfitting a small labeled set, concentrate.
+Counting the parameters of the whole lab network is instructive, because the saving is not uniform. [[fig:u06-cnn-params]] lists the four layers. The two convolutional layers together hold {{res:lab06-cnn.conv_params:,}} parameters, while the fully connected layers hold {{res:lab06-cnn.fc_params:,}}, which is {{res:lab06-cnn.fc_fraction:.1%}} of the {{res:lab06-cnn.total_params:,}} total. Almost all of that is in the first fully connected layer, which maps the flattened \(16 \times 7 \times 7 = 784\) values after the second pooling to 64 units, for {{res:lab06-cnn.fc1_params:,}} weights (\(784 \times 64 + 64\)). The lesson for a security practitioner sizing a model is that the convolutional feature extractor is cheap and the dense classifier on top is where the parameters, and the risk of overfitting a small labeled set, concentrate.
 
 ::: figure u06-cnn-params
 Trainable parameters per layer of the lab's MNIST network, on a logarithmic scale. The convolutional layers (blue) share weights and hold {{res:lab06-cnn.conv_params:,}} parameters in total; the fully connected layers (red) hold {{res:lab06-cnn.fc_params:,}}, with {{res:lab06-cnn.fc1_params:,}} in the first of them alone. Produced by Lab 6a.
@@ -50,10 +54,10 @@ The convolution in \eqref{eq:conv} is *translation equivariant*. If the input is
 
 Whether a whole convolutional network is *invariant*, giving the same output label under a shift, is a separate question. Pooling and strided layers build in some tolerance to small shifts, but [+@azulay2019] show that modern convolutional networks can change their prediction substantially under shifts or rescalings of a few pixels, because the subsampling steps ignore the sampling theorem and because data augmentation teaches invariance only for images close to the training distribution. For a security reader the practical consequence is that a detector operating on image-shaped data is only approximately invariant to such transformations, and an evaluation should test the transformations that matter rather than assume they are handled.
 
-What the stacked layers learn is a hierarchy of features. First-layer filters of networks trained on natural images resemble oriented edge detectors (Gabor filters) and color blobs [@yosinski2014]. [+@zeiler2014] visualized the features of deeper layers of a trained image network and found that the second layer responds to corners and other conjunctions of edges and colors, the third to similar textures, the fourth to more class-specific parts such as dog faces, and the fifth to entire objects. The lab makes a small version of this visible. [[fig:u06-cnn-filters]] shows the eight filters of the first layer and the feature maps they produce on one digit; the filters respond to oriented strokes and the maps light up where those strokes appear.
+What the stacked layers learn is a hierarchy of features. First-layer filters of networks trained on natural images resemble oriented edge detectors (Gabor filters) and color blobs [@yosinski2014]. [+@zeiler2014] visualized the features of deeper layers of a trained image network and found that the second layer responds to corners and other conjunctions of edges and colors, the third to similar textures, the fourth to more class-specific parts such as dog faces, and the fifth to entire objects. The lab makes a small version of this visible. [[fig:u06-cnn-filters]] shows the eight filters of the first layer and the feature maps they produce on one digit; the filters respond to oriented strokes, and most maps are darkest along those strokes, while two of them respond to the background and are near zero on the stroke itself.
 
 ::: figure u06-cnn-filters
-Left, an input digit from the MNIST test set. Top row, the eight learned 3 by 3 filters of the first convolutional layer, shown as grayscale weight patterns. Bottom row, the feature map each filter produces on the input, where brighter means a stronger response. Different filters respond to differently oriented strokes. Produced by Lab 6a.
+Left, an input digit from the MNIST test set. Top row, the eight learned 3 by 3 filters of the first convolutional layer, shown as grayscale weight patterns. Bottom row, the feature map each filter produces on the input, drawn, like the input, on a reversed gray scale, so darker means a stronger response. Different filters respond to differently oriented strokes. Produced by Lab 6a.
 :::
 
 ## Transfer learning
@@ -67,7 +71,7 @@ CIFAR-10 test accuracy on {{res:lab06-cnn.cifar_test:,}} test images as a functi
 :::
 
 ::: note Check your understanding
-You have 200 labeled images of a new malware family rendered as byte-plot images and a network pretrained on a large corpus of such images. Should you freeze the pretrained layers or fine-tune them, and why?
+You have 200 labeled images of a new malware family, each made by reading a binary's bytes as a grayscale image (the representation described under Security applications below), and a network pretrained on a large corpus of such images. Should you freeze the pretrained layers or fine-tune them, and why?
 :::
 
 ::: answer
@@ -85,7 +89,7 @@ The second use detects synthetic media. A convolutional classifier can be traine
 ::: lab lab06-cnn
 :::
 
-In Lab 6a you train the small MNIST network whose parameters [[fig:u06-cnn-params]] breaks down, reaching {{res:lab06-cnn.mnist_acc:.1%}} test accuracy on a {{res:lab06-cnn.mnist_train:,}} image subset, and you inspect its filters and feature maps. You then compare frozen ResNet-18 features against a from-scratch network on CIFAR-10 and reproduce the curve of [[fig:u06-transfer-curve]], seeing the pretrained features win by the largest margin when labels are fewest.
+In Lab 6a you train the small MNIST network whose parameters [[fig:u06-cnn-params]] breaks down, reaching {{res:lab06-cnn.mnist_acc:.1%}} accuracy on {{res:lab06-cnn.mnist_test:,}} held-out test images after training on a {{res:lab06-cnn.mnist_train:,}}-image subset, and you inspect its filters and feature maps. You then compare frozen ResNet-18 features against a from-scratch network on CIFAR-10 and reproduce the curve of [[fig:u06-transfer-curve]], seeing the pretrained features win by the largest margin when labels are fewest.
 
 ## Summary
 

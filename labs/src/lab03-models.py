@@ -52,7 +52,7 @@ print(test["attack_type"].value_counts().to_dict())
 # %% [markdown]
 # ## 1. Features
 #
-# Skewed byte and count columns are log-transformed, every numeric column is standardized, and the categorical columns are one-hot encoded. The scaling matters for logistic regression, k-nearest neighbors and the support vector machine; it is harmless for the tree models, whose splits depend only on the order of the values.
+# The skewed duration, byte, packet and connection-count columns (`duration`, `src_bytes`, `dst_bytes`, `packets`, `count`, `srv_count`) are log-transformed, every numeric column is standardized, and the categorical columns are one-hot encoded. The scaling matters for logistic regression, k-nearest neighbors and the support vector machine; it is harmless for the tree models, whose splits depend only on the order of the values.
 
 # %%
 skewed = ["duration", "src_bytes", "dst_bytes", "packets", "count", "srv_count"]
@@ -71,7 +71,7 @@ print(Xtr.shape, Xte.shape)
 # %% [markdown]
 # ## 2. Seven classifiers
 #
-# Each model outputs a score for every test record; for the support vector machine the score is the signed distance from the decision boundary, and for the others it is a predicted probability. AP and recall within a budget depend only on the ranking, so the two kinds of score can be compared. Models with a random component (the decision tree's tie-breaking, the forest's bootstrap samples and feature subsets, gradient boosting's early-stopping split) are trained with five seeds. The others are deterministic, so their standard deviation is zero.
+# Each model outputs a score for every test record; for the support vector machine the score is the value of its decision function, which is proportional to the signed distance from the separating hyperplane in the kernel's feature space, and for the others it is a predicted probability. AP and recall within a budget depend only on the ranking, so the two kinds of score can be compared. Models with a random component (the decision tree's tie-breaking, the forest's bootstrap samples and feature subsets, gradient boosting's early-stopping split) are trained with five seeds. The others are deterministic, so their standard deviation is zero.
 #
 # The alert budget is expressed per day. At 20 alerts per day (80 over the four test days), almost every model fills the budget with real attacks, so recall is capped at 80 divided by the number of test attacks and says little about the differences between models. We therefore also report recall at 100 alerts per day.
 #
@@ -134,7 +134,7 @@ print(table.round(3).to_string())
 print(f"ceiling on recall at 20 alerts per day: {20 * n_days / yte.sum():.3f}")
 
 # %% [markdown]
-# The standard deviation over seeds measures only the randomness inside training. It says nothing about how much the scores would change on other test days. A rough view of that second source of uncertainty is a bootstrap over test records, which resamples the test set with replacement many times and recomputes AP. Records from the same host and day are not independent, so the interval below is too narrow, but it shows which differences are large compared with the sampling noise.
+# The standard deviation over seeds measures only the randomness inside training. It says nothing about how much the scores would change on other test days. A rough view of that second source of uncertainty is a bootstrap over test records, which resamples the test set with replacement many times and recomputes AP. Records from the same host and day are not independent, so the interval below is too narrow, but it shows which differences are large compared with the sampling noise. The bootstrap uses the models trained with the first seed, so for the three models with a random component the AP printed below differs slightly from the mean over seeds in the table above.
 
 # %%
 rng = np.random.default_rng(0)
@@ -160,7 +160,7 @@ print(fam_table.round(2).to_string())
 #
 # ## 4. What does the highest-scoring model rely on?
 #
-# The model with the highest mean AP is examined next. Its bootstrap interval in the printout above overlaps that of the second model, so the order of the two is not secure. Permutation importance shuffles one column of the test data at a time and measures how much AP drops. The shuffle breaks the link between that column and the label while keeping its distribution. One-hot columns of the same categorical feature are shuffled together, by permuting the original column before preprocessing.
+# The model with the highest mean AP is examined next. Its bootstrap interval in the printout above overlaps that of the model with the second-highest mean AP, so the order of the two is not secure. Permutation importance shuffles one column of the test data at a time and measures how much AP drops. The shuffle breaks the link between that column and the label while keeping its distribution. One-hot columns of the same categorical feature are shuffled together, by permuting the original column before preprocessing.
 
 # %%
 best = table["ap"].idxmax()
@@ -210,7 +210,7 @@ for d, a, b in zip(depths, depth_train, depth_test):
 best_depth = depths[int(np.argmax(depth_test))]
 
 # %% [markdown]
-# Training AP rises toward 1 as the tree grows, because a deep enough tree can isolate every training record. Test AP first rises (shallow trees underfit) and then falls (deep trees fit noise in the training days). Choosing the depth by the test curve, as the printout invites, would be data snooping; in practice you would choose it on validation days or by cross-validation within the training days (Lesson 2.2).
+# Training AP rises toward 1 as the tree grows, because a deep enough tree can isolate every training record. Test AP first rises (shallow trees underfit) and then falls (deep trees fit noise in the training days). Choosing the depth by the test curve, as the printout invites, would be data snooping; in practice you would choose it on validation days or by time-ordered cross-validation within the training days (Lesson 2.2).
 #
 # The same tradeoff appears in logistic regression through the regularization strength. Scikit-learn's parameter `C` is the inverse of the penalty weight, so a small `C` means strong regularization. The next cell fits L2- and L1-penalized models over a range of `C` and records the coefficients of the numeric features. The L2 fits use a tight solver tolerance (`tol=1e-8`) so that the coefficients are close to the exact optimum (with the default tolerance the optimizer stops early and the paths wiggle); the same setting is used for the logistic regression of the comparison above.
 
@@ -238,11 +238,11 @@ coef = pd.Series(lr_default.coef_[0], index=feature_names)
 print(coef[[feature_names[i] for i in numeric_idx]].sort_values().round(2).to_string())
 
 # %% [markdown]
-# With standardized features, a coefficient is the change in the log-odds of an attack for a one-standard-deviation increase in that feature, holding the others fixed. Correlated features share their effect, so a single coefficient can be small or even have an unexpected sign while the group matters.
+# With standardized features, a coefficient is the change in the log-odds of an attack for a one-standard-deviation increase in that feature, holding the others fixed. For the six log-transformed columns (`duration`, `src_bytes`, `dst_bytes`, `packets`, `count`, `srv_count`), the feature is \(\log(1 + x)\), where \(x\) is the raw value, so the increase is one standard deviation of \(\log(1 + x)\). Correlated features share their effect, so a single coefficient can be small or even have an unexpected sign while the group matters.
 #
 # ## 6. Decision boundaries on two features
 #
-# To see how the models carve up the feature space, we keep two features, the logarithm of `count` and `serror_rate` (the share of connections with SYN errors), and train four models on them. The plot shows the predicted probability of an attack over a grid, with a sample of training records.
+# To see how the models carve up the feature space, we keep two features, \(\log(1 + \text{count})\) and `serror_rate` (the share of connections with SYN errors), and train four models on them. The plot shows the predicted probability of an attack over a grid, with a sample of training records.
 
 # %%
 two = ["count", "serror_rate"]

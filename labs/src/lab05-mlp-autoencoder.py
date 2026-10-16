@@ -44,7 +44,7 @@ print(f"records after removing exact duplicates: {len(flows):,}")
 # %% [markdown]
 # ## 1. Features and split
 #
-# Neural networks are trained by gradient descent, which converges slowly when features have very different scales, so every numeric feature is standardized after a `log1p` transform of the heavy-tailed ones. The service and protocol are one-hot encoded. As in every lab, `label`, `attack_type` and `ticket_opened` are not features.
+# Neural networks are trained by gradient descent, which converges slowly when features have very different scales, so every numeric feature is standardized after a `log1p` transform of the heavy-tailed ones. The service and protocol are one-hot encoded. As in Lab 4, `label`, `attack_type` and `ticket_opened` are not features.
 #
 # Days 0 to 7 are used for fitting, days 8 and 9 for validation (the end of the training period, so the validation data comes after the data the model learns from), and days 10 to 13 for the final test. Scalers are fitted on days 0 to 7 only.
 
@@ -73,7 +73,7 @@ print("features:", X.shape[1])
 #
 # Logistic regression on the same features is the baseline. The MLP has two hidden layers of 64 ReLU units and one output unit whose value is a logit; `BCEWithLogitsLoss` applies the sigmoid and the cross-entropy together, which is numerically safer than doing them separately.
 #
-# One epoch is one pass over the fitting data in mini-batches of 256. With \(N\) records and batch size \(B\), an epoch has \(\lceil N/B \rceil\) iterations, because the last batch is smaller.
+# One epoch is one pass over the fitting data in mini-batches of 256. With \(N\) records and batch size \(B\), an epoch has \(\lceil N/B \rceil\) iterations, because the last batch is smaller when \(B\) does not divide \(N\).
 
 # %%
 logreg = LogisticRegression(max_iter=3000).fit(X_fit, y_fit)
@@ -165,7 +165,7 @@ print("recall per family among the 100 highest-scored test records:", {k: round(
 # %% [markdown]
 # ## 3. Optimizers
 #
-# The same network, from the same initial weights as the MLP above, trained with two further optimizers for 30 epochs. The Adam run is the MLP of section 2. The learning rates are common starting points, not tuned values.
+# The same network, from the same initial weights as the MLP above, is trained with two further optimizers for 30 epochs. The Adam run is the MLP of section 2. The learning rates are common starting points, not tuned values.
 
 # %%
 opt_specs = {
@@ -237,8 +237,9 @@ print("parameters in the large network:", n_big_params)
 
 fig, ax = plt.subplots(figsize=(7, 3.2))
 for name, o in over.items():
-    ax.plot(o["hist"]["val"], label=f"validation, {name}")
-ax.plot(over["no regularization"]["hist"]["train"], color="k", lw=1, label="training, no regularization")
+    ax.plot(range(1, BIG_EPOCHS + 1), o["hist"]["val"], label=f"validation, {name}")
+ax.plot(range(1, BIG_EPOCHS + 1), over["no regularization"]["hist"]["train"],
+        color="k", lw=1, label="training, no regularization")
 ax.set_xlabel("epoch"); ax.set_ylabel("cross-entropy"); ax.set_ylim(0, 0.25); ax.legend(fontsize=8)
 plt.show()
 
@@ -317,7 +318,7 @@ print(f"base rate in the test period: {y_test.mean():.3f}")
 #
 # ## 7. A linear autoencoder learns the principal subspace
 #
-# Remove the ReLUs and the autoencoder is a composition of linear maps, so its reconstruction is a rank-3 linear map of the input. Baldi and Hornik (1989) showed that the minimum of the squared error is then the projection onto the subspace of the first three principal components. We train one and measure the principal angles between the subspace spanned by its decoder and the PCA subspace (0 degrees means the subspaces coincide).
+# Remove the ReLUs and the autoencoder is a composition of affine maps (each `nn.Linear` adds a bias), so its reconstruction is a linear map of rank at most 3 applied to the input, plus a constant vector. Baldi and Hornik (1989) showed that the minimum of the squared error is then the projection onto the subspace of the first three principal components. We train one and measure the principal angles between the subspace spanned by its decoder and the PCA subspace (0 degrees means the subspaces coincide). If the columns of \(Q_1\) and \(Q_2\) are orthonormal bases of two 3-dimensional subspaces, the cosines of their three principal angles are the singular values of \(Q_1^\top Q_2\). All three angles are 0 degrees when the subspaces coincide, and an angle of 90 degrees means that some direction of one subspace is orthogonal to the whole of the other.
 
 # %%
 torch.manual_seed(0)
@@ -370,7 +371,7 @@ ax.set_xscale("log"); ax.set_xlabel("squared reconstruction error"); ax.set_ylab
 plt.show()
 
 # %% [markdown]
-# The two distributions overlap heavily. Most attacks fall below the threshold and are not reported, and the alerts above it include normal records. Lesson 5.3 discusses why. Reconstruction error measures how unusual a record is relative to the normal training data, and several attack families, `c2beacon` above all, are not unusual in that sense.
+# The two distributions overlap heavily. Most attacks fall below the threshold and are not reported, and the alerts above it include normal records. Lesson 5.3 discusses why. Reconstruction error measures how unusual a record is relative to the normal training data, and several attack families, `exfil` and `c2beacon` in particular, are not unusual in that sense (the autoencoder flags none of their records within the budget).
 #
 # ## Try this
 #

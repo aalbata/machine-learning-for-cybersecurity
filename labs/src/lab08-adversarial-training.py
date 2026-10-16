@@ -46,7 +46,7 @@ print(X_tr.shape, X_te.shape)
 #
 # The network has two convolutional layers and two dense layers. Inputs stay in pixel units, so that `epsilon = 0.1` means each pixel may move by at most a tenth of the range from black to white.
 #
-# Adversarial training replaces each training minibatch by PGD adversarial examples computed against the current weights, which is the inner maximization of the min-max objective in Lesson 8.3. During training we use PGD with 5 steps and `alpha = epsilon / 3`, and raise `epsilon` over the five epochs from 0.1 to 0.2 and then to 0.3, the final training budget. Starting with a smaller budget helps a small network learn at all; Tramèr and Boneh (2019) similarly trained against a weaker adversary in the first epoch, to speed up convergence. Madry et al. (2018) used 40 steps for MNIST; we use fewer to keep the lab short.
+# Adversarial training replaces each training minibatch by PGD adversarial examples computed against the current weights, which approximates the inner maximization of the min-max objective in Lesson 8.3. During training we use PGD with 5 steps and `alpha = epsilon / 3`, and raise `epsilon` over the five epochs from 0.1 to 0.2 and then to 0.3, the final training budget. Starting with a smaller budget lets this small network reach a higher clean accuracy in five epochs than training at 0.3 from the first epoch; Tramèr and Boneh (2019) similarly trained against a weaker adversary in the first epoch, to speed up convergence. Madry et al. (2018) used 40 steps for MNIST; we use fewer to keep the lab short.
 
 # %%
 class SmallCNN(nn.Module):
@@ -64,7 +64,7 @@ class SmallCNN(nn.Module):
 
 
 def pgd_linf(model, x, y, epsilon, alpha, steps, random_start=True):
-    """L-infinity PGD (Lesson 7.2): ascend the loss, then project onto the epsilon ball and the pixel range."""
+    """L-infinity PGD as in Lesson 7.2. Ascends the loss, then projects onto the epsilon ball and the pixel range."""
     x_adv = x.clone()
     if random_start:
         x_adv = (x_adv + torch.empty_like(x).uniform_(-epsilon, epsilon)).clamp(0, 1)
@@ -158,7 +158,7 @@ ax.legend()
 plt.show()
 
 # %% [markdown]
-# The standard network loses almost all of its accuracy by `epsilon = 0.2`. The adversarially trained network loses accuracy gradually up to the training budget and then falls quickly, because nothing in its training asked it to resist larger perturbations.
+# The standard network loses almost all of its accuracy by `epsilon = 0.2`. The adversarially trained network loses accuracy more slowly, though its decline steepens as `epsilon` grows. It keeps about half of its clean accuracy at the training budget and then falls to zero by `epsilon = 0.4`, because nothing in its training asked it to resist larger perturbations.
 #
 # ## 3. Is the attack working?
 #
@@ -184,7 +184,7 @@ for k, v in sanity.items():
 #
 # ## 4. Outside the threat model
 #
-# Adversarial training defends the threat model it was trained on, here L-infinity perturbations of size at most 0.3. An attacker who is limited in a different way, for example by the L2 norm (the Euclidean length of the whole perturbation), is a different threat model. The L2 version of PGD steps along the normalized gradient and projects onto the L2 ball.
+# Adversarial training defends against the threat model it was trained on, here L-infinity perturbations of size at most 0.3. An attacker who is limited in a different way, for example by the L2 norm (the Euclidean length of the whole perturbation), falls under a different threat model. The L2 version of PGD steps along the normalized gradient and projects onto the L2 ball.
 
 # %%
 def pgd_l2(model, x, y, epsilon, steps=40, restarts=2):
@@ -217,13 +217,13 @@ for e, a, b in zip(l2_grid, l2["standard"], l2["robust"]):
 print(f"an L-infinity perturbation of 0.3 on all 784 pixels has L2 norm {0.3 * 28:.1f}")
 
 # %% [markdown]
-# An L2 budget of 2 or 3 is small compared with the L2 length of an L-infinity perturbation of 0.3 that moves every pixel (8.4), but the L2 attacker can concentrate its budget on a few pixels by a large amount, which the L-infinity training never showed the network. Tramèr and Boneh (2019) study this gap between threat models systematically.
+# An L2 budget of 2 or 3 is small compared with the L2 length of an L-infinity perturbation of 0.3 that moves every pixel (8.4), but the L2 attacker can concentrate its budget on a few pixels and change each of them by a large amount, which the L-infinity training never showed the network. Tramèr and Boneh (2019) study this gap between threat models systematically.
 #
 # ## Try this
 #
 # - Train with `epsilon = 0.1` instead of 0.3 and redraw the robustness curve. Predict where it starts to fall.
 # - Replace the 5-step PGD in training by FGSM with a random start (`steps=1`, `alpha = 1.25 * epsilon`), as in Wong, Rice and Kolter (2020). Compare training time and robust accuracy.
-# - Evaluate the adversarially trained network with PGD at 10 steps and no restarts. How much higher does its robust accuracy look than with 40 steps and 2 restarts?
+# - Evaluate the adversarially trained network with PGD at 10 steps and a single random start (`steps=10, restarts=1`). How much higher does its robust accuracy look than with 40 steps and 2 restarts?
 #
 # ## Results summary
 #

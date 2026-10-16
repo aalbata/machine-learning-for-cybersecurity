@@ -5,7 +5,7 @@
     - "14 by 14"
     - "7 by 7"
   answer: 2
-  explain: "With \\(K=3\\), \\(P=1\\), \\(S=1\\) the convolution keeps the size, \\((28-3+2)/1+1=28\\). Max pooling with a 2 by 2 window and stride 2 halves each axis, giving 14 by 14. The answer 7 by 7 would result from two pooling steps, and 26 by 26 would result from using no padding in the convolution."
+  explain: "With \\(K=3\\), \\(P=1\\), \\(S=1\\) the convolution keeps the size, \\((28-3+2)/1+1=28\\). Max pooling with a 2 by 2 window and stride 2 halves each axis, giving 14 by 14. The answer 7 by 7 would result from two pooling steps, and 26 by 26 is the size after a convolution without padding with the pooling left out (with the pooling it would be 13 by 13)."
 
 - q: "A convolutional layer maps a 3-channel input to 16 feature maps using 3 by 3 filters. How many trainable parameters does it have?"
   options:
@@ -41,7 +41,7 @@
     - "Freeze the pretrained layers and train only a small classifier on their features"
     - "Fine-tune the pretrained network with no regularization and many epochs"
   answer: 2
-  explain: "With only 200 images, freezing the pretrained feature extractor and training a small classifier on top adjusts the fewest parameters and is least likely to overfit, consistent with Yosinski et al. (2014). Training from scratch or fine-tuning many parameters on so few images tends to overfit, which Lab 6a shows as a large gap at small label counts."
+  explain: "With only 200 images, freezing the pretrained feature extractor and training a small classifier on top adjusts the fewest parameters and is least likely to overfit, consistent with Yosinski et al. (2014). Training from scratch or fine-tuning many parameters on so few images tends to overfit. Lab 6a compares only the frozen and from-scratch cases, and the from-scratch network trails the frozen features by the widest margin at the smallest label count."
 
 - q: "In a recurrent network, each of 10 backpropagation steps scales the gradient by a factor of 0.5. What is the scale reaching the first step, and what does it indicate?"
   options:
@@ -59,7 +59,7 @@
     - "The forget gate, which lets the cell discard stored information"
     - "The attention gate, which selects which past step to read"
   answer: 2
-  explain: "The original LSTM of Hochreiter and Schmidhuber (1997) had input and output gates; the forget gate, which lets the cell reset or discard its stored state, was added by Gers, Schmidhuber and Cummins (2000). There is no attention gate in an LSTM; attention belongs to transformers."
+  explain: "The original LSTM of Hochreiter and Schmidhuber (1997) had input and output gates; the forget gate, which lets the cell reset or discard its stored state, was added by Gers, Schmidhuber and Cummins (2000). There is no attention gate in an LSTM; attention is a separate mechanism, which transformers use in place of recurrence (Lesson 6.2)."
 
 - q: "Apply the Q-learning update with learning rate \\(\\alpha = 0.5\\) and discount factor \\(\\gamma = 0.9\\). The current estimate is \\(Q(s,a) = 0.4\\), the reward is 0, and the best next-state value is \\(\\max_{a'} Q(s',a') = 0.5\\). What is the updated value?"
   options:
@@ -68,7 +68,7 @@
     - "0.225"
     - "0.650"
   answer: 1
-  explain: "The target is \\(r + \\gamma \\max_{a'} Q(s',a') = 0 + 0.9 \\times 0.5 = 0.45\\), and the update is \\(0.4 + 0.5(0.45 - 0.4) = 0.4 + 0.025 = 0.425\\). The value 0.45 is the target itself, not the updated estimate; 0.225 is \\(\\alpha\\) times the target, which ignores the current estimate of 0.4; and 0.650 adds \\(\\alpha\\) times the undiscounted next-state value to the current estimate."
+  explain: "The target is \\(r + \\gamma \\max_{a'} Q(s',a')\\), which equals \\(0 + 0.9 \\times 0.5 = 0.45\\). The update adds \\(\\alpha\\) times the gap between target and estimate, \\(0.5(0.45 - 0.4) = 0.025\\), so the new value is \\(0.4 + 0.025 = 0.425\\). The value 0.45 is the target itself, not the updated estimate; 0.225 is \\(\\alpha\\) times the target, which ignores the current estimate of 0.4; and 0.650 adds \\(\\alpha\\) times the undiscounted next-state value to the current estimate."
 
 - q: "Why can a Q-learning agent that breaks ties with a first-index argmax and zero-initialized values fail to learn?"
   options:
@@ -86,4 +86,4 @@
     - "CybORG and the network attack simulator of Schwartz and Kurniawati are deployments that autonomously penetrate real production networks"
     - "Reinforcement learning from human feedback is one widely used method for aligning language models, among others"
   answer: 3
-  explain: "Reinforcement learning from human feedback (Christiano et al. 2017; Ouyang et al. 2022) is one widely used alignment method, not the only one. Reward hacking is the agent maximizing the specified reward in unintended ways (Amodei et al. 2016), not the environment altering the reward. CybORG and the network attack simulator are simulators for research with bounded scope, not deployments against real networks."
+  explain: "Reinforcement learning from human feedback (Christiano et al., 2017; Ouyang et al., 2022) is one widely used alignment method, not the only one. Reward hacking is the agent maximizing the specified reward in unintended ways (Amodei et al., 2016), not the environment altering the reward. CybORG, which pairs a simulator with an emulator built from virtual machines, and the network attack simulator are research environments with bounded scope, not deployments against real production networks."

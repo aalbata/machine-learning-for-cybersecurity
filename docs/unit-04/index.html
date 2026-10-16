@@ -11,10 +11,11 @@
 <script>
 MathJax = {
   tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  output: { displayOverflow: "linebreak", linebreaks: { inline: true, width: "100%" } },
   svg: { fontCache: "global" }
 };
 </script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/4.1.3/tex-svg.js"></script>
 </head>
 <body>
 <a class="skip" href="#content">Skip to the content</a>
@@ -25,7 +26,7 @@ MathJax = {
   <h1>Unit 4. Unsupervised learning and anomaly detection</h1>
   <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
 </header>
-<p>Most security data arrives without labels. This unit covers the methods that work without them. Lesson 4.1 develops k-means from its objective, Lloyd's algorithm and k-means++ seeding, shows how to choose the number of clusters with the silhouette, and contrasts it with density-based clustering (DBSCAN and HDBSCAN) and hierarchical clustering. Lesson 4.2 derives principal component analysis from the covariance matrix and the singular value decomposition, works a two-dimensional example exactly, and uses the reconstruction error as an anomaly score, as in the subspace method for network-wide traffic anomalies. Lesson 4.3 presents the isolation forest, the local outlier factor and the one-class support vector machine, explains how scores become alerts under an alert budget, and measures how often unusual activity turns out to be benign and how often attacks look ordinary.</p>
+<p>Most security data arrives without labels. This unit covers the methods that work without them. Lesson 4.1 develops k-means from its objective, Lloyd's algorithm and k-means++ seeding, shows how to choose the number of clusters with the silhouette, and contrasts it with density-based clustering (DBSCAN and HDBSCAN) and hierarchical clustering. Lesson 4.2 derives principal component analysis (PCA) from the covariance matrix and the singular value decomposition, works a two-dimensional example exactly, and uses the reconstruction error as an anomaly score, as in the subspace method for network-wide traffic anomalies. Lesson 4.3 presents the isolation forest, the local outlier factor and the one-class support vector machine, explains how scores become alerts under an alert budget, and measures how often unusual activity turns out to be benign and how often attacks look ordinary.</p>
 <p>After this unit you will be able to run and interpret clustering, PCA and anomaly detectors on network flows, choose their parameters with a stated rule, evaluate a detector by average precision, precision at k and per-family recall, and explain to a colleague why an anomaly score alone cannot tell a backup from exfiltration. The unit assumes Units 1 to 3, in particular base rates and the alert budget (Lessons 1.2 and 2.3), feature scaling (Lesson 2.1) and time-ordered splits (Lesson 2.2). Plan on about 9 hours, including Lab 4 and the exercises.</p><h2>Lessons</h2><ol class="lessons"><li><a href="01-clustering.html">4.1 Clustering</a></li><li><a href="02-dimensionality-reduction.html">4.2 Principal component analysis</a></li><li><a href="03-anomaly-detection.html">4.3 Anomaly detection and the alert budget</a></li></ol><h2>Labs</h2><div class="labcard"><p class="labcard-kind">Lab 4</p><p class="labcard-title"><a href="../unit-04/lab04-anomaly.html">Clustering and anomaly detection on network flows</a></p><p class="labcard-links"><a href="https://colab.research.google.com/github/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-04/lab04-anomaly.ipynb">Open in Colab</a><a href="../unit-04/lab04-anomaly.html">Read with outputs</a><a href="https://github.com/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-04/lab04-anomaly.ipynb">Notebook on GitHub</a><span>About 1 minute to run on a laptop CPU</span></p></div><h2>Practice</h2><ul class="practice"><li><a href="exercises.html">Exercises with worked solutions</a></li><li><a href="quiz.html">Self-check quiz</a></li></ul>
 
 <nav class="pager" aria-label="Course pages"><a href="../index.html">Contents</a>

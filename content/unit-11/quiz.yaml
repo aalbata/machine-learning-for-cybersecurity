@@ -30,14 +30,14 @@
     - "0.69 and 0.80"
   answer: 0
   explain: "With base rate \\(\\pi\\), precision is \\(0.9\\pi/(0.9\\pi + 0.02(1-\\pi))\\), which gives \\(0.018/0.0376 = 0.48\\) for \\(\\pi = 0.02\\) and \\(0.072/0.0904 = 0.80\\) for \\(\\pi = 0.08\\). Equal error rates do not give equal precision when base rates differ, which is the content of Chouldechova's identity; 0.90 confuses precision with the true positive rate."
-- q: "Which pair of criteria CAN hold at the same time for two groups with different base rates and a detector better than chance?"
+- q: "Which pair of criteria can hold at the same time for two groups with different base rates and a detector that is better than chance and raises some false alerts in each group?"
   options:
     - "Predictive parity and equalized odds"
     - "Calibration within groups and balance for both the positive and the negative class"
     - "Equalized odds and demographic parity"
     - "Demographic parity and equal opportunity"
   answer: 3
-  explain: "Equal alert rates and equal true positive rates can both hold if the false positive rates differ appropriately. Predictive parity with equalized odds contradicts Chouldechova's identity, calibration with both balance conditions contradicts the theorem of Kleinberg, Mullainathan and Raghavan, and equalized odds forces alert rates to differ unless TPR equals FPR."
+  explain: "Equal alert rates and equal true positive rates can both hold if the false positive rates differ appropriately. False alerts in each group rule out a precision of 1 and perfect prediction, and a detector better than chance has a TPR above its FPR. Predictive parity with equalized odds contradicts Chouldechova's identity when precision is below 1, calibration with both balance conditions contradicts the theorem of Kleinberg, Mullainathan and Raghavan when prediction is not perfect, and equalized odds forces alert rates to differ unless TPR equals FPR."
 - q: "What does equalized odds require for a binary detector?"
   options:
     - "That TPR + FPR be the same in both groups"
@@ -50,7 +50,7 @@
   options:
     - "Differential privacy removed accuracy gaps between subgroups"
     - "Differential privacy had no effect on accuracy"
-    - "The accuracy cost of differential privacy fell mostly on underrepresented classes and subgroups, so existing gaps grew"
+    - "Accuracy dropped much more for underrepresented classes and subgroups than for the others, so existing gaps grew"
     - "Differential privacy made models calibrated within groups"
   answer: 2
   explain: "Gradient clipping and noise hurt rare and complex subgroups most, so a model that was unfair became more unfair. Differential privacy protects individuals' training data; it is not a fairness intervention."
@@ -61,8 +61,8 @@
     - "More than about 69"
     - "More than about 120"
   answer: 2
-  explain: "The standard deviation of the weekly rate is \\(\\sqrt{0.004 \\times 0.996/12000} = 0.000576\\), so the limit is \\(0.004 + 3 \\times 0.000576 = 0.00573\\), or about 69 false alerts. About 48 is the expected count, which about half of normal weeks exceed."
-- q: "Which section of a model card (Mitchell et al., 2019) states the uses the model was not evaluated for?"
+  explain: "The standard deviation of the weekly rate is \\(\\sqrt{p(1-p)/n}\\) with \\(p = 0.004\\) and \\(n = 12{,}000\\), which gives 0.000576. The limit is therefore \\(0.004 + 3 \\times 0.000576\\), or 0.00573, which is about 69 false alerts in a week. About 48 is the expected count, which about half of normal weeks exceed."
+- q: "Which section of a model card (Mitchell et al., 2019) states what the model should not be used for?"
   options:
     - "Intended use"
     - "Factors"

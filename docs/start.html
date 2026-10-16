@@ -11,10 +11,11 @@
 <script>
 MathJax = {
   tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]], tags: "all" },
+  output: { displayOverflow: "linebreak", linebreaks: { inline: true, width: "100%" } },
   svg: { fontCache: "global" }
 };
 </script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/4.1.3/tex-svg.js"></script>
 </head>
 <body>
 <a class="skip" href="#content">Skip to the content</a>
@@ -39,8 +40,8 @@ MathJax = {
 <h2 id="how-the-course-is-organized">How the course is organized</h2>
 <p>The course has twelve units in five parts: foundations (Units 1 to 4), deep learning (Units 5 and 6), attacking and defending machine learning (Units 7 and 8), generative models and governance (Units 9 to 11), and a capstone project (Unit 12). The contents page lists every unit with a one-line summary.</p>
 <p>Units 1 to 11 each have three lessons, one or more labs, a set of exercises with worked solutions, and a self-check quiz. A lesson develops one topic with its definitions, equations, at least one worked example you can check by hand, figures, and citations to the sources it relies on. Questions headed "Check your understanding" appear where they belong in the text, with the answer hidden until you open it. Try each one before you look. A lab is a notebook that runs the methods of the unit on data, and the lessons quote its results. The exercises mix calculation, derivation, short coding tasks and design questions, and the quiz checks the main ideas in a few minutes. Unit 12 is a guide to planning, running and reporting a project of your own, using the evaluation checklist that the course builds up.</p>
-<p>Expect to spend about 8 to 10 hours on a unit, including the lab, the exercises and the quiz. The units are meant to be taken in order, since later units use the measures, the dataset and the evaluation rules of Units 1 and 2. If you already know the standard supervised and unsupervised methods and basic neural networks, you can move quickly through Units 3 to 5, but do not skip Units 1 and 2.</p>
-<p>Every number in a lesson that comes from running code is filled in from the results file of the lab that produced it, so the text and the notebooks always agree. Numbers in worked examples are computed in the text, and you can check them with a calculator.</p>
+<p>Expect to spend about 8 to 10 hours on each of Units 1 to 11, including the labs, the exercises and the quiz. Unit 12 takes about 2 hours for the lesson, exercises and quiz, plus the time for the project itself (about 10, 25 or 50 hours for a small, medium or large project). The units are meant to be taken in order, since later units use the measures, the dataset and the evaluation rules of Units 1 and 2. If you already know the standard supervised and unsupervised methods and basic neural networks, you can move quickly through Units 3 to 5, but do not skip Units 1 and 2.</p>
+<p>Every number in a lesson that comes from a lab is filled in from the results file of that lab, so the text and the notebooks always agree. Numbers in worked examples and in the short code snippets of the lessons are given in the text, and you can check them with a calculator or by running the snippet.</p>
 <h2 id="running-the-labs">Running the labs</h2>
 <p>Each lab card has three links: Open in Colab, which runs the notebook in your browser; Read with outputs, a static page showing the notebook as it ran when the course was built; and Notebook on GitHub. The card also states roughly how many minutes the lab takes on a laptop CPU. No lab needs a GPU.</p>
 <h3 id="in-google-colab">In Google Colab</h3>
@@ -53,7 +54,7 @@ python -m pip install -r requirements.txt
 jupyter lab
 </code></pre></div>
 
-<p>The activation command above is for Windows. On macOS or Linux it is <code>source .venv/bin/activate</code>. Then open a notebook under <code>labs/</code>, for example <code>labs/unit-01/lab01-first-look.ipynb</code>. Run it from its own folder, which Jupyter does by default, so that the relative path to <code>data/</code> resolves. With the pinned versions, the labs should reproduce the printed results, apart from possible differences in the last digits on other processors or operating systems. The Python primer explains virtual environments and why the versions are pinned.</p>
+<p>The commands above are for Windows. On macOS or Linux, create the environment with <code>python3 -m venv .venv</code> and activate it with <code>source .venv/bin/activate</code>; once it is active, the remaining commands work as shown. Then open a notebook under <code>labs/</code>, for example <code>labs/unit-01/lab01-first-look.ipynb</code>. Run it from its own folder, which Jupyter does by default, so that the relative path to <code>data/</code> resolves. With the pinned versions, the labs should reproduce the printed results, apart from possible differences in the last digits on other processors or operating systems. The Python primer explains virtual environments and why the versions are pinned.</p>
 <h2 id="ethics-and-authorization">Ethics and authorization</h2>
 <p>Several units teach attacks: evading detectors, poisoning training data, extracting models, inferring membership in training sets, and injecting instructions into language models. Practice them only on systems, models and data that you own or are explicitly authorized to test. Scanning, probing or attacking a system without permission can be illegal and can cause real harm to its owners and users, whatever your intent. The attack labs in this course operate on small models that you train yourself or download for the purpose, and on synthetic or public benchmark data, and none of them is directed at any system outside your own notebook. When you move from the labs to real systems, get written authorization that states the scope, and treat any data you handle, especially personal data, according to the rules that apply to it.</p>
 <h2 id="reporting-errors">Reporting errors</h2>

@@ -1,6 +1,6 @@
 # Preparing security data
 
-A learning algorithm sees only a table of numbers. Everything between the raw evidence (packets, log lines, files, messages) and that table is a sequence of decisions, and most of them change what the model can learn. This lesson covers the decisions that matter most for security data, namely cleaning, missing values, categorical variables, scaling, skewed counts and text. One rule applies to all of them. A step that treats each record on its own, such as dropping exact duplicates or taking a logarithm, can be done before the data is split. A step that learns something from the data, such as a median, a vocabulary or the attack rate of a category, must learn it from the training data only.
+A learning algorithm sees only a table of numbers. Everything between the raw evidence (packets, log lines, files, messages) and that table is a sequence of decisions, and most of them change what the model can learn. This lesson covers the decisions that matter most for security data, namely cleaning, missing values, categorical variables, scaling, skewed counts and text. One rule applies to all of them. A step that learns nothing from the data, such as dropping exact duplicates or taking a logarithm, can be done before the data is split. A step that learns something from the data, such as a median, a vocabulary or the attack rate of a category, must learn it from the training data only.
 
 ## What security data looks like
 
@@ -27,16 +27,16 @@ Whether a row survives deduplication depends only on whether an identical row ex
 A rule that depends on the whole dataset is different. Removing outliers defined as values more than three standard deviations from the mean uses a mean and a standard deviation, and if those are computed on all the data, the test set has shaped the training set. [+@arp2022] call this selective snooping, a form of data snooping, and give the removal of outliers based on statistics of the complete dataset as their example. [[fig:u02-prep-order]] shows where each kind of step belongs.
 
 ::: figure u02-prep-order
-The order of data preparation. Steps on the left of the split act on each record alone (deduplication, fixing units and time zones, log transforms) and may be applied to all data. Steps on the right learn parameters from data (imputation values, encoder vocabularies and target statistics, scaling constants, TF-IDF weights, the model itself) and are fitted on the training set only, then applied unchanged to the validation and test sets.
+The order of data preparation. Steps on the left of the split learn nothing from the data (deduplication, fixing units and time zones, log transforms) and may be applied to all data. Steps on the right learn parameters from data (imputation values, encoder vocabularies and target statistics, scaling constants, TF-IDF weights, the model itself) and are fitted on the training set only, then applied unchanged to the validation and test sets.
 :::
 
-In scikit-learn the simplest way to respect this order is to put every learned step inside a `Pipeline` or `ColumnTransformer` and to call `fit` only on training data. Cross-validation then refits the whole pipeline inside each fold automatically.
+In scikit-learn the simplest way to respect this order is to put every learned step inside a `Pipeline` or `ColumnTransformer` and to call `fit` only on training data. Cross-validation (Lesson 2.2) then refits the whole pipeline inside each fold automatically.
 
 ## Missing values
 
 Security data has gaps because a parser fails on a malformed packet, a field exists only for one protocol (an HTTP user agent has no meaning for a DNS query), a sensor is down for an hour, or an attacker deletes logs. The course dataset has no missing values, but real telemetry is rarely so complete.
 
-You can drop rows with gaps, which is safe only when gaps are rare and unrelated to the label. You can impute, replacing each gap with a value such as the median of the column. Or you can use a model that handles missing values natively. In scikit-learn the tree-based classifiers, among them `DecisionTreeClassifier`, `RandomForestClassifier` and `HistGradientBoostingClassifier`, accept `NaN` directly. The last learns at each split whether records with a missing value should go left or right, so missingness itself can carry information.
+You can drop rows with gaps, which is safe only when gaps are rare and unrelated to the label. You can impute, replacing each gap with a value such as the median of the column. Or you can use a model that handles missing values natively. In scikit-learn several tree-based classifiers, among them `DecisionTreeClassifier`, `RandomForestClassifier` and `HistGradientBoostingClassifier`, accept `NaN` directly (`GradientBoostingClassifier` does not). They learn at each split whether records with a missing value should go left or right, so missingness itself can carry information.
 
 It often does. A connection without a server certificate, a process without a parent, or an e-mail without an authentication result can be suspicious because the field is empty. When you impute, an indicator column that is 1 where the value was missing preserves this signal,
 
@@ -45,9 +45,11 @@ import numpy as np
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.impute import SimpleImputer
 
-X = np.array([[1.0, 200.0], [np.nan, 3000.0], [0.5, np.nan], [2.0, 150.0]])
+X = np.array([[1.0, 200.0], [np.nan, 3000.0],
+              [0.5, np.nan], [2.0, 150.0]])
 y = np.array([0, 1, 1, 0])
-HistGradientBoostingClassifier(max_iter=5).fit(X, y)    # NaN is accepted as is
+# NaN is accepted as is
+HistGradientBoostingClassifier(max_iter=5).fit(X, y)
 
 # in a real pipeline, fit on the training rows only
 imp = SimpleImputer(strategy="median", add_indicator=True).fit(X)
@@ -68,7 +70,8 @@ Ordinal encoding maps each category to an integer, which is appropriate when the
 from sklearn.preprocessing import OrdinalEncoder
 levels = [["low"], ["medium"], ["high"]]
 print(OrdinalEncoder().fit(levels).categories_)
-enc = OrdinalEncoder(categories=[["low", "medium", "high"]]).fit(levels)
+order = [["low", "medium", "high"]]
+enc = OrdinalEncoder(categories=order).fit(levels)
 print(enc.transform([["high"], ["low"]]))
 ```
 
@@ -82,9 +85,9 @@ Target encoding replaces each category by a statistic of the label within that c
 \mathrm{enc}(c) = \frac{s_c + m\,\bar y}{n_c + m}, \label{eq:target-encoding}
 \]
 
-where \(m \ge 0\) controls how strongly a small category is pulled toward \(\bar y\). Target encoding packs the information of a high-cardinality field into one column, but it uses the label, and that creates a leak inside the training set itself. Consider eight training connections. The service is ssh for three of them (two attacks), http for four (one attack) and dns for one (normal), so \(\bar y = 3/8 = 0.375\). The table below gives the frequency, mean-label and smoothed encodings of each service.
+where \(m \ge 0\) controls how strongly a small category is pulled toward \(\bar y\). Target encoding packs the information of a high-cardinality field into one column, but it uses the label, and that creates a leak inside the training set itself. Consider eight training connections. The service is ssh for three of them (two attacks), http for four (one attack) and dns for one (normal), so \(\bar y = 3/8 = 0.375\). The table below gives, for each service, the number of records \(n_c\) and of attacks \(s_c\), the frequency encoding, the mean label \(s_c/n_c\) and the smoothed encoding \eqref{eq:target-encoding} with \(m = 2\).
 
-| Service | Records | Attacks | Frequency | Mean label | Smoothed, \(m = 2\) |
+| Service | \(n_c\) | \(s_c\) | Freq. | Mean | \(m = 2\) |
 |---|---|---|---|---|---|
 | ssh | 3 | 2 | 0.375 | 0.667 | 0.550 |
 | http | 4 | 1 | 0.500 | 0.250 | 0.292 |
@@ -99,7 +102,7 @@ A colleague proposes leave-one-out target encoding, in which each training row i
 :::
 
 ::: answer
-The ssh category has three rows with labels 1, 1 and 0, so \(s_c = 2\) and \(n_c = 3\). A row with label 1 is encoded as \((2-1)/2 = 0.5\), and the row with label 0 as \((2-0)/2 = 1.0\). Within the category, the encoding is a deterministic function of the row's own label, \((s_c - y_i)/(n_c - 1)\), and the attacks receive the lower value. A tree can split on that difference and separate the training rows perfectly. Cross-fitting with \(K\) folds avoids this, because all rows of a category that fall in the same fold receive the same value, computed from the other folds, whatever their own labels.
+The ssh category has three rows with labels 1, 1 and 0, so \(s_c = 2\) and \(n_c = 3\). A row with label 1 is encoded as \((2-1)/2 = 0.5\), and the row with label 0 as \((2-0)/2 = 1.0\). Within the category, the encoding of row \(i\) is a deterministic function of its own label \(y_i\) (1 for an attack, 0 for normal), namely \((s_c - y_i)/(n_c - 1)\), and the attacks receive the lower value. A tree can split on that difference and separate the training rows perfectly. Cross-fitting with \(K\) folds avoids this, because all rows of a category that fall in the same fold receive the same value, computed from the other folds, whatever their own labels.
 :::
 
 Lab 2 measures the size of the effect. It adds to the flow features a synthetic identifier with 2,000 random values that carry no information about the label (about 13 training rows per value) and target-encodes it for a gradient boosting detector ([[fig:u02-target-encoding]]). Without the identifier the detector reaches an average precision (AP, defined in Lesson 2.3) of {{res:lab02-leakage.te_ap_none:.3f}}. With the naive encoding, fitted and applied on the same training rows, it falls to {{res:lab02-leakage.te_ap_naive:.3f}}. With cross-fitting it is {{res:lab02-leakage.te_ap_cross:.3f}}, unharmed, because the model learns that the column is useless. When the naive encoding is computed on all fourteen days before the split, the test rows are encoded with their own labels too, and the same useless column raises the test score to {{res:lab02-leakage.te_ap_all:.3f}}, a number that describes the leak and not the detector.
@@ -112,7 +115,7 @@ Average precision on the test days (days 10 to 13) of a gradient boosting detect
 
 Standardization maps each numeric feature \(x_j\) to \(z_j = (x_j - \mu_j)/\sigma_j\), where \(\mu_j\) and \(\sigma_j\) are the mean and standard deviation of feature \(j\) on the training data. Min-max scaling maps the training range to \([0, 1]\). Whether a model needs either depends on how it uses the features.
 
-Models that compute distances between records, such as k-nearest neighbors, k-means clustering and support vector machines with a radial basis function kernel, need scaling, because otherwise the feature with the largest numeric range dominates every distance. In `flows.csv`, `src_bytes` reaches hundreds of millions while `serror_rate` lies between 0 and 1, so an unscaled Euclidean distance is essentially a difference in bytes. Regularized linear models need it because the penalty treats all coefficients alike. A feature with a small numeric range (bytes counted in gigabytes, say) needs a large coefficient to have the same effect as the same feature counted in bytes, and the penalty punishes that coefficient more. Principal component analysis needs it because a feature with a large range has a large variance and dominates the directions of maximal variance. Neural networks train faster and more reliably on inputs of similar scale. Tree ensembles, including random forests and gradient boosted trees, do not need scaling, because a split of the form \(x_j \le t\) depends only on the order of the values, and any increasing transformation of \(x_j\) leaves the order unchanged.
+Models that compute distances between records, such as k-nearest neighbors, k-means clustering and support vector machines with a radial basis function kernel, need scaling, because otherwise the feature with the largest numeric range dominates every distance. In `flows.csv`, `src_bytes` reaches hundreds of millions while `serror_rate` lies between 0 and 1, so an unscaled Euclidean distance is essentially a difference in bytes. Regularized linear models need it because the penalty treats all coefficients alike. A feature with a small numeric range (bytes counted in gigabytes, say) needs a large coefficient to have the same effect as the same feature counted in bytes, and the penalty punishes that coefficient more. Principal component analysis needs it because a feature with a large range has a large variance and dominates the directions of maximal variance. Neural networks train faster and more reliably on inputs of similar scale. Tree ensembles, including random forests and gradient boosted trees, do not need scaling, because a split of the form \(x_j \le \theta\) at a threshold \(\theta\) depends only on the order of the values, and any increasing transformation of \(x_j\) leaves the order unchanged.
 
 Lab 2 checks how much it matters to fit a scaler on all the data instead of on the training days. For a logistic regression the change in AP is {{res:lab02-leakage.ap_scaler_diff:+.4f}}, which is negligible. A mean and a standard deviation estimated from {{res:lab02-leakage.n_train_temporal:,}} training rows barely move when {{res:lab02-leakage.n_test_temporal:,}} test rows are added, and a shift or rescaling of a feature affects a logistic regression only through its penalty. The rule stays the same, because the habit that is harmless for a scaler is harmful for the target encoder above, and a pipeline protects you from both.
 
@@ -131,7 +134,7 @@ You train a random forest on `flows.csv` twice, once on raw features and once af
 :::
 
 ::: answer
-No. Both transformations are strictly increasing in each feature, so every possible split \(x_j \le t\) on the raw data corresponds to a split on the transformed data that sends exactly the same records to each side, and the impurity of each candidate split is unchanged. With the same random seed the trees make the same choices. (In practice tiny differences can arise from floating-point ties and from how thresholds are placed between values, but not from the transformation itself.)
+No. Both transformations are strictly increasing in each feature, so every possible split \(x_j \le \theta\) on the raw data corresponds to a split on the transformed data that sends exactly the same records to each side, and the impurity of each candidate split is unchanged. With the same random seed the trees make the same choices. (In practice tiny differences can arise from floating-point ties and from how thresholds are placed between values, but not from the transformation itself.)
 :::
 
 ## Text features for security
@@ -139,7 +142,11 @@ No. Both transformations are strictly increasing in each feature, so every possi
 For command lines, scripts, e-mail bodies and URLs, the classical representation is a bag of words, a vector of counts with one entry per term in a vocabulary learned from the training documents. Term weighting refines it. [+@sparckjones1972] argued that matches on terms that occur in few documents should count for more than matches on frequent terms, and proposed weighting each term by a logarithmic function of its collection frequency. The resulting weight is known as inverse document frequency. In scikit-learn's default form, for a corpus of \(n\) training documents of which \(\mathrm{df}(t)\) contain term \(t\),
 
 \[
-\mathrm{idf}(t) = \ln\frac{1 + n}{1 + \mathrm{df}(t)} + 1, \qquad w_{t,d} = \mathrm{tf}(t,d)\,\mathrm{idf}(t), \label{eq:tfidf}
+\begin{gathered}
+\mathrm{idf}(t) = \ln\frac{1 + n}{1 + \mathrm{df}(t)} + 1, \\
+w_{t,d} = \mathrm{tf}(t,d)\,\mathrm{idf}(t),
+\end{gathered}
+\label{eq:tfidf}
 \]
 
 where \(\mathrm{tf}(t,d)\) is the number of times \(t\) occurs in document \(d\), and each document's vector \(w_{\cdot,d}\) is then divided by its Euclidean length. The added ones prevent division by zero and keep a term that occurs in every document from receiving zero weight.
@@ -160,11 +167,13 @@ How the text is cut into terms matters as much as the weights. Scikit-learn's de
 from sklearn.feature_extraction.text import CountVectorizer
 cmd = ["powershell -nop -w hidden -enc SQBFAFgA"]
 print(CountVectorizer().fit(cmd).get_feature_names_out())
-print(CountVectorizer(token_pattern=r"\S+").fit(cmd).get_feature_names_out())
-print(CountVectorizer(analyzer="char", ngram_range=(3, 3)).fit(cmd).get_feature_names_out()[:8])
+words = CountVectorizer(token_pattern=r"\S+").fit(cmd)
+print(words.get_feature_names_out())
+chars = CountVectorizer(analyzer="char", ngram_range=(3, 3)).fit(cmd)
+print(chars.get_feature_names_out()[:8])
 ```
 
-Character n-grams see fragments like `-en` and ` -w`, survive small changes in spelling, case or obfuscation, and work on strings that have no natural word boundaries, such as URLs and domain names. [+@ma2009] classified URLs as malicious from bag-of-words tokens of the host name and path, split at punctuation, together with host-based features, and reported 95 to 99% accuracy on their data. Whether TF-IDF weights beat raw counts or binary presence depends on the model and the data (in short strings such as URLs most terms occur once), so the representation is a choice to evaluate on validation data, as Lab 3b does for the synthetic URLs of the course.
+Character n-grams see fragments like `-en` and ` -w`, survive small changes in spelling, case or obfuscation, and work on strings that have no natural word boundaries, such as URLs and domain names. [+@ma2009] classified URLs as malicious from bag-of-words tokens of the host name and path, split at punctuation, together with host-based features, and reported 95 to 99% accuracy on their data. Whether TF-IDF weights beat raw counts or binary presence depends on the model and the data (in short strings such as URLs most terms occur once), so the representation is a choice to evaluate on validation data. Lab 3b pairs each model with one weighting, TF-IDF weights for logistic regression and counts for naive Bayes, and compares word tokens with character n-grams for each model over five random 70/30 splits of the synthetic URLs of the course.
 
 The vocabulary and the IDF weights are learned from the corpus, so they too belong on the right of [[fig:u02-prep-order]]. [+@arp2022] note that computing TF-IDF weights or embeddings over the entire dataset is a common mistake that lets test documents shape the features.
 
@@ -185,4 +194,4 @@ Lab 2 removes the duplicated records before any split, keeps every learned step 
 
 ## Summary
 
-Preparing security data means turning heterogeneous evidence into a table without letting the test data shape it. Steps that act on one record at a time, such as deduplication, fixing units and time zones or taking a logarithm, can precede the split. Steps that learn from the data, from imputation values and encoder vocabularies to target statistics, scaling constants and TF-IDF weights, are fitted on training data only, which a pipeline enforces. Missingness can itself be informative. Target encoding needs cross-fitting. Scaling matters for distance-based, regularized linear and neural models but not for trees, and heavy-tailed counts benefit from a log transform. For command lines and URLs, the tokenizer decides what the model can see, which often argues for custom tokens or character n-grams.
+Preparing security data means turning heterogeneous evidence into a table without letting the test data shape it. Steps that learn nothing from the data, such as deduplication, fixing units and time zones or taking a logarithm, can precede the split. Steps that learn from the data, from imputation values and encoder vocabularies to target statistics, scaling constants and TF-IDF weights, are fitted on training data only, which a pipeline enforces. Missingness can itself be informative. Target encoding needs cross-fitting. Scaling matters for distance-based, regularized linear and neural models but not for trees, and heavy-tailed counts benefit from a log transform. For command lines and URLs, the tokenizer decides what the model can see, which often argues for custom tokens or character n-grams.
