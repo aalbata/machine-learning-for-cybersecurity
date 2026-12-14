@@ -25,6 +25,7 @@ MathJax = {
   <p class="kicker"><a href="index.html">Unit 6</a> &middot; Lesson 6.2</p>
   <h1>Sequence models for logs</h1>
   <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
+  <p class="byline">This course was developed as part of an NSF-funded faculty fellowship, the 2026 <a href="https://gwu-ai-cyber-edu.github.io/">AI in Cybersecurity Education Summer Institute</a> at The George Washington University.</p>
 </header>
 <p>System logs are a sequence. Each line records an event, and the order of events carries meaning. A privileged action that follows a granted privilege request is ordinary; the same privileged action with no preceding authorization is not. A detector that treats log lines as an unordered bag of features throws away that order. This lesson builds models that read a log as a sequence of event templates and predict what should come next, flagging anything surprising. It develops the n-gram baseline, recurrent networks and the vanishing-gradient problem that limits them, the long short-term memory (LSTM) cell that mitigates it, and the DeepLog approach to anomaly detection. It also states carefully what a sequence model adds over an ordinary classifier, because ordinary classifiers can use order too.</p>
 <h2 id="logs-as-sequences-of-event-templates">Logs as sequences of event templates</h2>

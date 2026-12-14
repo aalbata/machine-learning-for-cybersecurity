@@ -25,6 +25,7 @@ MathJax = {
   <p class="kicker"><a href="index.html">Unit 7</a> &middot; Lesson 7.2</p>
   <h1>Gradient attacks, from FGSM to PGD</h1>
   <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
+  <p class="byline">This course was developed as part of an NSF-funded faculty fellowship, the 2026 <a href="https://gwu-ai-cyber-edu.github.io/">AI in Cybersecurity Education Summer Institute</a> at The George Washington University.</p>
 </header>
 <p>An adversarial example is an input that a model misclassifies but that a person would judge essentially unchanged, or in a security setting one that still performs its malicious function. <a class="cite" href="#ref-biggio2013">Biggio et al. (2013)</a> computed such examples by gradient descent against a PDF malware detector and a handwritten-digit classifier, and <a class="cite" href="#ref-szegedy2014">Szegedy et al. (2014)</a> found the same brittleness in deep image networks. The striking fact is how little change is needed, and that the change can be computed directly from the model's gradient. This lesson develops the gradient attacks used throughout the field, from the single-step fast gradient sign method to projected gradient descent, with a worked example you can check by hand, and then explains why the image notion of an imperceptible perturbation does not carry over to security, where an attack must preserve function.</p>
 <h2 id="the-gradient-the-attacker-uses">The gradient the attacker uses</h2>

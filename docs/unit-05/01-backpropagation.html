@@ -25,6 +25,7 @@ MathJax = {
   <p class="kicker"><a href="index.html">Unit 5</a> &middot; Lesson 5.1</p>
   <h1>Neurons, layers and backpropagation</h1>
   <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
+  <p class="byline">This course was developed as part of an NSF-funded faculty fellowship, the 2026 <a href="https://gwu-ai-cyber-edu.github.io/">AI in Cybersecurity Education Summer Institute</a> at The George Washington University.</p>
 </header>
 <p>Logistic regression (Lesson 3.1) draws one linear boundary through feature space. Many security problems need more, such as a combination of features that matters only when both are high, a pattern in a byte sequence, or an interaction between time of day and destination. A neural network builds such functions by composing simple units, and it is trained by the same gradient descent as logistic regression. What makes training possible at scale is an efficient way to compute the gradient of the loss with respect to every weight, the algorithm called backpropagation. This lesson defines the neuron and the multilayer perceptron, explains why nonlinear activations are necessary, states what the universal approximation theorem does and does not promise, and then works through backpropagation on a network small enough to check by hand. The same gradient computation reappears in Unit 7, where an attacker uses it to find inputs that fool a model.</p>
 <h2 id="the-neuron-and-its-activation">The neuron and its activation</h2>

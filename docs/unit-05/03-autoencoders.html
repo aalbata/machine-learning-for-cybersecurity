@@ -25,6 +25,7 @@ MathJax = {
   <p class="kicker"><a href="index.html">Unit 5</a> &middot; Lesson 5.3</p>
   <h1>Autoencoders for anomaly detection</h1>
   <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
+  <p class="byline">This course was developed as part of an NSF-funded faculty fellowship, the 2026 <a href="https://gwu-ai-cyber-edu.github.io/">AI in Cybersecurity Education Summer Institute</a> at The George Washington University.</p>
 </header>
 <p>Lesson 4.2 scored records by how badly a few principal components reconstruct them. An autoencoder generalizes that idea. It is a neural network trained to reproduce its input through a narrow intermediate layer, and when it is trained on normal traffic, the error with which it reconstructs a new record serves as an anomaly score. This lesson defines the architecture, shows that a linear autoencoder learns nothing beyond PCA, examines what reconstruction error does and does not measure, describes Kitsune, a network intrusion detector built from autoencoders, and compares an autoencoder with an isolation forest on the course data under an alert budget.</p>
 <h2 id="architecture-and-training">Architecture and training</h2>

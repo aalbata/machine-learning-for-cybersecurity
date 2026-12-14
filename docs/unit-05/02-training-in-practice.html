@@ -25,6 +25,7 @@ MathJax = {
   <p class="kicker"><a href="index.html">Unit 5</a> &middot; Lesson 5.2</p>
   <h1>Training neural networks in practice</h1>
   <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
+  <p class="byline">This course was developed as part of an NSF-funded faculty fellowship, the 2026 <a href="https://gwu-ai-cyber-edu.github.io/">AI in Cybersecurity Education Summer Institute</a> at The George Washington University.</p>
 </header>
 <p>Backpropagation supplies the gradient, and turning it into a trained detector requires a series of further choices. How many records contribute to each step, how large the step is and how it changes over time, where the weights start, how the features are scaled, how the network is kept from memorizing its training data, and how the rare class is weighted all change the model that comes out. This lesson covers these choices in the order you meet them when you train a detector, illustrates most of them with Lab 5b on the course dataset, and points out where scikit-learn's <code>MLPClassifier</code> differs from a network written in PyTorch. The textbook of Goodfellow, Bengio and Courville (<a class="cite" href="#ref-goodfellow2016">Goodfellow et al., 2016</a>) covers the optimization, initialization and regularization topics in more depth and is the background reference for this lesson.</p>
 <h2 id="epochs-mini-batches-and-iterations">Epochs, mini-batches and iterations</h2>

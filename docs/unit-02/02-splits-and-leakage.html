@@ -25,6 +25,7 @@ MathJax = {
   <p class="kicker"><a href="index.html">Unit 2</a> &middot; Lesson 2.2</p>
   <h1>Splits, leakage and cross-validation</h1>
   <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
+  <p class="byline">This course was developed as part of an NSF-funded faculty fellowship, the 2026 <a href="https://gwu-ai-cyber-edu.github.io/">AI in Cybersecurity Education Summer Institute</a> at The George Washington University.</p>
 </header>
 <p>A score on held-out data is an estimate of how a detector will perform on data it has not seen. It is a good estimate only if the held-out data stands in the same relation to the training data as future traffic will stand to everything the detector learned from. In security that relation has three features that a random split ignores. The future contains attacks that did not exist in the past, records from the same host or campaign resemble one another, and some information that is easy to find in a stored dataset is not available at the moment a detector must decide. This lesson shows how to split data so that the test resembles deployment, how to use cross-validation without biasing the estimate, and how leakage, the use of information that would not be available in practice, inflates scores. Lab 2 measures each effect on the course dataset.</p>
 <h2 id="training-validation-and-test-sets">Training, validation and test sets</h2>

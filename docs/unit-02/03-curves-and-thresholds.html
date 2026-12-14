@@ -25,6 +25,7 @@ MathJax = {
   <p class="kicker"><a href="index.html">Unit 2</a> &middot; Lesson 2.3</p>
   <h1>ROC and precision-recall curves, and choosing a threshold</h1>
   <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
+  <p class="byline">This course was developed as part of an NSF-funded faculty fellowship, the 2026 <a href="https://gwu-ai-cyber-edu.github.io/">AI in Cybersecurity Education Summer Institute</a> at The George Washington University.</p>
 </header>
 <p>Most classifiers do not output a decision. They output a score, such as a predicted probability of attack or a distance from a decision boundary, and an alert is raised when the score exceeds a threshold. Every threshold gives a different confusion matrix, so a single precision or recall describes one operating point of a detector, not the detector. This lesson describes all operating points at once with two curves, the receiver operating characteristic (ROC) curve and the precision-recall curve, explains how each depends on the base rate, and then shows how to choose the operating point at which a security team runs the detector, either from an alert budget or from the costs of errors. Choosing from costs requires calibrated probabilities, so the lesson ends with calibration.</p>
 <h2 id="the-roc-curve-and-its-area">The ROC curve and its area</h2>

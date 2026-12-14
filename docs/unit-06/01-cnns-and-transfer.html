@@ -25,6 +25,7 @@ MathJax = {
   <p class="kicker"><a href="index.html">Unit 6</a> &middot; Lesson 6.1</p>
   <h1>Convolutional networks and transfer learning</h1>
   <p class="byline">Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates</p>
+  <p class="byline">This course was developed as part of an NSF-funded faculty fellowship, the 2026 <a href="https://gwu-ai-cyber-edu.github.io/">AI in Cybersecurity Education Summer Institute</a> at The George Washington University.</p>
 </header>
 <p>A fully connected network treats its input as a flat list of numbers and learns a separate weight for every input position. For an image, or for any security signal with a spatial or sequential layout, that is wasteful and fragile, because the same local pattern appearing in a new position looks entirely new to the model, and the number of weights grows with the input size. Convolutional networks replace the dense connection with a small filter that is applied at every position, which encodes the assumption that a useful local pattern is worth detecting wherever it occurs. This lesson develops the convolution operation and its arithmetic, counts the parameters it saves, explains what the architecture does and does not guarantee about shifts, and then turns to transfer learning, the practice of reusing a network trained on a large dataset as the starting point for a task with few labels. The security applications are malware images and detectors for synthetic media.</p>
 <h2 id="convolution-as-a-shared-local-filter">Convolution as a shared local filter</h2>
