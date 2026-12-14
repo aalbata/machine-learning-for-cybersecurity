@@ -2,6 +2,8 @@
 
 A free course by Dr. Ali Al Bataineh, Higher Colleges of Technology, United Arab Emirates.
 
+This course was developed as part of an NSF-funded faculty fellowship, the 2026 [AI in Cybersecurity Education Summer Institute](https://gwu-ai-cyber-edu.github.io/) at The George Washington University.
+
 ![Code: MIT](https://img.shields.io/badge/Code-MIT-blue.svg)
 ![Content: CC BY 4.0](https://img.shields.io/badge/Content-CC%20BY%204.0-lightgrey.svg)
 
@@ -80,10 +82,6 @@ python tools/build_labs.py       # runs every lab and records its results
 python tools/make_figures.py     # draws every figure
 python tools/build_site.py       # builds the website in docs/
 ```
-
-## Acknowledgment
-
-Dr. Ali Al Bataineh was selected as a faculty fellow for the 2026 NSF-funded [AI in Cybersecurity Education Summer Institute](https://gwu-ai-cyber-edu.github.io/), which was hosted at The George Washington University and co-organized by Dr. Rebecca Hwa.
 
 ## How to cite
 
