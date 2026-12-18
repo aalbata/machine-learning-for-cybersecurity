@@ -32,10 +32,11 @@ def arrow(ax, x0, y0, x1, y1, color=None, ls="-", connection="arc3"):
 def rmf_functions():
     """Lesson 11.1: the four functions of the NIST AI RMF core."""
     fig, ax = plt.subplots(figsize=(WIDTH, 3.9))
-    ax.set_xlim(0, 10); ax.set_ylim(0, 6); ax.set_aspect("equal"); ax.axis("off")
+    ax.set_xlim(0, 10); ax.set_ylim(-0.05, 6.05); ax.set_aspect("equal"); ax.axis("off")
     ax.add_patch(Circle((5, 3), 3.0, fc="#EEF2F7", ec=COLORS["accent"], lw=1.4, zorder=0))
     ax.text(5, 5.62, "GOVERN", ha="center", fontsize=10, color=COLORS["accent"])
-    ax.text(5, 5.3, "ownership, policies, roles, incident response", ha="center", fontsize=7.5, color=COLORS["accent"])
+    ax.text(5, 5.54, "ownership, policies, roles,\nincident response", ha="center", va="top", fontsize=6.2,
+            linespacing=1.1, color=COLORS["accent"])
     centers = {"MAP": (3.6, 2.2), "MEASURE": (6.4, 2.2), "MANAGE": (5.0, 3.85)}
     notes = {"MAP": "purpose, decision\nsupported, people\naffected, threats",
              "MEASURE": "error rates, base\nrate, per-group\nresults, robustness",
@@ -73,7 +74,8 @@ def eu_timeline():
     for (d, label), h in zip(amended, levels_down):
         ax.plot([x(d), x(d)], [0, h], color=COLORS["attack"], lw=0.9)
         ax.plot(x(d), 0, "s", color=COLORS["attack"], ms=6)
-        ax.text(x(d), h - 0.05, f"{label}\n{d.day} {d.strftime('%b')} {d.year}", ha="center", va="top", fontsize=7.3)
+        shift = -0.14 if label.startswith("2026 amendment") else 0.0  # clears the stem of the next date
+        ax.text(x(d) + shift, h - 0.05, f"{label}\n{d.day} {d.strftime('%b')} {d.year}", ha="center", va="top", fontsize=7.3)
     ax.plot([x(date(2027, 8, 2))] * 2, [0, 0.75], color=COLORS["gray"], lw=0.8)
     ax.plot(x(date(2027, 8, 2)), 0, "o", mfc="white", mec=COLORS["normal"], ms=6)
     ax.text(x(date(2027, 8, 2)), 0.8, "High-risk, Annex I\n(original date)\n2 Aug 2027", ha="center", va="bottom",
@@ -83,7 +85,7 @@ def eu_timeline():
                     arrowprops=dict(arrowstyle="-|>", color=COLORS["gray"], lw=0.9, ls="--",
                                     connectionstyle="arc3,rad=-0.35"))
     for yr in range(2025, 2029):
-        ax.text(x(date(yr, 1, 1)), -0.12, str(yr), ha="center", va="top", fontsize=7.5, color=COLORS["gray"])
+        ax.text(x(date(yr, 1, 1)) + 0.02, -0.12, str(yr), ha="left", va="top", fontsize=7.5, color=COLORS["gray"])
         ax.plot([x(date(yr, 1, 1))] * 2, [-0.04, 0.04], color=COLORS["gray"], lw=0.8)
     ax.set_xlim(x(date(2024, 5, 1)), x(date(2028, 12, 1)))
     ax.set_ylim(-2.2, 2.2)

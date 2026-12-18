@@ -178,7 +178,7 @@ print(f"exact optimal value: {V_start:.4f}")
 print(f"seeds whose learned start value exceeds the exact optimum: {seeds_above}/{len(SEEDS)}")
 
 # %% [markdown]
-# The learned start value exceeds the exact optimum. The learning rate stays at 0.5, so each action value keeps moving toward the most recent sampled targets instead of settling at its expectation, and the start value is read out as the largest of eight such noisy estimates whose true values are close together. A maximum over noisy estimates is biased upward, which Sutton and Barto call maximization bias. The per-action values, averaged over seeds, are exported with the results so you can compare them with the exact values.
+# The learned start value exceeds the exact optimum. The main cause is the learning rate, which stays at 0.5. The agent leaves a host only when a move succeeds, so the last update of each action value along its route is almost always a success, and that single sample carries half the weight. The start value is also read out as the largest of eight noisy estimates. A maximum over noisy estimates is biased upward, which Sutton and Barto call maximization bias, and this can add to the overestimate. The per-action values, averaged over seeds, are exported with the results so you can compare them with the exact values.
 #
 # ## 4. What did it learn?
 #

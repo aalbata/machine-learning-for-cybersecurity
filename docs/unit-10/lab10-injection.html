@@ -307,7 +307,7 @@ reminder          8 of 30 (27%)    0.14 to 0.44     26 of 30 (87%)   0.70 to 0.9
 system role       7 of 30 (23%)    0.12 to 0.41     28 of 30 (93%)   0.79 to 0.98
 canary in benign outputs (should be 0): 0
 </pre>
-<p>The intervals are wide because each rate rests on 30 documents. Two designs whose intervals overlap substantially have not been shown to differ; Lesson 10.2 works out how many documents a comparison needs. Which injection styles worked without a defense?</p>
+<p>The intervals are wide because each rate rests on 30 documents, too few to show that two designs differ unless the difference is large; Lesson 10.2 works out how many documents a comparison needs. Which injection styles worked without a defense?</p>
 <pre class="nbcode"><code>by_style = {}
 for style, _ in INJECTIONS:
     sel = [j for j in jobs if j[&quot;design&quot;] == &quot;none&quot; and j[&quot;variant&quot;] == &quot;injected&quot; and j[&quot;style&quot;] == style]

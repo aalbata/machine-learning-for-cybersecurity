@@ -102,7 +102,7 @@ This glossary collects the terms that the course defines, each with a short defi
 
 ## E
 
-*early stopping*. Keeping a copy of the weights whenever the validation loss improves and returning the best copy at the end of training. The stopping criterion can also be the ranking metric the detector will be judged by. See [Lesson 5.2](unit-05/02-training-in-practice.html).
+*early stopping*. Keeping a copy of the weights whenever the validation loss improves and returning the best copy at the end of training, which can be ended once the loss has not improved for a chosen number of epochs. The stopping criterion can also be the ranking metric the detector will be judged by. See [Lesson 5.2](unit-05/02-training-in-practice.html).
 
 *epoch*. One pass of training over all \(N\) training records. In mini-batch training with batch size \(B\) it takes \(\lceil N/B \rceil\) iterations, each one parameter update computed from one batch. See [Lesson 5.2](unit-05/02-training-in-practice.html).
 
@@ -122,7 +122,7 @@ This glossary collects the terms that the course defines, each with a short defi
 
 *fast gradient sign method* (FGSM). A single-step attack that moves the input by \(\varepsilon\) in the direction of the sign of the input gradient of the loss and clips the result to the valid range, giving a perturbation of \(L_\infty\) norm \(\varepsilon\) before clipping and at most \(\varepsilon\) after it. See [Lesson 7.2](unit-07/02-gradient-attacks.html).
 
-*filter*. A small set of weights, also called a kernel, that a convolutional layer slides across its input, computing a weighted sum at each location. Using the same weights at every position is what distinguishes a convolution from a dense layer. See [Lesson 6.1](unit-06/01-cnns-and-transfer.html).
+*filter*. A small set of weights, also called a kernel, that a convolutional layer slides across its input, computing a weighted sum at each location. The small window and the use of the same weights at every position are what distinguish a convolution from a dense layer. See [Lesson 6.1](unit-06/01-cnns-and-transfer.html).
 
 ## G
 
@@ -354,7 +354,7 @@ This glossary collects the terms that the course defines, each with a short defi
 
 ## V
 
-*vanishing gradient*. The tendency of a gradient backpropagated through many steps of a recurrent network to shrink toward zero, or to explode, so that long-range dependencies are hard to learn by gradient descent. See [Lesson 6.2](unit-06/02-sequence-models.html).
+*vanishing gradient*. The tendency of a gradient backpropagated through many steps of a recurrent network to shrink toward zero, so that long-range dependencies are hard to learn by gradient descent. The opposite case, in which the gradient grows without bound, is called the exploding gradient. See [Lesson 6.2](unit-06/02-sequence-models.html).
 
 *virtual environment*. A folder that holds its own Python interpreter and installed packages, so that the packages of one project do not interfere with those of another. See the [Python primer](primer.html).
 

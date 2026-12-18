@@ -121,6 +121,17 @@ def bootstrap(y, alert, reps=1000, seed=0):
             out[k].append(m[k])
     return {k: (float(np.nanpercentile(v, 2.5)), float(np.nanpercentile(v, 97.5))) for k, v in out.items()}
 
+def gap_intervals(thresholds, reps=1000):
+    """Percentile 95% intervals of the difference between the sites, B minus A."""
+    draws = {}
+    for s in "AB":
+        m = g_test == s
+        y, alert = y_test[m], (s_test[m] >= thresholds[s]).astype(int)
+        r = np.random.default_rng(ord(s))
+        draws[s] = [rates(y[i], alert[i]) for i in (r.integers(0, len(y), len(y)) for _ in range(reps))]
+    return {k: [float(v) for v in np.nanpercentile([b[k] - a[k] for a, b in zip(draws["A"], draws["B"])], [2.5, 97.5])]
+            for k in ("tpr", "fpr")}
+
 def audit(thresholds, label):
     rows = []
     for s in "AB":
@@ -135,9 +146,12 @@ def audit(thresholds, label):
 cols = ["site", "threshold", "tp", "fp", "tpr", "tpr_lo", "tpr_hi", "fpr", "fpr_lo", "fpr_hi", "precision", "alert_rate"]
 global_audit = audit({"A": t_global, "B": t_global}, "global")
 print(global_audit[cols].round(4).to_string(index=False))
+gap_ci = gap_intervals({"A": t_global, "B": t_global})
+print(f"site B minus site A, 95% intervals: TPR {gap_ci['tpr'][0]:+.3f} to {gap_ci['tpr'][1]:+.3f}, "
+      f"FPR {gap_ci['fpr'][0]:+.4f} to {gap_ci['fpr'][1]:+.4f}")
 
 # %% [markdown]
-# Both sites face the same threshold. The cell above prints, for each site, the counts of true and false alerts, the two error rates with their bootstrap intervals, precision and the share of connections that raise an alert. Read the false positive rates first, since they say how often a person at each site is disturbed for nothing. The rate at site B is higher than at site A, and so is its true positive rate. The false positive rates, however, rest on a few dozen false alerts and the true positive rates on about two hundred attacks at each site, and both pairs of intervals overlap. An audit reports the rates, the counts behind them and the intervals together. The alert rates also differ, partly because site B has more attacks; equal alert rates (demographic parity) would require the detector to alert on site B's connections no more often than on site A's despite that difference.
+# Both sites face the same threshold. The cell above prints, for each site, the counts of true and false alerts, the two error rates with their bootstrap intervals, precision and the share of connections that raise an alert. Read the false positive rates first, since they say how often a person at each site is disturbed for nothing. The rate at site B is higher than at site A, and so is its true positive rate. The false positive rates, however, rest on a few dozen false alerts and the true positive rates on about two hundred attacks at each site, and the intervals of both differences, in the last line of the output, include zero. Overlapping intervals of the two sites would not be enough to conclude this, because two 95% intervals can overlap although the difference is clear. An audit reports the rates, the counts behind them and the intervals together. The alert rates also differ, partly because site B has more attacks; equal alert rates (demographic parity) would require the detector to alert on site B's connections no more often than on site A's despite that difference.
 #
 # The overall false positive rate on the test days is also only about half of the 1% chosen on the training days. Section 6 explains why.
 #
@@ -356,6 +370,9 @@ for _, row in summary.iterrows():
     results[f"{tag}_total_precision"] = float(row["precision"])
     results[f"{tag}_tpr_gap"] = float(row["tpr_gap"])
     results[f"{tag}_fpr_gap"] = float(row["fpr_gap"])
+for k in ("tpr", "fpr"):
+    results[f"global_{k}_gap_lo"], results[f"global_{k}_gap_hi"] = gap_ci[k]
+results["global_fpr_gap_lo_pp"], results["global_fpr_gap_hi_pp"] = (100 * v for v in gap_ci["fpr"])
 results["fpr_ratio_global"] = float(global_audit["fpr"].iloc[1] / global_audit["fpr"].iloc[0])
 results["alert_rate_ratio_global"] = float(global_audit["alert_rate"].iloc[1] / global_audit["alert_rate"].iloc[0])
 

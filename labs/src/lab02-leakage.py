@@ -364,7 +364,7 @@ plt.show()
 #
 # - Change `test_size` in the grouped split to 0.5. Predict whether the spread across seeds grows or shrinks, then check.
 # - Replace 2,000 by 200 identifiers in `conn_id`. With about 130 rows per identifier, how much damage does the naive encoding still do?
-# - Set the budget to 5 alerts per day. Which families disappear from the alerts first?
+# - Set the budget to 4 alerts per day. Which families disappear from the alerts?
 # - Use `strategy="quantile"` in `calibration_curve`. Why do the bins look different for a rare class?
 #
 # ## Results summary
@@ -373,9 +373,11 @@ plt.show()
 
 # %%
 def thin(x, y, n=300):
-    """Keep at most n points of a curve, always including both ends."""
-    idx = np.unique(np.linspace(0, len(x) - 1, min(n, len(x))).round().astype(int))
-    return [float(v) for v in np.asarray(x)[idx]], [float(v) for v in np.asarray(y)[idx]]
+    """Keep at most n points, spaced evenly along the drawn curve, always including both ends."""
+    x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+    along = np.concatenate([[0.0], np.cumsum(np.abs(np.diff(x)) + np.abs(np.diff(y)))])
+    idx = np.unique(np.searchsorted(along, np.linspace(0, along[-1], min(n, len(x)))).clip(0, len(x) - 1))
+    return [float(v) for v in x[idx]], [float(v) for v in y[idx]]
 
 
 results = {

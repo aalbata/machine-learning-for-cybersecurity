@@ -10,7 +10,7 @@ In security, clean training data means a reviewed period, which is expensive and
 
 ## Isolation forest
 
-[+@liu2008] built a detector on the observation that anomalies are few and different, so they are easier to separate from the rest of the data than normal points are. An *isolation tree* is grown on a random subsample of the training data by repeatedly choosing a feature at random and a split value uniformly between that feature's minimum and maximum in the current node, until each point is alone or a height limit is reached. The *path length* \(h(x)\) of a point is the number of edges from the root to the leaf where it ends. A point in a sparse region is isolated after a few splits; a point deep inside a dense cluster needs many. [[fig:u04-isolation]] shows one tree's splits for each case.
+[+@liu2008] built a detector on the observation that anomalies are few and different, so they are easier to separate from the rest of the data than normal points are. An *isolation tree* is grown on a random subsample of the training data by repeatedly choosing a feature at random and a split value uniformly between that feature's minimum and maximum in the current node, until each point is alone or a height limit is reached. The *path length* \(h(x)\) of a point is the number of edges from the root to the leaf where it ends. If the height limit stops the tree while that leaf still holds \(m > 1\) training points, the term \(c(m)\), defined below, is added to stand for the part of the tree that was not grown. A point in a sparse region is isolated after a few splits; a point deep inside a dense cluster needs many. [[fig:u04-isolation]] shows one tree's splits for each case.
 
 ::: figure u04-isolation
 Isolation by random axis-parallel splits, on 61 synthetic points drawn by the figure script. (a) The splits of one random isolation tree until the red outlier is alone. (b) The splits of a tree until a point near the center of the cloud is alone; many more are needed. (c) The anomaly score of equation \eqref{eq:iforest} as a function of the average path length for subsamples of n = 256; the score is 0.5 when the average path length equals c(256), marked by the dotted lines.
@@ -33,7 +33,7 @@ s(x, n) = 2^{-\mathbb{E}[h(x)]/c(n)} , \label{eq:iforest}
 
 where \(\mathbb{E}[h(x)]\) is the average path length of \(x\) over the trees of the forest [@liu2008]. If the average path length equals \(c(n)\), the score is 0.5. Scores near 1 indicate anomalies, and scores well below 0.5 indicate normal points. Liu et al. found that subsamples of 256 points and 100 trees generally sufficed, and that subsampling reduces two effects, *swamping*, the labeling of normal points as anomalies when they lie close to anomalies, and *masking*, the hiding of anomalies by other anomalies clustered near them.
 
-For a worked example with \(n = 256\), \(H(255) \approx \ln 255 + 0.5772\), which is 6.1185, so \(c(256) \approx 12.237 - 1.992\), which is 10.245. A point isolated after 4 splits on average scores \(2^{-4/10.245} \approx 0.763\), and one needing 15 splits scores \(2^{-15/10.245} \approx 0.362\).
+For a worked example with \(n = 256\), \(H(255) \approx \ln 255 + 0.5772\), which is 6.1185, so \(c(256) \approx 12.237 - 1.992\), which is 10.245. A point isolated after 4 splits on average scores \(2^{-4/10.245} \approx 0.763\), and one with an average path length of 15 scores \(2^{-15/10.245} \approx 0.362\).
 
 In scikit-learn, `IsolationForest.score_samples` returns the opposite of \(s\), so lower means more anomalous. The labs use its negative, so that higher always means more anomalous.
 
@@ -64,11 +64,11 @@ By default scikit-learn's `LocalOutlierFactor` only scores the data it was fitte
 Because \(\nu\) bounds the fraction of training points treated as outliers, it should reflect how contaminated the training data may be, not the attack rate expected in deployment. The kernel parameter \(\gamma\), which sets how quickly similarity decays with distance (Lesson 3.2), matters as much. A large \(\gamma\) wraps the boundary tightly around each training point, and a small one draws a smooth blob. Training slows as the training set grows, because the method works with kernel values between pairs of training points, which is why Lab 4 trains the one-class SVM on a random sample of 5,000 records in each setting.
 
 ::: note Check your understanding
-An isolation forest uses subsamples of 256 records. Record A has an average path length of 5 and record B of 20. Compute both scores, and say which is more anomalous.
+An isolation forest uses subsamples of 256 records. Record A has an average path length of 5 and record B of 14. Compute both scores, and say which is more anomalous.
 :::
 
 ::: answer
-With \(c(256) \approx 10.245\), record A scores \(2^{-5/10.245} \approx 0.713\) and record B scores \(2^{-20/10.245} \approx 0.258\). Record A is isolated in fewer splits and has the higher score, so it is the more anomalous of the two. Record B needed far more splits than an average record and looks normal.
+With \(c(256) \approx 10.245\), record A scores \(2^{-5/10.245} \approx 0.713\) and record B scores \(2^{-14/10.245} \approx 0.388\). Record A is isolated in fewer splits and has the higher score, so it is the more anomalous of the two. The average path length of record B is longer than \(c(256)\), so it looks normal.
 :::
 
 ## From scores to alerts with the contamination parameter
@@ -104,7 +104,7 @@ Trained on clean data, the one-class SVM (AP {{res:lab04-anomaly.ap_ocsvm_novelt
 Precision at k, equation \eqref{eq:patk}, on the test days of Lab 4 for k from 10 to the number of test attacks, for the three detectors trained (a) on normal records only and (b) on all records of days 0 to 9. The dashed vertical line marks a budget of 100 alerts over the four test days; the dotted horizontal line is the base rate, the expected precision of a random ranking.
 :::
 
-With a budget of 100 alerts over the four days, 25 a day, the detectors trained on clean data reach precision {{res:lab04-anomaly.p100_lof_novelty:.2f}} (LOF), {{res:lab04-anomaly.p100_ocsvm_novelty:.2f}} (one-class SVM) and {{res:lab04-anomaly.p100_iforest_novelty:.2f}} (isolation forest), far above the base rate. The choice of detector and training data matters most at the top of the list, which is the only part an analyst sees.
+With a budget of 100 alerts over the four days, 25 a day, the detectors trained on clean data reach precision {{res:lab04-anomaly.p100_lof_novelty:.2f}} (LOF), {{res:lab04-anomaly.p100_ocsvm_novelty:.2f}} (one-class SVM) and {{res:lab04-anomaly.p100_iforest_novelty:.2f}} (isolation forest), far above the base rate. The choice of detector and training data matters most around this budget, in the part of the list that an analyst sees.
 
 ::: note Check your understanding
 A test period has 400 attacks among 20,000 records. What precision at 1,000 would a perfect ranking achieve, and what would a random ranking achieve on average?
@@ -157,4 +157,4 @@ Sections 1 and 5 to 9 of Lab 4 produce every result of this lesson; the "Try thi
 
 ## Summary
 
-Anomaly detectors score records by how unlike the training data they are. The isolation forest normalizes the average number of random splits needed to isolate a record by \(c(n)\), giving a score of 0.5 for an average record. LOF compares a record's local density with that of its neighbors, and the one-class SVM estimates the support of the training data, with \(\nu\) bounding the fraction of training outliers from above and of support vectors from below. In the lab, contamination of the training data cost LOF most of its ranking quality. Scikit-learn's `contamination` parameter moves only the threshold, which is better set from the alert budget, and detectors are best compared by precision at that budget and by per-family recall. Because unusual is not the same as malicious, rare benign behavior fills the top of the list while attacks that resemble normal traffic, including a family never seen before, are missed, so anomaly scores need domain knowledge and a realistic evaluation before they drive alerts.
+Anomaly detectors score records by how unlike the training data they are. The isolation forest normalizes the average number of random splits needed to isolate a record by \(c(n)\), giving a score of 0.5 when that average equals \(c(n)\). LOF compares a record's local density with that of its neighbors, and the one-class SVM estimates the support of the training data, with \(\nu\) bounding the fraction of training outliers from above and of support vectors from below. In the lab, contamination of the training data cost LOF most of its ranking quality. Scikit-learn's `contamination` parameter moves only the threshold, which is better set from the alert budget, and detectors are best compared by precision at that budget and by per-family recall. Because unusual is not the same as malicious, rare benign behavior fills the top of the list while attacks that resemble normal traffic, including a family never seen before, are missed, so anomaly scores need domain knowledge and a realistic evaluation before they drive alerts.

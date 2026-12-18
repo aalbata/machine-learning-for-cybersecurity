@@ -1,6 +1,6 @@
 # ROC and precision-recall curves, and choosing a threshold
 
-Most classifiers do not output a decision. They output a score, such as a predicted probability of attack or a distance from a decision boundary, and an alert is raised when the score exceeds a threshold. Every threshold gives a different confusion matrix, so a single precision or recall describes one operating point of a detector, not the detector. This lesson describes all operating points at once with two curves, the receiver operating characteristic (ROC) curve and the precision-recall curve, explains how each depends on the base rate, and then shows how to choose the operating point at which a security team runs the detector, either from an alert budget or from the costs of errors. Choosing from costs requires calibrated probabilities, so the lesson ends with calibration.
+Most classifiers do not output a decision. They output a score, such as a predicted probability of attack or a distance from a decision boundary, and an alert is raised when the score reaches a threshold. Every threshold gives a different confusion matrix, so a single precision or recall describes one operating point of a detector, not the detector. This lesson describes all operating points at once with two curves, the receiver operating characteristic (ROC) curve and the precision-recall curve, explains how each depends on the base rate, and then shows how to choose the operating point at which a security team runs the detector, either from an alert budget or from the costs of errors. Choosing from costs requires calibrated probabilities, so the lesson ends with calibration.
 
 ## The ROC curve and its area
 
@@ -128,7 +128,7 @@ Lab 2 trains logistic regressions on days 0 to 7, recalibrates on days 8 and 9, 
 The table compares the four models on the test days. The balanced model's mean prediction is about twice the actual share of attacks and its Brier score is the worst. Both recalibrations bring the mean prediction down, close to the base rate of the calibration days, which is lower than that of the test days. Platt scaling is a monotone transformation and leaves the ranking, and therefore the AP, unchanged. Isotonic regression maps many different scores to the same value, and the resulting ties cost AP here. No calibration is perfect on the test days. The beacons that appear on day 10, absent from both the training and the calibration days, account for part of this, since almost all of their records fall in the lowest bin and raise the share of attacks there. The higher bins, which contain almost no beacons, also deviate from the diagonal, so a calibration fitted on days 8 and 9 does not carry over exactly to the test days. Calibration is a property of a model on a distribution, and it must be rechecked when the distribution drifts.
 
 ::: figure u02-calibration
-Reliability diagrams on the test days of Lab 2 for four logistic regressions trained on days 0 to 7. Each point is one bin of width 0.1 of predicted probability (bins with no records are omitted); its horizontal position is the mean predicted probability in the bin, its vertical position is the share of attacks among the records in it, and its area grows with the number of records in the bin. The dotted diagonal is perfect calibration. The balanced model lies below the diagonal (it overestimates the probability of attack). Platt scaling and isotonic regression were fitted on days 8 and 9, where attacks are rarer than on the test days, so the recalibrated models lie above the diagonal (they underestimate it).
+Reliability diagrams on the test days of Lab 2 for four logistic regressions trained on days 0 to 7. Each point is one bin of width 0.1 of predicted probability (bins with no records are omitted); its horizontal position is the mean predicted probability in the bin, its vertical position is the share of attacks among the records in it, and its area grows with the number of records in the bin. The dotted diagonal is perfect calibration. The balanced model lies below the diagonal (it overestimates the probability of attack). Platt scaling and isotonic regression were fitted on days 8 and 9, where attacks are rarer than on the test days, so the recalibrated models lie mostly above the diagonal (they underestimate it).
 :::
 
 ::: note Check your understanding
@@ -159,7 +159,7 @@ which is \(p \approx 0.913\). Only balanced outputs above about 0.91 justify an 
 ::: lab lab02-leakage
 :::
 
-Sections 5 to 7 of Lab 2 produce the curves, the alert-budget thresholds and the reliability diagrams of this lesson. Try a budget of 5 alerts per day and see which families vanish from the alerts first.
+Sections 5 to 7 of Lab 2 produce the curves, the alert-budget thresholds and the reliability diagrams of this lesson. Try a budget of 4 alerts per day and see which families vanish from the alerts.
 
 ## Summary
 

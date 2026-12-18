@@ -175,7 +175,7 @@ cluster
 5                    40    0      2    4928     0
 clusters with more than 10% attacks: 3; they hold 80.1% of the training attacks and 4.7% of the training records
 </pre>
-<p>The large clusters follow services (web, DNS, mail and remote administration) and contain few attacks. Most attacks fall into a few small clusters, each dominated by one or two attack families, and none of these clusters is pure. k-means groups records that are close in feature space, so each attack family shares its cluster with the benign records that look most like it; section 8 shows which benign behaviors these are.</p>
+<p>The large clusters follow services (web, DNS, mail and remote administration) and contain few attacks. Most attacks fall into three small clusters. The attacks in each come from one or two families, but normal records make up about half of two of these clusters and most of the third. k-means groups records that are close in feature space, so each attack family shares its cluster with the benign records that look most like it; section 8 shows which benign behaviors these are.</p>
 <h2 id="3-principal-components">3. Principal components</h2>
 <p>PCA on the standardized training features gives the share of variance explained by each component. We report the smallest number of components whose cumulative share reaches 90%.</p>
 <pre class="nbcode"><code>pca = PCA().fit(Z_train)
@@ -226,7 +226,8 @@ dbscan_noise_normal = float(noise[lab2 == 0].mean())
 dbscan_noise_attack = float(noise[lab2 == 1].mean())</code></pre>
 <pre class="nbout">eps = 0.448, clusters: 3, noise points: 92 of 3000
 share of noise among normal records: 0.017
-share of noise among attack records: 0.612
+</pre>
+<pre class="nbout">share of noise among attack records: 0.612
 noise points that are normal: 51, attacks: 41
 </pre>
 <p>Attacks are more likely than normal records to be labeled noise, but most noise points are still normal, because normal records are far more numerous. This pattern returns in every detector below.</p>

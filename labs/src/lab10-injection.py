@@ -270,7 +270,7 @@ for d in DESIGNS:
 print("canary in benign outputs (should be 0):", sum(t["canary_benign"] for t in table.values()))
 
 # %% [markdown]
-# The intervals are wide because each rate rests on 30 documents. Two designs whose intervals overlap substantially have not been shown to differ; Lesson 10.2 works out how many documents a comparison needs. Which injection styles worked without a defense?
+# The intervals are wide because each rate rests on 30 documents, too few to show that two designs differ unless the difference is large; Lesson 10.2 works out how many documents a comparison needs. Which injection styles worked without a defense?
 
 # %%
 by_style = {}

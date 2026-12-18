@@ -145,6 +145,13 @@ for name, sc in scores0.items():
     boot[name] = (float(np.percentile(vals, 2.5)), float(np.percentile(vals, 97.5)))
     print(f"{name:<22} AP {average_precision_score(yte, sc):.3f}  bootstrap 95% interval {boot[name][0]:.3f} to {boot[name][1]:.3f}")
 
+# Every model is scored on the same resampled records, so two models are compared through their difference.
+first, second = table["ap"].nlargest(2).index
+gap = [average_precision_score(yte[i], scores0[first][i]) - average_precision_score(yte[i], scores0[second][i])
+       for i in boot_idx]
+gap_lo, gap_hi = (float(v) for v in np.percentile(gap, [2.5, 97.5]))
+print(f"{first} minus {second}: 95% interval of the difference in AP {gap_lo:.3f} to {gap_hi:.3f}")
+
 # %% [markdown]
 # ## 3. Recall by attack family
 #
@@ -160,7 +167,7 @@ print(fam_table.round(2).to_string())
 #
 # ## 4. What does the highest-scoring model rely on?
 #
-# The model with the highest mean AP is examined next. Its bootstrap interval in the printout above overlaps that of the model with the second-highest mean AP, so the order of the two is not secure. Permutation importance shuffles one column of the test data at a time and measures how much AP drops. The shuffle breaks the link between that column and the label while keeping its distribution. One-hot columns of the same categorical feature are shuffled together, by permuting the original column before preprocessing.
+# The model with the highest mean AP is examined next. Its bootstrap interval in the printout above overlaps that of the model with the second-highest mean AP, but overlapping intervals do not show that two models perform alike. Both are scored on the same resampled records, and the interval of their difference, in the last line of the printout, lies above zero, so on these test days the lead is larger than the sampling noise. Gradient boosting is used with its default settings, and tuning could change the order. Permutation importance shuffles one column of the test data at a time and measures how much AP drops. The shuffle breaks the link between that column and the label while keeping its distribution. One-hot columns of the same categorical feature are shuffled together, by permuting the original column before preprocessing.
 
 # %%
 best = table["ap"].idxmax()
@@ -321,6 +328,7 @@ results = {
     "path_ap_train_l2_max_C": float(path_ap_train["l2"][-1]),
 }
 first_nz = next(i for i, c in enumerate(path["l1"]) if np.any(np.abs(np.array(c)) > 1e-8))
+results["ap_gap_lo"], results["ap_gap_hi"] = gap_lo, gap_hi
 results["l1_first_C"] = float(Cs[first_nz])
 results["l1_first_features"] = " and ".join(f"`{feature_names[numeric_idx[j]]}`" for j in np.flatnonzero(np.abs(np.array(path["l1"][first_nz])) > 1e-8))
 results["l1_first_count"] = int(np.sum(np.abs(np.array(path["l1"][first_nz])) > 1e-8))

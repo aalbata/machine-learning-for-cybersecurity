@@ -145,6 +145,17 @@ def bootstrap(y, alert, reps=1000, seed=0):
             out[k].append(m[k])
     return {k: (float(np.nanpercentile(v, 2.5)), float(np.nanpercentile(v, 97.5))) for k, v in out.items()}
 
+def gap_intervals(thresholds, reps=1000):
+    &quot;&quot;&quot;Percentile 95% intervals of the difference between the sites, B minus A.&quot;&quot;&quot;
+    draws = {}
+    for s in &quot;AB&quot;:
+        m = g_test == s
+        y, alert = y_test[m], (s_test[m] &gt;= thresholds[s]).astype(int)
+        r = np.random.default_rng(ord(s))
+        draws[s] = [rates(y[i], alert[i]) for i in (r.integers(0, len(y), len(y)) for _ in range(reps))]
+    return {k: [float(v) for v in np.nanpercentile([b[k] - a[k] for a, b in zip(draws[&quot;A&quot;], draws[&quot;B&quot;])], [2.5, 97.5])]
+            for k in (&quot;tpr&quot;, &quot;fpr&quot;)}
+
 def audit(thresholds, label):
     rows = []
     for s in &quot;AB&quot;:
@@ -158,13 +169,17 @@ def audit(thresholds, label):
 
 cols = [&quot;site&quot;, &quot;threshold&quot;, &quot;tp&quot;, &quot;fp&quot;, &quot;tpr&quot;, &quot;tpr_lo&quot;, &quot;tpr_hi&quot;, &quot;fpr&quot;, &quot;fpr_lo&quot;, &quot;fpr_hi&quot;, &quot;precision&quot;, &quot;alert_rate&quot;]
 global_audit = audit({&quot;A&quot;: t_global, &quot;B&quot;: t_global}, &quot;global&quot;)
-print(global_audit[cols].round(4).to_string(index=False))</code></pre>
+print(global_audit[cols].round(4).to_string(index=False))
+gap_ci = gap_intervals({&quot;A&quot;: t_global, &quot;B&quot;: t_global})
+print(f&quot;site B minus site A, 95% intervals: TPR {gap_ci[&#x27;tpr&#x27;][0]:+.3f} to {gap_ci[&#x27;tpr&#x27;][1]:+.3f}, &quot;
+      f&quot;FPR {gap_ci[&#x27;fpr&#x27;][0]:+.4f} to {gap_ci[&#x27;fpr&#x27;][1]:+.4f}&quot;)</code></pre>
 <pre class="nbout">global threshold: 0.2427
 site  threshold  tp  fp    tpr  tpr_lo  tpr_hi    fpr  fpr_lo  fpr_hi  precision  alert_rate
    A     0.2427  72  33 0.3445  0.2772  0.4112 0.0047  0.0031  0.0065     0.6857      0.0146
    B     0.2427  94  23 0.4034  0.3360  0.4667 0.0068  0.0041  0.0098     0.8034      0.0323
+site B minus site A, 95% intervals: TPR -0.032 to +0.145, FPR -0.0010 to +0.0056
 </pre>
-<p>Both sites face the same threshold. The cell above prints, for each site, the counts of true and false alerts, the two error rates with their bootstrap intervals, precision and the share of connections that raise an alert. Read the false positive rates first, since they say how often a person at each site is disturbed for nothing. The rate at site B is higher than at site A, and so is its true positive rate. The false positive rates, however, rest on a few dozen false alerts and the true positive rates on about two hundred attacks at each site, and both pairs of intervals overlap. An audit reports the rates, the counts behind them and the intervals together. The alert rates also differ, partly because site B has more attacks; equal alert rates (demographic parity) would require the detector to alert on site B's connections no more often than on site A's despite that difference.</p>
+<p>Both sites face the same threshold. The cell above prints, for each site, the counts of true and false alerts, the two error rates with their bootstrap intervals, precision and the share of connections that raise an alert. Read the false positive rates first, since they say how often a person at each site is disturbed for nothing. The rate at site B is higher than at site A, and so is its true positive rate. The false positive rates, however, rest on a few dozen false alerts and the true positive rates on about two hundred attacks at each site, and the intervals of both differences, in the last line of the output, include zero. Overlapping intervals of the two sites would not be enough to conclude this, because two 95% intervals can overlap although the difference is clear. An audit reports the rates, the counts behind them and the intervals together. The alert rates also differ, partly because site B has more attacks; equal alert rates (demographic parity) would require the detector to alert on site B's connections no more often than on site A's despite that difference.</p>
 <p>The overall false positive rate on the test days is also only about half of the 1% chosen on the training days. Section 6 explains why.</p>
 <p>Which attack families drive the true positive rate? The next cell breaks recall down by family and site.</p>
 <pre class="nbcode"><code>alert_global = (s_test &gt;= t_global).astype(int)
@@ -272,8 +287,7 @@ print(&quot;days of the scanner host&#x27;s false alerts:&quot;, sorted(set(trai
 site  threshold  tp  fp    tpr  tpr_lo  tpr_hi    fpr  fpr_lo  fpr_hi  precision  alert_rate
    A     0.3116  69  14 0.3301  0.2620  0.3934 0.0020  0.0010  0.0031     0.8313      0.0115
    B     0.1619 101  33 0.4335  0.3682  0.4938 0.0097  0.0068  0.0132     0.7537      0.0370
-</pre>
-<pre class="nbout">site A false alerts on the training days at its own threshold: 180, from the scanner host A010: 131
+site A false alerts on the training days at its own threshold: 180, from the scanner host A010: 131
 false alerts on the training days at the global threshold: 264, from the scanner host A010: 146
 days of the scanner host&#x27;s false alerts: [3, 9]
 </pre>
@@ -380,6 +394,9 @@ for _, row in summary.iterrows():
     results[f&quot;{tag}_total_precision&quot;] = float(row[&quot;precision&quot;])
     results[f&quot;{tag}_tpr_gap&quot;] = float(row[&quot;tpr_gap&quot;])
     results[f&quot;{tag}_fpr_gap&quot;] = float(row[&quot;fpr_gap&quot;])
+for k in (&quot;tpr&quot;, &quot;fpr&quot;):
+    results[f&quot;global_{k}_gap_lo&quot;], results[f&quot;global_{k}_gap_hi&quot;] = gap_ci[k]
+results[&quot;global_fpr_gap_lo_pp&quot;], results[&quot;global_fpr_gap_hi_pp&quot;] = (100 * v for v in gap_ci[&quot;fpr&quot;])
 results[&quot;fpr_ratio_global&quot;] = float(global_audit[&quot;fpr&quot;].iloc[1] / global_audit[&quot;fpr&quot;].iloc[0])
 results[&quot;alert_rate_ratio_global&quot;] = float(global_audit[&quot;alert_rate&quot;].iloc[1] / global_audit[&quot;alert_rate&quot;].iloc[0])
 
@@ -560,6 +577,12 @@ eqtpr_total_false_alerts         67
 eqtpr_total_precision            0.7136752136752137
 eqtpr_tpr_gap                    -0.00030802718853312205
 eqtpr_fpr_gap                    -0.0029993047282733066
+global_tpr_gap_lo                -0.03163397337929757
+global_tpr_gap_hi                0.14473820491284398
+global_fpr_gap_lo                -0.0010052454055280411
+global_fpr_gap_hi                0.0055509565761891816
+global_fpr_gap_lo_pp             -0.10052454055280412
+global_fpr_gap_hi_pp             0.5550956576189181
 fpr_ratio_global                 1.4402120943873673
 alert_rate_ratio_global          2.218726828113907
 </pre>

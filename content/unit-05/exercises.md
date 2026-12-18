@@ -146,7 +146,7 @@ In Lab 5b the autoencoder's 100 alerts over four test days have precision {{res:
 3. The team wants to halve the false alerts without reducing the budget. Suggest two approaches that do not involve a different algorithm.
 
 ::: answer
-1. The 100 alerts contain {{res:lab05-mlp-autoencoder.tp_ae_budget}} attacks and {{res:lab05-mlp-autoencoder.fa_ae_budget}} normal records, about a quarter of that number per day.
+1. The 100 alerts contain {{res:lab05-mlp-autoencoder.tp_ae_budget}} attacks and {{res:lab05-mlp-autoencoder.fa_ae_budget}} normal records. Over the four test days that is 5 false alerts per day.
 
 2. Dividing the number of false alerts by the share of normal records above the threshold gives the number of normal records, about ten thousand. Lab 4 reports {{res:lab04-anomaly.n_test_normal:,}} normal records in the same test period (both labs use the same deduplicated records and days). A rate that rounds to a fraction of a percent still produces a large share of the alerts, because the normal class is more than 20 times larger than the attack class.
 

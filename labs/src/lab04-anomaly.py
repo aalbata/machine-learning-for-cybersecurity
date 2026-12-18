@@ -114,7 +114,7 @@ print(f"clusters with more than 10% attacks: {len(high)}; they hold {high_attack
       f"and {high_record_frac:.1%} of the training records")
 
 # %% [markdown]
-# The large clusters follow services (web, DNS, mail and remote administration) and contain few attacks. Most attacks fall into a few small clusters, each dominated by one or two attack families, and none of these clusters is pure. k-means groups records that are close in feature space, so each attack family shares its cluster with the benign records that look most like it; section 8 shows which benign behaviors these are.
+# The large clusters follow services (web, DNS, mail and remote administration) and contain few attacks. Most attacks fall into three small clusters. The attacks in each come from one or two families, but normal records make up about half of two of these clusters and most of the third. k-means groups records that are close in feature space, so each attack family shares its cluster with the benign records that look most like it; section 8 shows which benign behaviors these are.
 #
 # ## 3. Principal components
 #

@@ -1893,6 +1893,10 @@
   "global_fpr_A": 0.004712266171640726,
   "global_fpr_B": 0.0067866627323694305,
   "global_fpr_gap": 0.002074396560728705,
+  "global_fpr_gap_hi": 0.0055509565761891816,
+  "global_fpr_gap_hi_pp": 0.5550956576189181,
+  "global_fpr_gap_lo": -0.0010052454055280411,
+  "global_fpr_gap_lo_pp": -0.10052454055280412,
   "global_fpr_hi_A": 0.006452057532444893,
   "global_fpr_hi_B": 0.009807053839211606,
   "global_fpr_lo_A": 0.003139258209112745,
@@ -1912,6 +1916,8 @@
   "global_tpr_A": 0.3444976076555024,
   "global_tpr_B": 0.4034334763948498,
   "global_tpr_gap": 0.058935868739347363,
+  "global_tpr_gap_hi": 0.14473820491284398,
+  "global_tpr_gap_lo": -0.03163397337929757,
   "global_tpr_hi_A": 0.4112210377725857,
   "global_tpr_hi_B": 0.4666898148148148,
   "global_tpr_lo_A": 0.2772094720992837,
@@ -1967,5 +1973,5 @@
   "train_fa_global": 264,
   "train_fa_global_scanner": 146
  },
- "seconds": 7.4
+ "seconds": 4.6
 }

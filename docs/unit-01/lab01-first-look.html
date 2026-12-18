@@ -341,7 +341,7 @@ print(f&quot;base rate of 0.1%:          precision {precision_low:.3f}&quot;)</c
 <pre class="nbout">base rate in the test days: 4.08%, precision 0.946
 base rate of 0.1%:          precision 0.290
 </pre>
-<p>The same detector, with the same error rates, would produce mostly false alerts in a network where attacks are thirty times rarer.</p>
+<p>The same detector, with the same error rates, would produce mostly false alerts in a network where attacks are forty times rarer.</p>
 <h2 id="6-what-the-dataset-contains">6. What the dataset contains</h2>
 <p>Lesson 1.3 describes the dataset column by column. The cells below count what it contains, so that every number quoted about the dataset comes from the data itself. First, the two sites. Site A is the main office and site B a smaller branch office.</p>
 <pre class="nbcode"><code>by_site = flows.groupby(&quot;site&quot;).agg(records=(&quot;label&quot;, &quot;size&quot;), hosts=(&quot;src_host&quot;, &quot;nunique&quot;),
@@ -400,8 +400,7 @@ for name, mask in lookalikes.items():
 print()
 print(&quot;attack records with failed logins:&quot;, int((attacks[&quot;failed_logins&quot;] &gt; 0).sum()))
 print(&quot;attack records with large uploads:&quot;, int((attacks[&quot;src_bytes&quot;] &gt; 100_000).sum()))</code></pre>
-<pre class="nbout">failed logins (admins)                     432 normal records</pre>
-<pre class="nbout">
+<pre class="nbout">failed logins (admins)                     432 normal records
 large uploads at night (backups)           462 normal records
 IT vulnerability scanner                   169 normal records
 no reply bytes (misconfigured service)     232 normal records

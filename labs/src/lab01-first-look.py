@@ -148,7 +148,7 @@ print(f"base rate in the test days: {test_base_rate:.2%}, precision {precision_a
 print(f"base rate of 0.1%:          precision {precision_low:.3f}")
 
 # %% [markdown]
-# The same detector, with the same error rates, would produce mostly false alerts in a network where attacks are thirty times rarer.
+# The same detector, with the same error rates, would produce mostly false alerts in a network where attacks are forty times rarer.
 #
 # ## 6. What the dataset contains
 #

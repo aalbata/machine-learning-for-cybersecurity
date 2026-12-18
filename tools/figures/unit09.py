@@ -48,7 +48,7 @@ def faceswap():
     _arrow(ax, 3.0, 2.35, 3.45, 3.0, COLORS["attack"])
     _arrow(ax, 3.0, 1.85, 3.45, 1.2, COLORS["normal"])
     ax.text(4.2, 3.62, "reconstruct A", ha="center", fontsize=7.5, color=COLORS["attack"])
-    ax.text(4.2, 0.58, "reconstruct B", ha="center", fontsize=7.5, color=COLORS["normal"])
+    ax.text(4.2, 0.42, "reconstruct B", ha="center", fontsize=7.5, color=COLORS["normal"])
     # swapping
     _box(ax, 6.1, 2.1, 1.1, 0.7, "frame\nof B", COLORS["normal"], fs=8)
     _box(ax, 7.6, 2.1, 1.2, 1.0, "shared\nencoder E", COLORS["accent"], fs=8)
@@ -230,7 +230,7 @@ def verification():
     _arrow(ax, 4.3, 2.4, 4.7, 3.2)
     _arrow(ax, 4.3, 2.2, 4.7, 2.2)
     _arrow(ax, 4.3, 2.0, 4.7, 1.2)
-    ax.text(4.6, 1.95, "yes", fontsize=7, color=COLORS["gray"], ha="center", va="center")
+    ax.text(4.5, 3.1, "yes", fontsize=7, color=COLORS["gray"], ha="right", va="center")
     for y in (3.3, 2.2, 1.1):
         _arrow(ax, 7.2, y, 8.0, 2.2 + (y - 2.2) * 0.3)
     # the failure in the Hong Kong case: a video call accepted as confirmation

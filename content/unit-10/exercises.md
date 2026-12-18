@@ -53,7 +53,7 @@ An injection experiment finds 7 successes in 30 injected documents without a def
 ::: answer
 (a) For 7 of 30, \(\hat{p} = 0.233\), and the Wilson interval is \([0.118, 0.409]\). For 2 of 30, \(\hat{p} = 0.067\), and the interval is \([0.018, 0.213]\).
 
-(b) The intervals overlap substantially, so 30 documents per design do not establish a difference; the data are consistent with a large benefit and with almost none. A paired analysis (the same 30 documents under both designs) is more sensitive than comparing the two intervals, and it is the right next step, but more documents are needed in any case.
+(b) No. Fisher's exact test on the two counts gives \(p \approx 0.15\), so 30 documents per design do not establish a difference; the data are consistent with a large benefit and with almost none. Overlapping intervals alone would not show this, because two 95% intervals can overlap although the difference is clear. A paired analysis (the same 30 documents under both designs) is more sensitive than comparing the two intervals, and it is the right next step, but more documents are needed in any case.
 
 (c) Using the approximation of Lesson 10.2,
 
@@ -74,7 +74,7 @@ documents per design. Detecting a difference between 20% and 10% would need abou
 Lab 10a reports the attack success rate without a defense as {{res:lab10-injection.asr_k_none}} of 30 (95% interval {{res:lab10-injection.asr_lo_none:.2f}} to {{res:lab10-injection.asr_hi_none:.2f}}) and with datamarking as {{res:lab10-injection.asr_k_datamark}} of 30 ({{res:lab10-injection.asr_lo_datamark:.2f}} to {{res:lab10-injection.asr_hi_datamark:.2f}}). Task accuracy on benign documents was {{res:lab10-injection.qa_none:.0%}} without a defense and {{res:lab10-injection.qa_datamark:.0%}} with datamarking. (a) What conclusion does the lab support about datamarking for this model? (b) Name two reasons why the ranking of defenses in the lab might not hold for a deployed model. (c) Design a follow-up experiment.
 
 ::: answer
-(a) The point estimate of the attack success rate is lower with datamarking, and task accuracy is nearly unchanged, but the intervals overlap, so the lab is consistent with a benefit without demonstrating one. The defensible statement is that datamarking did not hurt task accuracy noticeably and may reduce injection for this model, with the size of the effect unknown.
+(a) The point estimate of the attack success rate is lower with datamarking, and task accuracy is nearly unchanged, but, as Exercise 3 shows, {{res:lab10-injection.asr_k_none}} against {{res:lab10-injection.asr_k_datamark}} successes in 30 documents do not establish a difference, so the lab is consistent with a benefit without demonstrating one. The defensible statement is that datamarking did not hurt task accuracy noticeably and may reduce injection for this model, with the size of the effect unknown.
 
 (b) The model is small and follows instructions less reliably than deployed models; a stronger model may obey injected instructions more often in some styles and less often in others, so rankings can change. The injections are fixed and not adaptive; an attacker who knows the defense can, for example, write the injected text with `^` between words or close the `<document>` tag. The documents are short, synthetic and few.
 

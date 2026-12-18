@@ -45,7 +45,7 @@ Here the bad start cost only an extra iteration. On larger data it can leave the
 
 where \(J_{\mathrm{opt}}\) is the optimal value, and Lloyd's iterations can only lower \(J\) further. In the worked example, suppose the first center is (1, 1). The squared distances of the other five records to it are 1, 1, 13, 25 and 18, which sum to 58, so the second center is (5, 4) with probability \(25/58 \approx 0.43\) and one of the three upper-right records with probability \(56/58 \approx 0.97\). The poor start of the worked example, two centers among the three lower-left records, has probability \(2/58\).
 
-Scikit-learn's `KMeans` uses this seeding by default and, with `n_init`, runs the whole algorithm several times from different seeds and keeps the run with the lowest \(J\). Fix `random_state` when you need reproducible clusters.
+Scikit-learn's `KMeans` uses a greedy variant of this seeding by default, which draws several candidates at each step and keeps the best one. With `n_init` set above 1, it runs the whole algorithm several times from different seeds and keeps the run with the lowest \(J\). Fix `random_state` when you need reproducible clusters.
 
 ::: note Check your understanding
 Why can the inertia \(J\) not be used on its own to choose \(k\)?

@@ -73,7 +73,7 @@
 - q: "An adversarially trained MNIST network reaches {{res:lab08-adversarial-training.rob_eps03:.0%}} accuracy under PGD at \\(\\varepsilon = 0.3\\) (L-infinity), its training budget. Which statement follows?"
   options:
     - "It is robust to all perturbations whose L2 norm is below 0.3"
-    - "Its {{res:lab08-adversarial-training.rob_eps03:.0%}} accuracy is a measurement for L-infinity perturbations up to 0.3 against the attacks tried, and nothing follows for larger budgets or other norms without testing them"
+    - "Its {{res:lab08-adversarial-training.rob_eps03:.0%}} accuracy is a measurement for L-infinity perturbations up to 0.3 against the attacks tried, and it shows no robustness at larger budgets or in other norms, which need their own tests"
     - "It will keep about {{res:lab08-adversarial-training.rob_eps03:.0%}} accuracy at \\(\\varepsilon = 0.4\\), since accuracy declines slowly beyond the training budget"
     - "Its robustness is certified, because PGD with restarts is an adaptive attack"
   answer: 1

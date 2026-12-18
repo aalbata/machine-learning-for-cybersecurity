@@ -273,12 +273,14 @@ def isolation():
         ax.set_aspect("equal", adjustable="datalim")
     n = 256
     c = 2 * (math.log(n - 1) + 0.5772156649) - 2 * (n - 1) / n
-    h = np.linspace(0, 3 * c, 200)
+    # The height limit is 8 edges, so the longest path is 8 + c(248).
+    longest = 8 + 2 * (math.log(247) + 0.5772156649) - 2 * 247 / 248
+    h = np.linspace(0, longest, 200)
     ax = axes[2]
     ax.plot(h, 2 ** (-h / c), color=COLORS["accent"])
     ax.axvline(c, color=COLORS["gray"], ls=":", lw=1)
     ax.axhline(0.5, color=COLORS["gray"], ls=":", lw=1)
-    ax.text(c + 0.6, 0.85, f"c(256) = {c:.2f}", fontsize=8)
+    ax.text(c + 0.5, 0.78, f"c(256)\n= {c:.2f}", fontsize=8)
     ax.set_xlabel("average path length E[h(x)]")
     ax.set_ylabel("score s")
     ax.set_title("(c) score for n = 256", fontsize=9)

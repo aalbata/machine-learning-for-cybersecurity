@@ -59,7 +59,7 @@
     - "0.5"
     - "0.25"
   answer: 2
-  explain: "When the average path length equals \\(c(n)\\), the exponent is \\(-1\\) and \\(s = 2^{-1} = 0.5\\), the score of an average record. Scores near 1 require very short paths, and scores near 0 require paths much longer than \\(c(n)\\)."
+  explain: "When the average path length equals \\(c(n)\\), the exponent is \\(-1\\) and \\(s = 2^{-1} = 0.5\\). Scores near 1 require very short paths, and scores near 0 require paths much longer than \\(c(n)\\)."
 
 - q: "You fit scikit-learn's IsolationForest twice on the same data with the same random_state, once with contamination='auto' and once with contamination=0.1. What differs between the two fitted models?"
   options:

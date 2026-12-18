@@ -16,7 +16,9 @@
 try:
     import opacus  # noqa: F401
 except ImportError:
-    %pip install -q opacus
+    import subprocess
+    import sys
+    subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "opacus"])
 
 # %%
 import os

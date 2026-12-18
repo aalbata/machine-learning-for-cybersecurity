@@ -45,7 +45,9 @@ if &quot;google.colab&quot; in sys.modules:
 <pre class="nbcode"><code>try:
     import opacus  # noqa: F401
 except ImportError:
-    %pip install -q opacus</code></pre>
+    import subprocess
+    import sys
+    subprocess.check_call([sys.executable, &quot;-m&quot;, &quot;pip&quot;, &quot;install&quot;, &quot;-q&quot;, &quot;opacus&quot;])</code></pre>
 <pre class="nbcode"><code>import os
 import time
 import warnings

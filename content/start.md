@@ -10,7 +10,7 @@ You should be comfortable with the following before you start.
 
 - Python: functions, loops, lists and dictionaries, and reading a traceback. The Python primer covers NumPy, pandas, Matplotlib and scikit-learn from the beginning.
 - Probability: conditional probability, Bayes' rule, expectation and variance, and the binomial and normal distributions.
-- Linear algebra: vectors, matrices, dot products and matrix multiplication.
+- Linear algebra: vectors, matrices, dot products and matrix multiplication. Lesson 4.2 also uses eigenvalues and eigenvectors, and Lesson 9.2 the discrete Fourier transform.
 - Calculus: derivatives, partial derivatives and the chain rule. Nothing beyond derivatives is needed.
 
 Every lesson defines its notation and states the mathematics it uses, so a gap in one of these areas can be filled as you go.

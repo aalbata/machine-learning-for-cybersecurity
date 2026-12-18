@@ -142,7 +142,7 @@ An isolation forest is built with subsamples of \(n = 64\) records.
 ::: answer
 1. Adding 0.5772 to \(\ln 63 \approx 4.1431\) gives \(H(63) \approx 4.7203\). Then \(2H(63) \approx 9.4406\) and \(2 \times 63/64 \approx 1.9688\), and \(c(64)\) is their difference, about 7.472.
 
-2. \(2^{-3/7.472} \approx 0.757\) and \(2^{-9/7.472} \approx 0.434\). The first record is isolated quickly and scores well above 0.5; the second needs more splits than an average record and looks normal.
+2. \(2^{-3/7.472} \approx 0.757\) and \(2^{-9/7.472} \approx 0.434\). The first record is isolated quickly and scores well above 0.5; the average path length of the second is longer than \(c(n)\), so it looks normal.
 
 3. No. The scores returned by `score_samples` are identical in the two fits; `contamination` only moves the threshold `offset_`, so the second setting flags more records, about 5% instead of 1% of the training data. It catches more attacks and also raises more false alerts, and every ranking metric, such as AP or precision at k, is unchanged. Lab 4 shows the same effect with the default `contamination="auto"` and with `contamination=0.10`. The scores are identical, and the number of test alerts changes from {{res:lab04-anomaly.if_alerts_auto:,}} to {{res:lab04-anomaly.if_alerts_10:,}}. The comparison that matters is precision and recall at the number of alerts the team can investigate.
 :::

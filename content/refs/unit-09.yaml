@@ -265,6 +265,14 @@ magramo2024:
   note: "Published 17 May 2024"
   url: "https://edition.cnn.com/2024/05/16/tech/arup-deepfake-scam-loss-hong-kong-intl-hnk/index.html"
 
+hksar2024:
+  type: web
+  authors: ["{Government of the Hong Kong Special Administrative Region}"]
+  year: 2024
+  title: "LCQ9: Combating frauds involving deepfake"
+  note: "Written reply by the Secretary for Security to a question in the Legislative Council, 26 June 2024"
+  url: "https://www.info.gov.hk/gia/general/202406/26/P2024062600192.htm"
+
 fbi2024:
   type: web
   authors: ["{Federal Bureau of Investigation}"]
@@ -281,4 +289,4 @@ fincen2024:
   title: "FinCEN alert on fraud schemes involving deepfake media targeting financial institutions"
   publisher: "U.S. Department of the Treasury"
   note: "FIN-2024-Alert004, 13 November 2024"
-  url: "https://www.fincen.gov/sites/default/files/shared/FinCEN-Alert-DeepFakes-Alert508FINAL.pdf"
+  url: "https://www.fincen.gov/system/files/shared/FinCEN-Alert-DeepFakes-Alert508FINAL.pdf"
