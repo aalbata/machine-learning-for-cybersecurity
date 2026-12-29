@@ -85,8 +85,8 @@ print("example:", " ".join(EVENTS[i] if i < V else ("BOS" if i == BOS else "EOS"
 # We build anomalous sequences of three kinds, each a plausible deviation an intruder might cause.
 #
 # - In `out_of_order`, two adjacent, different events of a normal sequence are swapped, for example a file written before the directory listing that should precede it. A swap is kept only if the resulting sequence contains at least one transition that the workflow cannot produce; otherwise the swapped sequence would be an ordinary normal sequence carrying an anomaly label.
-# - In `rare_transition`, the privileged step `RUN_PRIV` is repeated three to five times directly after authentication, a transition the normal workflow never produces.
-# - In `priv_without_auth`, a privileged action (`RUN_PRIV`) is reached without the preceding `REQUEST_PRIV` and `GRANT_PRIV`, modeling a privilege escalation that skips authorization.
+# - In `rare_transition`, the privileged step `RUN_PRIV` is repeated three to five times directly after authentication, a transition the normal workflow never produces. The rest of the session is ordinary.
+# - In `priv_without_auth`, one privileged action (`RUN_PRIV`) is inserted into a session that never contains `REQUEST_PRIV` and `GRANT_PRIV`, modeling a privilege escalation that skips authorization.
 
 # %%
 def event_name(i):
@@ -111,17 +111,16 @@ def make_out_of_order():
 
 
 def make_rare_transition():
-    s = [BOS, E["LOGIN"], E["AUTH_OK"]]
-    for _ in range(rng.integers(3, 6)):
-        s.append(E["RUN_PRIV"])  # running a privileged step repeatedly without ever requesting it
-    s += [E["LOGOUT"], EOS]
-    return s
+    s = sample_normal()  # BOS, LOGIN, AUTH_OK, then the rest of an ordinary session
+    return s[:3] + [E["RUN_PRIV"]] * int(rng.integers(3, 6)) + s[3:]
 
 
 def make_priv_without_auth():
-    s = [BOS, E["LOGIN"], E["AUTH_OK"], E["LIST_DIR"]]
-    s += [E["RUN_PRIV"], E["WRITE_FILE"], E["LOGOUT"], EOS]
-    return s
+    while True:
+        s = sample_normal()
+        if E["REQUEST_PRIV"] not in s:
+            i = int(rng.integers(3, len(s) - 2))  # any event between authentication and logout
+            return s[:i + 1] + [E["RUN_PRIV"]] + s[i + 1:]
 
 
 KINDS = ["out_of_order", "rare_transition", "priv_without_auth"]
@@ -136,6 +135,8 @@ for k in KINDS:
         anom_seqs.append(MAKERS[k]())
         anom_kinds.append(k)
 print(f"generated {len(anom_seqs)} anomalous sequences, {n_anom_each} of each kind")
+distinct = {k: len({tuple(s) for s, kind in zip(anom_seqs, anom_kinds) if kind == k}) for k in KINDS}
+print("distinct sequences per kind:", distinct)
 
 # %% [markdown]
 # ## 3. Train and test sets
@@ -240,14 +241,20 @@ for ep in range(EPOCHS):
 
 
 @torch.no_grad()
-def lstm_flags(seq, g):
+def lstm_probs(seq):
+    """Predicted probability of every possible next event at each position of the sequence."""
     model.eval()
     x = torch.tensor(seq[:-1], dtype=torch.long).unsqueeze(0)
-    logits = model(x)[0]
-    topg = logits.topk(g, dim=-1).indices.numpy()
+    return model(x)[0].softmax(dim=-1)
+
+
+def lstm_flags(seq, g, floor=0.0):
+    """Flag a sequence if an event is outside the top g or has a predicted probability below the floor."""
+    probs = lstm_probs(seq)
+    topg = probs.topk(g, dim=-1).indices.numpy()
     targets = np.array(seq[1:])
     for t in range(len(targets)):
-        if targets[t] not in topg[t]:
+        if targets[t] not in topg[t] or probs[t, targets[t]] < floor:
             return True
     return False
 
@@ -292,11 +299,25 @@ for k in KINDS:
     print(f"{k:<18} g=2: n-gram {kn2[k]:.2f}  LSTM {kl2[k]:.2f}   g=4: n-gram {kn4[k]:.2f}  LSTM {kl4[k]:.2f}")
 
 # %% [markdown]
+# ## 7. Does the model or the rule make the difference?
+#
+# The two models do not use quite the same rule. The n-gram model rejects every event it never counted after the current history, however large g is. The LSTM gives every event some probability, so its top g always contains g events, even after `LOGIN`, which has a single possible successor. A lower limit on the probability gives the LSTM the same kind of rejection. The limit can be set without any anomaly. The cell finds the smallest probability that the LSTM gives to an event of a normal training sequence and then uses a limit well below it.
+
+# %%
+min_train_prob = min(float(lstm_probs(s)[range(len(s) - 1), s[1:]].min()) for s in train_seqs)
+FLOOR = 0.01
+print(f"smallest probability of an event in a normal training sequence: {min_train_prob:.3f}; limit: {FLOOR}")
+p_floor, r_floor, k_floor, _ = evaluate(lambda s, g: lstm_flags(s, g, FLOOR), 4)
+print(f"g=4  LSTM with the limit: P={p_floor:.3f} R={r_floor:.3f}", {k: round(v, 2) for k, v in k_floor.items()})
+
+# %% [markdown]
+# Compare this line with the g = 4 results above. The difference between the two models came from the decision rule, not from what they learned.
+#
 # ## Try this
 #
 # - Change the history length `W` of the n-gram model to 1 and predict, before running it, whether its recall on out-of-order anomalies can change (every kept swap contains a transition that never occurs in training); then compare its precision at g = 2 and g = 3 with the values above.
-# - Add a fourth anomaly kind that repeats a normal event many more times than usual and check which model notices.
-# - Reduce the training set to 500 sequences and compare how the two models degrade.
+# - Add a fourth anomaly kind that repeats a normal event 15 to 24 times. Predict, before running it, whether either model notices at g = 4. (The top-g rule judges one event at a time.) Then flag every sequence in which an event occurs more often than in any training sequence, and compare.
+# - Reduce the training set to 500 sequences with `train_seqs = normal_seqs[:500]` and compare how the two models degrade. Leave `split` alone, because it also defines the test set. Then raise `EPOCHS` to 48, which gives the LSTM as many weight updates as before, and compare again.
 #
 # ## Results summary
 #
@@ -335,6 +356,9 @@ results = {
     "lstm_recall_ooo_g4": float(kl4["out_of_order"]),
     "lstm_recall_rare_g4": float(kl4["rare_transition"]),
     "lstm_recall_priv_g4": float(kl4["priv_without_auth"]),
+    "distinct_ooo": distinct["out_of_order"], "distinct_rare": distinct["rare_transition"], "distinct_priv": distinct["priv_without_auth"],
+    "min_train_prob": min_train_prob, "floor": FLOOR,
+    "lstm_p_g4_floor": float(p_floor), "lstm_r_g4_floor": float(r_floor),
 }
 for k, v in results.items():
     print(f"{k:<22} {v}")

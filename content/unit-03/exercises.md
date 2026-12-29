@@ -96,7 +96,7 @@ A linear SVM has \(\mathbf{w} = (2, -1)\) and \(b = -1\). Six training points, l
 
 (b) The values \(f(\mathbf{x}) = 2x_1 - x_2 - 1\) are 2, 1, 0.5, \(-1\), \(-0.5\) and 0.5, so \(y f\) is 2, 1, 0.5, 1, 0.5 and \(-0.5\), and the hinge losses \(\max(0, 1 - yf)\) are 0, 0, 0.5, 0, 0.5 and 1.5.
 
-(c) Points (1, 0) and (0, 0) lie exactly on the margin (\(yf = 1\)). Points (1.5, 1.5) and (1, 1.5) are inside the margin but on the correct side (\(0 < yf < 1\)). Point (1, 0.5) is misclassified (\(yf < 0\)). If these \(\mathbf{w}\) and \(b\) solved the soft-margin problem, the support vectors would be among the five points on or inside the margin (the three strictly inside it certainly), and point (2, 1), beyond the margin, would not affect the solution. Whether they are optimal for some \(C\) is a separate question; the exercise only evaluates them.
+(c) Points (1, 0) and (0, 0) lie exactly on the margin (\(yf = 1\)). Points (1.5, 1.5) and (1, 1.5) are inside the margin but on the correct side (\(0 < yf < 1\)). Point (1, 0.5) is misclassified (\(yf < 0\)). These three points, with \(yf < 1\), violate the margin. If these \(\mathbf{w}\) and \(b\) solved the soft-margin problem, the support vectors would be among the five points on or inside the margin (the three strictly inside it certainly), and point (2, 1), beyond the margin, would not affect the solution. Whether they are optimal for some \(C\) is a separate question; the exercise only evaluates them.
 :::
 
 ## Exercise 4. Choosing a split

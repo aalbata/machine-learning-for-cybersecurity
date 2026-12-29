@@ -64,7 +64,7 @@ units:
       - {slug: 03-autoencoders, title: "Autoencoders for anomaly detection"}
     labs:
       - {id: lab05-backprop, title: "Backpropagation by hand, then in PyTorch", minutes: 1}
-      - {id: lab05-mlp-autoencoder, title: "A neural detector and an autoencoder", minutes: 2}
+      - {id: lab05-mlp-autoencoder, title: "A neural detector and an autoencoder", minutes: 5}
   unit-06:
     title: "Convolutional, sequence and reinforcement learning models"
     summary: "Convolutional networks and transfer learning, sequence models for system logs, and reinforcement learning for attack and defense planning."

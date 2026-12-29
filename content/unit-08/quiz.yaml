@@ -9,9 +9,9 @@
 
 - q: "In Lab 8a, a random forest's attack success rate for a feature-space backdoor rises as poisoned records are added, while its clean average precision stays level. Which monitoring signal could the defender use to notice the backdoor?"
   options:
-    - "The attack success rate of the trigger on each retrained model"
-    - "A drop in clean average precision after retraining"
-    - "None of the model's aggregate metrics; the defender must look at the training data's provenance and at label changes instead"
+    - "The attack success rate of the trigger, measured on each retrained model"
+    - "A drop in clean average precision after the model has been retrained"
+    - "None of the model's metrics, only the origin and labels of its training data"
     - "The number of alerts per day, which rises when a backdoor is planted"
   answer: 2
   explain: "A backdoor is built to leave clean performance unchanged, so aggregate metrics such as AP or alert volume do not reveal it, as panel (b) of the backdoor figure in Lesson 8.1 shows. The attack success rate is the tempting answer, but computing it requires knowing the trigger, which only the attacker or a red team that planted its own trigger knows. What the defender can observe is where training records and labels came from and which labels changed."
@@ -36,21 +36,21 @@
 
 - q: "A membership attack on 10,000 members and 10,000 non-members flags 150 members and 10 non-members at one threshold. What are its true positive rate and false positive rate at that threshold, and what is the best description of the result?"
   options:
-    - "TPR 0.015 at FPR 0.001; the attack identifies 150 members with high confidence, a privacy violation for them despite a negligible average advantage"
+    - "TPR 0.015 at FPR 0.001; 150 members are exposed with high confidence"
     - "TPR 0.015 at FPR 0.001; the advantage is 0.014, so the model is private"
     - "TPR 0.94 at FPR 0.06, since 150 of the 160 flagged records are members"
     - "TPR 0.15 at FPR 0.01; the attack is ten times better than chance"
   answer: 0
-  explain: "TPR is 150/10,000 = 0.015 and FPR is 10/10,000 = 0.001, so the attack is 15 times better than chance at that operating point and about 94% of its member guesses are right. The tempting conclusion that the model is private because the advantage is small is exactly what Carlini et al. (2022) argue against; privacy is violated record by record. The 0.94 figure is the precision of the guesses, not the true positive rate."
+  explain: "TPR is 150/10,000 = 0.015 and FPR is 10/10,000 = 0.001, so the attack is 15 times better than chance at that operating point and about 94% of its member guesses are right when half of the candidates are members, as here. The tempting conclusion that the model is private because the advantage is small is exactly what Carlini et al. (2022) argue against; privacy is violated record by record. The 0.94 figure is the precision of the guesses, not the true positive rate."
 
 - q: "A company stops returning confidence scores from its model's API and returns only the predicted label, to prevent membership inference. What does the evidence in Lesson 8.2 say about this?"
   options:
     - "It prevents membership inference, because all attacks need the model's confidence"
-    - "It prevents model extraction but not membership inference"
-    - "It does not prevent membership inference; label-only attacks that measure how stable the label is under perturbations were as effective as confidence-based attacks"
-    - "It is equivalent to differential privacy with a small epsilon"
+    - "It prevents model extraction, but it does not prevent membership inference"
+    - "It does not prevent it; attacks that use only the label are about as accurate on average"
+    - "It is equivalent to training with differential privacy and a small epsilon"
   answer: 2
-  explain: "Choquette-Choo et al. (2021) showed that label-only attacks match confidence-based ones and called score-hiding defenses confidence masking; only differential privacy and strong L2 regularization meaningfully reduced leakage in their tests. The tempting answer that label-only output prevents extraction is also wrong, because Tramèr et al. (2016) showed that models can be extracted from predicted labels alone, with more queries. Returning labels raises the cost of extraction but is not a privacy control."
+  explain: "Choquette-Choo et al. (2021) showed that label-only attacks, which measure how stable the label is under perturbations, match confidence-based ones in average accuracy and called score-hiding defenses confidence masking; only differential privacy and strong L2 regularization meaningfully reduced leakage in their tests. The tempting answer that label-only output prevents extraction is also wrong, because Tramèr et al. (2016) showed that models can be extracted from predicted labels alone, with more queries. Returning labels raises the cost of extraction but is not a privacy control."
 
 - q: "A model is trained with DP-SGD and reported as \\((\\epsilon, \\delta) = (1, 10^{-5})\\)-differentially private. What is the largest true positive rate that any membership attack can achieve at a false positive rate of 1%?"
   options:
@@ -63,8 +63,8 @@
 
 - q: "In DP-SGD, what does clipping each example's gradient to norm \\(C\\) achieve, and is it enough for a privacy guarantee?"
   options:
-    - "It reduces overfitting, which is enough for a guarantee"
-    - "It bounds how much any one example can change the summed gradient, which lets calibrated Gaussian noise give a guarantee; clipping without noise gives no guarantee"
+    - "It reduces overfitting, which is enough for a formal privacy guarantee"
+    - "It bounds each example's influence, but a guarantee also needs calibrated noise"
     - "It speeds up training; the guarantee comes from Poisson sampling alone"
     - "It hides the gradients from the attacker, so no noise is needed when \\(C\\) is small"
   answer: 1
@@ -73,11 +73,11 @@
 - q: "An adversarially trained MNIST network reaches {{res:lab08-adversarial-training.rob_eps03:.0%}} accuracy under PGD at \\(\\varepsilon = 0.3\\) (L-infinity), its training budget. Which statement follows?"
   options:
     - "It is robust to all perturbations whose L2 norm is below 0.3"
-    - "Its {{res:lab08-adversarial-training.rob_eps03:.0%}} accuracy is a measurement for L-infinity perturbations up to 0.3 against the attacks tried, and it shows no robustness at larger budgets or in other norms, which need their own tests"
+    - "The measured accuracy holds for the attacks tried, in that norm and up to that budget"
     - "It will keep about {{res:lab08-adversarial-training.rob_eps03:.0%}} accuracy at \\(\\varepsilon = 0.4\\), since accuracy declines slowly beyond the training budget"
     - "Its robustness is certified, because PGD with restarts is an adaptive attack"
   answer: 1
-  explain: "Adversarial training defends against the threat model it was trained on, and the measurement holds only for the attacks used. In Lab 8c accuracy fell steeply beyond the training budget, and Tramèr and Boneh (2019) found L-infinity-trained MNIST models very weak against L1 and L2 attacks. PGD with restarts is a strong generic attack, not an adaptive one and not a certificate. The claim of robustness to all perturbations of L2 norm below 0.3 asserts a guarantee for every perturbation in a ball, which no measurement with a particular attack provides, in any norm."
+  explain: "Adversarial training defends against the threat model it was trained on, and the measurement holds only for the attacks used. Larger budgets and other norms need their own tests. In Lab 8c accuracy fell steeply beyond the training budget, and Tramèr and Boneh (2019) found L-infinity-trained MNIST models very weak against L1 and L2 attacks. PGD with restarts is a strong generic attack, not an adaptive one and not a certificate. The claim of robustness to all perturbations of L2 norm below 0.3 asserts a guarantee for every perturbation in a ball, which no measurement with a particular attack provides, in any norm."
 
 - q: "A randomized-smoothing classifier with Gaussian noise of standard deviation \\(\\sigma_{\\mathrm{s}} = 0.25\\) has a top-class probability \\(p_A = 0.9\\) and a runner-up probability \\(p_B = 0.1\\) under noise. What is its certified L2 radius?"
   options:

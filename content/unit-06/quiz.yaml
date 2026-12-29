@@ -19,7 +19,7 @@
 - q: "Which statement about convolution and shifts is correct?"
   options:
     - "A convolution is invariant, so shifting the input leaves the feature map unchanged"
-    - "A convolution is equivariant, so shifting the input shifts the feature map by the same amount"
+    - "A stride-1 convolution is equivariant, so away from the border the feature map shifts too"
     - "A whole convolutional network is always exactly invariant to small shifts"
     - "Pooling makes a network exactly invariant to shifts of any size"
   answer: 1
@@ -27,19 +27,19 @@
 
 - q: "Max pooling and average pooling differ in what they keep. Which description is accurate?"
   options:
-    - "Both keep the strongest activation in each window"
+    - "Both keep the strongest activation in each window, differing only in padding"
     - "Average pooling keeps the largest activation; max pooling keeps the mean"
     - "Both keep the mean of each window, differing only in stride"
-    - "Max pooling keeps the largest activation in each window; average pooling keeps the mean of the window"
+    - "Max pooling keeps the largest activation; average pooling keeps the mean"
   answer: 3
   explain: "Max pooling reports the single largest activation in each window, while average pooling reports the mean of the window. Saying that pooling keeps the strongest signals is true only of max pooling, not of pooling in general."
 
-- q: "You have 200 labeled byte-plot images of a new malware family and a network pretrained on a large image corpus. Which approach is least likely to overfit?"
+- q: "You have 200 labeled byte-plot images, half from a new malware family and half from other programs, and a network pretrained on a large image corpus. Which approach is least likely to overfit?"
   options:
-    - "Train a new network from scratch on the 200 images"
+    - "Train a new network from scratch on the 200 images, with random initial weights"
     - "Fine-tune all layers of the pretrained network on the 200 images"
     - "Freeze the pretrained layers and train only a small classifier on their features"
-    - "Fine-tune the pretrained network with no regularization and many epochs"
+    - "Fine-tune the pretrained network for many epochs without any regularization"
   answer: 2
   explain: "With only 200 images, freezing the pretrained feature extractor and training a small classifier on top adjusts the fewest parameters and is least likely to overfit, consistent with Yosinski et al. (2014). Training from scratch or fine-tuning many parameters on so few images tends to overfit. Lab 6a compares only the frozen and from-scratch cases, and the from-scratch network trails the frozen features by the widest margin at the smallest label count."
 
@@ -72,7 +72,7 @@
 
 - q: "Why can a Q-learning agent that breaks ties with a first-index argmax and zero-initialized values fail to learn?"
   options:
-    - "Because the greedy choice out of the initial tie is always the same action, so the agent rarely explores and may never reach a sparse reward"
+    - "Because every tie gives the same action, so the agent rarely explores"
     - "Because the learning rate is too small to make any progress"
     - "Because zero initialization makes the Bellman equation undefined"
     - "Because the discount factor must be exactly 1 for Q-learning to converge"

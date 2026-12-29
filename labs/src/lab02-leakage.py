@@ -88,14 +88,14 @@ print(f"after deduplication: {len(dedup):,} rows, base rate {dedup['label'].mean
 # Deduplication needs no information from other rows' labels or statistics, so it can and should be done before splitting. What happens if we skip it? Below, a random stratified 70/30 split is made five times on the raw data and five times on the deduplicated data.
 
 # %%
-ap_split = {}
+ap_split, ap_seeds = {}, {}                      # summary and values per seed
 for name, df in [("random_raw", flows), ("random_dedup", dedup)]:
     for kind in ["hgb", "lr"]:
         vals = []
         for s in SEEDS:
             tr, te = train_test_split(df, test_size=0.3, stratify=df["label"], random_state=s)
             vals.append(test_ap(kind, tr, te, seed=s))
-        ap_split[(name, kind)] = summary(vals)
+        ap_split[(name, kind)], ap_seeds[(name, kind)] = summary(vals), vals
         print(f"{name:<13} {kind}: AP {ap_split[(name, kind)][0]:.3f} +/- {ap_split[(name, kind)][1]:.3f}")
 
 # %% [markdown]
@@ -119,17 +119,18 @@ n_test_attacks_random = int(te["label"].sum())
 print(f"test attacks per split: {n_test_attacks_random}; of these with a twin in training: {np.mean(twin_attacks):.1f} on average")
 for kind in ["hgb", "lr"]:
     m, sd = summary(twin_gain[kind])
-    print(f"{kind}: change in AP from the leaked twins {m:+.4f} +/- {sd:.4f}")
+    se = np.std(twin_gain[kind], ddof=1) / np.sqrt(len(SEEDS))
+    print(f"{kind}: change in AP from the leaked twins {m:+.4f} +/- {sd:.4f}, standard error of the mean {se:.4f}")
 
 # %% [markdown]
-# With 3% duplicates spread at random, only a few of the roughly 300 test attacks have a twin in training, so even perfect memorization of those few can move AP only a little, and the measured change is smaller than its spread across seeds. It grows with the share of duplicates and when the duplicates are concentrated in the attack class, as they were in some public intrusion datasets.
+# With 3% duplicates spread at random, only a few of the roughly 300 test attacks have a twin in training, so even perfect memorization of those few can move AP only a little, and the measured change is about one standard error, which five seeds cannot tell apart from zero. It grows with the share of duplicates and when the duplicates are concentrated in the attack class, as they were in some public intrusion datasets.
 #
 # ## 2. Random, grouped and temporal splits
 #
 # From here on the data is deduplicated. A grouped split puts all records of a source host on the same side, so the test hosts are hosts the model has never seen. A temporal split trains on days 0 to 9 and tests on days 10 to 13, which is how a detector is used.
 
 # %%
-scanner_top100 = []
+scanner_top100, ap_without_scanner = [], float("nan")
 for kind in ["hgb", "lr"]:
     vals, scanner_in_test = [], []
     for s in SEEDS:
@@ -145,24 +146,26 @@ for kind in ["hgb", "lr"]:
             scanner_top100.append(int((te["src_host"].to_numpy()[top] == "A010").sum()))
             other = (te["src_host"] != "A010").to_numpy()
             ap_without_scanner = average_precision_score(te["label"][other], sc[other])
-    ap_split[("grouped", kind)] = summary(vals)
+    ap_split[("grouped", kind)], ap_seeds[("grouped", kind)] = summary(vals), vals
     print(f"grouped {kind}: AP per seed {np.round(vals, 3)}, scanner host in test {scanner_in_test}")
     if kind == "hgb":
         grouped_hgb_vals = vals
         grouped_scanner = scanner_in_test
 print("records of host A010 among the 100 highest-scored test records (seeds where it is in test):", scanner_top100)
 print(f"gradient boosting AP of that split with the records of A010 removed from the test set: {ap_without_scanner:.3f}")
+grouped_others = float(np.mean([v for v, inside in zip(grouped_hgb_vals, grouped_scanner) if not inside]))
+print(f"gradient boosting AP averaged over the splits without A010 in the test set: {grouped_others:.3f}")
 
 train = dedup[dedup["day"] <= 9]
 test = dedup[dedup["day"] >= 10]
 for kind in ["hgb", "lr"]:
     vals = [test_ap(kind, train, test, seed=s) for s in SEEDS]
-    ap_split[("temporal", kind)] = summary(vals)
+    ap_split[("temporal", kind)], ap_seeds[("temporal", kind)] = summary(vals), vals
 for key, (m, sd) in ap_split.items():
     print(f"{key[0]:<13} {key[1]}: AP {m:.3f} +/- {sd:.3f}")
 
 # %% [markdown]
-# Host A010 runs the IT team's authorized vulnerability scanner. When a grouped split puts it in the test set, the model has never been told that scanning from this host is benign, and the cell shows how many of its records land among the 100 highest-scored test records. Removing the records of A010 from that test set gives a score in line with the other seeds, so this one host accounts for the low value. A random split hides this because some of the scanner's records are always in training. The spread across seeds of the grouped split is itself a finding, since the score depends on which hosts are held out.
+# Host A010 runs the IT team's authorized vulnerability scanner. When a grouped split puts it in the test set, the model has never been told that scanning from this host is benign, and the cell shows how many of its records land among the 100 highest-scored test records. Removing the records of A010 from that test set gives a score in line with the other seeds, so this one host accounts for the low value. The other seeds score as high as the random split, so apart from the scanner, grouping by host costs nothing here. The reason is that the generator draws the host of each attack record at random. On a real network the attack records of a compromised host cluster together, and the cost can be much larger. A random split hides the scanner because some of its records are always in training. The spread across seeds of the grouped split is itself a finding, since the score depends on which hosts are held out.
 #
 # The temporal split is harder for a different reason. The `c2beacon` family appears only from day 10. The next cell scores the temporal model without those records. Note that the base rate changes too, and AP depends on the base rate (Lesson 2.3), so the two AP values are not a clean comparison.
 
@@ -183,7 +186,7 @@ print(f"AP with c2beacon {average_precision_score(test['label'], score):.3f}; wi
 leak = {}
 for kind in ["hgb", "lr"]:
     vals = [test_ap(kind, train, test, seed=s, extra=["ticket_opened"]) for s in SEEDS]
-    leak[kind] = summary(vals)
+    leak[kind], ap_seeds[("leak", kind)] = summary(vals), vals
     print(f"temporal {kind} with ticket_opened: AP {leak[kind][0]:.3f} +/- {leak[kind][1]:.3f}"
           f" (without: {ap_split[('temporal', kind)][0]:.3f})")
 
@@ -243,6 +246,23 @@ for name, vals in te_ap.items():
 
 # %% [markdown]
 # The naive encoding gives every training row a value computed partly from its own label. With about 13 rows per identifier, that value separates attacks from normal records in training, the model relies on it, and on the test days, where the column carries no information, the detector falls apart. Cross-fitting removes the effect, because the model learns that the column is useless and ignores it. When the naive encoding is computed before the split, the test rows are encoded with their own labels as well, and the same useless column now raises the test score above the leakage-free one. Nothing about the detector improved; the score measures the leak.
+#
+# Some steps do harm without leaking anything. The next cell removes every training record that has a value more than three standard deviations from the mean of a numeric column. The means and standard deviations come from the training days only, so the test days play no part.
+
+# %%
+numeric = skewed + plain[:-1]                       # every numeric column except the hour
+distance = (train[numeric] - train[numeric].mean()).abs() / train[numeric].std()
+outlier = (distance > 3).any(axis=1)
+n_train_attacks = int(train["label"].sum())
+outlier_attacks = int(train["label"][outlier].sum())
+outlier_normal = int(outlier.sum()) - outlier_attacks
+ap_no_outliers = [test_ap("hgb", train[~outlier], test, seed=s) for s in SEEDS]
+print(f"the rule removes {outlier_attacks} of {n_train_attacks} attacks and {outlier_normal:,} of {len(train) - n_train_attacks:,} normal records")
+print(f"AP of the gradient boosting detector trained on the rest: {np.mean(ap_no_outliers):.3f} +/- {np.std(ap_no_outliers):.3f}"
+      f" (all training records: {ap_split[('temporal', 'hgb')][0]:.3f})")
+
+# %% [markdown]
+# In security the outliers are often the attacks. The rule deletes most of the examples the detector should learn from, and the score on the test days falls.
 #
 # ## 5. ROC and precision-recall curves for the temporal split
 #
@@ -358,7 +378,38 @@ ax.legend()
 plt.show()
 
 # %% [markdown]
-# Balanced class weights make the model act as if attacks were as common as normal records, so its probabilities are too high. Compare its mean predicted probability with the actual share of attacks printed on the last line. Recalibration on days 8 and 9 brings the mean prediction down to about the base rate of those days, which is lower than that of the test days. Platt scaling is a monotone map, so it leaves the ranking and the AP unchanged. Isotonic regression is a step function, which merges many scores into ties, and here that costs AP. None of the curves is perfect on the test days. The `c2beacon` family, absent from both the training and the calibration days, accounts for part of this, since almost all of its records fall in the lowest bin and raise the share of attacks there. The higher bins, which contain almost no beacons, also deviate from the diagonal, so a calibration fitted on days 8 and 9 does not carry over exactly to the test days.
+# Balanced class weights make the model act as if attacks were as common as normal records, so its probabilities are too high. Compare its mean predicted probability with the actual share of attacks printed on the last line. Recalibration on days 8 and 9 brings the mean prediction down to about the base rate of those days, which is lower than that of the test days. Platt scaling is a monotone map, so it leaves the ranking and the AP unchanged. Isotonic regression is a step function, which merges many scores into ties, and here that costs AP. None of the curves is perfect on the test days. The `c2beacon` family, absent from both the training and the calibration days, accounts for part of this, since almost all of its records fall in the lowest bin and raise the share of attacks there. The higher bins contain almost no beacons and still deviate from the diagonal. The next cell shows the main reason. The IT team's vulnerability scanner ran on day 9, one of the two calibration days, and not on the test days.
+
+# %%
+p_platt = platt.predict_proba(test)[:, 1]
+high = p_platt >= 0.1
+scan_day9 = (valid["src_host"] == "A010") & (valid["label"] == 0) & (valid["count"] >= 20)
+quiet = valid[~scan_day9]
+platt_quiet = CalibratedClassifierCV(FrozenEstimator(lr_bal), method="sigmoid").fit(quiet, quiet["label"])
+high_share = float(yte[high].mean())
+high_mean = float(p_platt[high].mean())
+high_mean_quiet = float(platt_quiet.predict_proba(test)[high, 1].mean())
+print(f"scanner records on day 9: {int(scan_day9.sum())}")
+print(f"test records with a Platt probability of at least 0.1: {int(high.sum())}, share of attacks {high_share:.2f}")
+print(f"mean probability of these records: {high_mean:.2f}; refitted without the scanner records: {high_mean_quiet:.2f}")
+
+# %% [markdown]
+# On the calibration days many high scores belong to the scanner, whose records are normal, so both calibrators learn that a high score is often a false alarm. On the test days it is usually an attack. Without the scanner records the same method gives these records much higher probabilities, now somewhat too high.
+#
+# Lesson 2.3 gives a correction that needs no calibration data. Balanced weights make the model behave as if the base rate were 0.5, and the real base rate of its training days is known, so Elkan's Theorem 2 can move each probability from the first to the second.
+
+# %%
+def change_base_rate(p, b, b_new):
+    return b_new * (p - p * b) / (b - p * b + b_new * p - b * b_new)
+
+
+p_elkan = change_base_rate(lr_bal.predict_proba(test)[:, 1], 0.5, early["label"].mean())
+brier_elkan, brier_zero = brier_score_loss(yte, p_elkan), brier_score_loss(yte, np.zeros(len(yte)))
+print(f"balanced + Elkan     mean predicted {p_elkan.mean():.3f}  Brier {brier_elkan:.4f}  AP {average_precision_score(yte, p_elkan):.3f}")
+print(f"probability 0 for every record: Brier {brier_zero:.4f}")
+
+# %% [markdown]
+# The corrected model has a lower Brier score than both recalibrated ones and keeps the ranking. The last line puts the scores in perspective. A model that gives every record probability 0 has a lower Brier score than the balanced model before any correction.
 #
 # ## Try this
 #
@@ -393,13 +444,27 @@ results = {
     "n_test_attacks_random": n_test_attacks_random,
     "twin_gain_hgb": summary(twin_gain["hgb"])[0],
     "twin_gain_hgb_sd": summary(twin_gain["hgb"])[1],
+    "twin_gain_hgb_se": float(np.std(twin_gain["hgb"], ddof=1) / np.sqrt(len(SEEDS))),
     "twin_gain_lr": summary(twin_gain["lr"])[0],
     "twin_gain_lr_sd": summary(twin_gain["lr"])[1],
     "grouped_hgb_min": float(np.min(grouped_hgb_vals)),
     "grouped_hgb_max": float(np.max(grouped_hgb_vals)),
     "grouped_scanner_seeds": int(np.sum(grouped_scanner)),
     "grouped_scanner_top100": int(scanner_top100[0]) if scanner_top100 else 0,
-    "grouped_hgb_without_scanner": float(ap_without_scanner) if scanner_top100 else float("nan"),
+    "grouped_hgb_without_scanner": float(ap_without_scanner),
+    "grouped_hgb_others": grouped_others,
+    "n_train_attacks": n_train_attacks,
+    "outlier_attacks": outlier_attacks,
+    "ap_no_outliers": float(np.mean(ap_no_outliers)),
+    "calib_scanner_records": int(scan_day9.sum()),
+    "calib_high_n": int(high.sum()),
+    "calib_high_share": high_share,
+    "calib_high_mean": high_mean,
+    "calib_high_mean_quiet": high_mean_quiet,
+    "meanp_elkan": float(p_elkan.mean()),
+    "brier_elkan": float(brier_elkan),
+    "calib_ap_elkan": float(average_precision_score(yte, p_elkan)),
+    "brier_zero": float(brier_zero),
     "ap_without_c2": float(ap_without_c2),
     "prevalence_without_c2": float(yte[known].mean()),
     "ap_scaler_pipe": float(ap_scaler_pipe),
@@ -445,6 +510,7 @@ for k_, v in results.items():
     print(f"{k_:<28} {v}")
 
 export = {"ap_table": {f"{a}|{b}": list(v) for (a, b), v in ap_split.items()},
+          "ap_seeds": {f"{a}|{b}": [float(x) for x in v] for (a, b), v in ap_seeds.items()},
           "leak": {kind: list(v) for kind, v in leak.items()},
           "te_ap": {name: [float(x) for x in vals] for name, vals in te_ap.items()},
           "budget_point": {"fpr": float(alert[yte == 0].mean()), "tpr": recall_budget,

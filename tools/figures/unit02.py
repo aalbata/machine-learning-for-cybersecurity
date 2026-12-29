@@ -130,33 +130,26 @@ def split_schemes():
 def split_ap():
     """AP under each evaluation (Lab 2)."""
     res = lab("lab02-leakage")
-    t = res["data"]["ap_table"]
-    leak = res["data"]["leak"]
-    rows = [("random|", "random,\nraw"), ("random_dedup", "random,\ndeduplicated"), ("grouped", "grouped\nby host"),
+    seeds = res["data"]["ap_seeds"]
+    rows = [("random_raw", "random,\nraw"), ("random_dedup", "random,\ndeduplicated"), ("grouped", "grouped\nby host"),
             ("temporal", "temporal"), ("leak", "temporal with\nticket_opened")]
     fig, ax = plt.subplots(figsize=(WIDTH, 3.1))
     x = np.arange(len(rows))
     for j, (kind, color, name, hatch) in enumerate([("hgb", COLORS["normal"], "gradient boosting", ""),
                                                     ("lr", COLORS["gold"], "logistic regression", "///")]):
-        m, s = [], []
-        for key, _ in rows:
-            if key == "leak":
-                v = leak[kind]
-            elif key == "random|":
-                v = t[f"random_raw|{kind}"]
-            else:
-                v = t[f"{key}|{kind}"]
-            m.append(v[0])
-            s.append(v[1])
-        ax.bar(x + (j - 0.5) * 0.36, m, 0.34, yerr=s, color=color, hatch=hatch, edgecolor="white", lw=0,
-               capsize=2.5, error_kw=dict(lw=0.9), label=name)
+        values = [seeds[f"{key}|{kind}"] for key, _ in rows]
+        pos = x + (j - 0.5) * 0.36
+        ax.bar(pos, [np.mean(v) for v in values], 0.34, color=color, hatch=hatch, edgecolor="white", lw=0, label=name)
+        for i, (p, v) in enumerate(zip(pos, values)):
+            ax.plot(p + np.linspace(-0.1, 0.1, len(v)), v, "o", ms=3.2, color="black", mec="white", mew=0.5,
+                    label="single seeds" if i == j == 0 else None)
     base = res["results"]["prevalence_test"]
-    ax.axhline(base, ls=":", color=COLORS["gray"], lw=1, label="base rate of the temporal test days")
+    ax.axhline(base, ls=":", color=COLORS["gray"], lw=1, label="base rate, temporal test days")
     ax.set_xticks(x, [r[1] for r in rows])
     ax.set_ylabel("Average precision")
     ax.set_ylim(0, 1.1)
     ax.grid(axis="x", visible=False)
-    ax.legend(loc="upper center", ncol=3, bbox_to_anchor=(0.5, 1.15), fontsize=8)
+    ax.legend(loc="upper center", ncol=4, bbox_to_anchor=(0.5, 1.15), fontsize=8, columnspacing=1.2, handletextpad=0.5)
     save(fig, "u02-split-ap")
 
 

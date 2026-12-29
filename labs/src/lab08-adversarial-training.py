@@ -184,28 +184,43 @@ for k, v in sanity.items():
 #
 # ## 4. Outside the threat model
 #
-# Adversarial training defends against the threat model it was trained on, here L-infinity perturbations of size at most 0.3. An attacker who is limited in a different way, for example by the L2 norm (the Euclidean length of the whole perturbation), falls under a different threat model. The L2 version of PGD steps along the normalized gradient and projects onto the L2 ball.
+# Adversarial training defends against the threat model it was trained on, here L-infinity perturbations of size at most 0.3. An attacker who is limited in a different way, for example by the L2 norm (the Euclidean length of the whole perturbation), falls under a different threat model. The L2 version of PGD steps along the normalized gradient and projects onto the L2 ball. The function below begins with large steps and shrinks them. One run starts from a random point in the ball. Four more start from a step toward the nearest training images of other digits, because the choice of the starting point matters a great deal here, as the last printed line shows. An image that one run has fooled is left out of the later runs, which saves time and does not change the result.
 
 # %%
-def pgd_l2(model, x, y, epsilon, steps=40, restarts=2):
-    alpha = 2.5 * epsilon / steps
-    correct = torch.ones(len(x), dtype=torch.bool)
-    for r in range(restarts):
-        torch.manual_seed(2000 + r)
-        delta = torch.randn_like(x)
-        delta = delta / delta.flatten(1).norm(dim=1).view(-1, 1, 1, 1) * epsilon * torch.rand(len(x), 1, 1, 1)
+def pgd_l2(model, X, Y, epsilon, steps=40, random_starts=1, image_starts=4):
+    """Accuracy under L2 PGD. An image counts as robust only if it survives every start. A start is either a random
+    point in the L2 ball or a step from the image toward one of the nearest training images of other digits."""
+    def length(d):
+        return d.flatten(1).norm(dim=1).view(-1, 1, 1, 1) + 1e-12
+
+    def project(d):                                         # projection onto the L2 ball
+        return d * torch.clamp(epsilon / length(d), max=1.0)
+
+    dist = torch.cdist(X.flatten(1), X_tr.flatten(1))
+    dist[Y[:, None] == Y_tr[None, :]] = float("inf")
+    nearest = dist.argsort(dim=1)                           # images of other digits, nearest first
+    with torch.no_grad():
+        correct = model(X).argmax(1) == Y
+    for r in range(random_starts + image_starts):
+        left = torch.nonzero(correct).squeeze(1)            # the images that still resist
+        if len(left) == 0:
+            break
+        x, y = X[left], Y[left]
+        if r < random_starts:
+            torch.manual_seed(2000 + r)
+            noise = torch.randn_like(x)
+            delta = noise / length(noise) * epsilon * torch.rand(len(x), 1, 1, 1)
+        else:
+            delta = project(X_tr[nearest[left, r - random_starts]] - x)
         x_adv = (x + delta).clamp(0, 1)
-        for _ in range(steps):
+        for t in range(steps):
             x_adv.requires_grad_(True)
-            grad, = torch.autograd.grad(F.cross_entropy(model(x_adv), y), x_adv)
+            grad, = torch.autograd.grad(F.cross_entropy(model(x_adv), y, reduction="sum"), x_adv)
             with torch.no_grad():
-                g = grad / (grad.flatten(1).norm(dim=1).view(-1, 1, 1, 1) + 1e-12)
-                d = x_adv + alpha * g - x
-                norm = d.flatten(1).norm(dim=1).view(-1, 1, 1, 1)
-                d = d * torch.clamp(epsilon / (norm + 1e-12), max=1.0)        # projection onto the L2 ball
-                x_adv = (x + d).clamp(0, 1)
+                step = 0.25 * epsilon * (1 - t / steps)     # large steps first
+                x_adv = (x + project(x_adv + step * grad / length(grad) - x)).clamp(0, 1)
         with torch.no_grad():
-            correct &= model(x_adv).argmax(1) == y
+            correct[left] &= model(x_adv).argmax(1) == y
     return correct.float().mean().item()
 
 
@@ -215,9 +230,13 @@ l2 = {"standard": [pgd_l2(standard, X_te, Y_te, e) for e in l2_grid],
 for e, a, b in zip(l2_grid, l2["standard"], l2["robust"]):
     print(f"L2 epsilon {e:.1f}: standard {a:.3f}, adversarially trained (L-infinity) {b:.3f}")
 print(f"an L-infinity perturbation of 0.3 on all 784 pixels has L2 norm {0.3 * 28:.1f}")
+l2_random = pgd_l2(robust, X_te, Y_te, 3.0, random_starts=5, image_starts=0)
+print(f"adversarially trained, L2 epsilon 3.0, five random starts only: {l2_random:.3f}")
 
 # %% [markdown]
 # An L2 budget of 2 or 3 is small compared with the L2 length of an L-infinity perturbation of 0.3 that moves every pixel (8.4), but the L2 attacker can concentrate its budget on a few pixels and change each of them by a large amount, which the L-infinity training never showed the network. Tramèr and Boneh (2019) study this gap between threat models systematically.
+#
+# Every accuracy above is an upper bound, because an attack can miss adversarial examples that exist. The last line shows how loose such a bound can be. With random starts alone, the adversarially trained network seems to resist far better than it does. Tramèr and Boneh report the same difficulty with L2 attacks on MNIST networks trained against L-infinity perturbations.
 #
 # ## Try this
 #
@@ -249,6 +268,7 @@ results = {
     **{k: float(v) for k, v in sanity.items()},
     "l2_std_1": l2["standard"][0], "l2_std_2": l2["standard"][1], "l2_std_3": l2["standard"][2],
     "l2_rob_1": l2["robust"][0], "l2_rob_2": l2["robust"][1], "l2_rob_3": l2["robust"][2],
+    "l2_rob_3_random": l2_random,
     "minutes_total": float((time.time() - t_start) / 60),
 }
 export = {"eps_grid": eps_grid, "curve_standard": curve["standard"], "curve_robust": curve["robust"],

@@ -4,6 +4,8 @@ This glossary collects the terms that the course defines, each with a short defi
 
 ## A
 
+*ablation*. An experiment that removes or swaps one component of a system at a time to show which part produces the result. See [Lesson 12.1](unit-12/01-capstone.html).
+
 *accuracy*. The share of all records that a detector classifies correctly, the number of correct decisions \(TP + TN\) divided by the total \(TP + FP + FN + TN\). When attacks are rare it mostly measures performance on the normal class, so a detector that never alerts can score higher than a useful one. See [Lesson 1.2](unit-01/02-base-rates.html).
 
 *action-value*. The expected return \(Q^\pi(s, a)\) from taking action \(a\) in state \(s\) and following the policy \(\pi\) afterward. The optimal action-value \(Q^\star\) satisfies the Bellman optimality equation, which relates it to the optimal values of the successor states. See [Lesson 6.3](unit-06/03-reinforcement-learning.html).
@@ -19,6 +21,8 @@ This glossary collects the terms that the course defines, each with a short defi
 *adversarial training*. Training that approximately solves the min-max problem of robust optimization by crafting adversarial examples for each batch, usually with PGD from a random start, and taking the gradient step on them. It gives empirical robustness only against the perturbation set it was trained on, at some cost in clean accuracy. See [Lesson 8.3](unit-08/03-defenses.html).
 
 *agent*. A language model run in a loop in which it can call tools, with its output parsed for tool calls and their results appended to its context. Tool results are a retrieval channel, so an injected instruction can become an action. In reinforcement learning (Lesson 6.3) the word means the learner that observes states, chooses actions and receives rewards from an environment. See [Lesson 10.3](unit-10/03-rag-agents-supply-chain.html).
+
+*AI Risk Management Framework* (AI RMF). NIST's voluntary framework for managing the risks of AI systems. Its four functions are Govern (policies, roles and accountability), Map (context), Measure (testing and monitoring) and Manage (allocating resources and responding to incidents). See [Lesson 11.1](unit-11/01-risk-frameworks.html).
 
 *alert budget*. The number of alerts a team can investigate per day. Setting the threshold so that the detector stays within it is one of the two ways the course chooses an operating point, the other being the costs of errors. See [Lesson 1.2](unit-01/02-base-rates.html).
 
@@ -50,11 +54,15 @@ This glossary collects the terms that the course defines, each with a short defi
 
 *black-box*. A threat model in which the attacker knows almost nothing about the model and interacts with it only through queries. In a gray-box setting the attacker knows some components, for example the feature representation and the architecture but not the parameters. See [Lesson 7.1](unit-07/01-threat-models.html).
 
+*bootstrap interval*. An interval obtained by resampling the evaluated records with replacement many times, computing the measure on each resample, and taking the 2.5th and 97.5th percentiles for 95% confidence. Records that share a host or a day are not independent and should be resampled together, and with very few such groups the interval is too narrow. See [Lesson 3.3](unit-03/03-trees-and-ensembles.html).
+
+*Brier score*. The mean squared difference between the predicted probabilities and the labels 0 and 1. Lower is better. It reflects calibration and ranking together. See [Lesson 2.3](unit-02/03-curves-and-thresholds.html).
+
 ## C
 
-*C2PA Manifest*. A single Content Credential, made of assertions about an asset, the claim that lists them and the claim signature, and tied to the asset by a hard binding, a cryptographic hash of its content. A soft binding, a watermark or fingerprint, can find the manifest again after it is stripped, and a valid manifest shows who signed what, which is narrower than showing that the assertions are true. See [Lesson 9.3](unit-09/03-provenance-and-response.html).
+*C2PA Manifest*. A single Content Credential, made of assertions about an asset, the claim that lists them and the claim signature, and tied to the asset by a hard binding, a cryptographic hash of its content. A soft binding, a watermark or fingerprint, can find the manifest again after it is stripped, and a valid and trusted manifest shows who signed what, which is narrower than showing that the assertions are true. See [Lesson 9.3](unit-09/03-provenance-and-response.html).
 
-*calibration*. The property that, among the records to which a classifier assigns probability \(p\), a share \(p\) are positive. A cost-based threshold works only with calibrated probabilities, and reliability diagrams and the Brier score check it. See [Lesson 2.3](unit-02/03-curves-and-thresholds.html).
+*calibration*. The property that, among the records to which a classifier assigns probability \(p\), a share \(p\) are positive. A cost-based threshold works only with calibrated probabilities, and a reliability diagram checks it. The Brier score reflects calibration and ranking together. See [Lesson 2.3](unit-02/03-curves-and-thresholds.html).
 
 *calibration within groups*. The fairness criterion that scores are calibrated separately in every group, so that among the members of each group who receive score \(s\) a share \(s\) are positive. Except under perfect prediction or equal base rates, it cannot hold together with balance for both classes. See [Lesson 11.2](unit-11/02-fairness.html).
 
@@ -69,6 +77,8 @@ This glossary collects the terms that the course defines, each with a short defi
 *Content Credentials*. The provenance records defined by the C2PA technical specification, which bind signed information about an asset's origin and edits to the asset itself; a single Content Credential is a C2PA Manifest. See [Lesson 9.3](unit-09/03-provenance-and-response.html).
 
 *context window*. The bounded number of tokens a language model processes at once. The developer's system prompt, the user's request, retrieved documents and tool outputs all share it as one sequence, which the model cannot structurally separate by source. See [Lesson 10.1](unit-10/01-language-models.html).
+
+*control limit*. The value of a monitored rate beyond which a review is called for, in this course three standard deviations from the approved rate. See [Lesson 11.3](unit-11/03-documentation-and-audit.html).
 
 *coordinated vulnerability disclosure*. In the definition of the CERT guide, the process of gathering information from the people who find vulnerabilities, coordinating its sharing between the relevant parties, and disclosing the vulnerability and its mitigations. See [Lesson 12.1](unit-12/01-capstone.html).
 
@@ -92,7 +102,7 @@ This glossary collects the terms that the course defines, each with a short defi
 
 *differentially private stochastic gradient descent* (DP-SGD). Training that applies the Gaussian mechanism to each gradient step, sampling each example into a batch with probability \(q\), clipping each per-example gradient to L2 norm at most \(C\), and adding Gaussian noise with standard deviation \(\sigma C\), where \(\sigma\) is the noise multiplier. An accountant turns the noise, the sampling rate and the number of steps into the privacy parameters \((\epsilon, \delta)\). See [Lesson 8.3](unit-08/03-defenses.html).
 
-*differential privacy*. A property of a randomized algorithm \(M\) that, for every pair of datasets \(D, D'\) differing in one record and every set \(S\) of outputs, satisfies the condition that \(\Pr[M(D) \in S]\) is at most \(e^{\epsilon}\Pr[M(D') \in S] + \delta\), with privacy parameters \(\epsilon\) and \(\delta\). It bounds how much any one record can change what the algorithm reveals, and so caps the true positive rate that any membership inference attack can reach at a given false positive rate, at \(e^{\epsilon}\,\mathrm{FPR} + \delta\). See [Lesson 8.3](unit-08/03-defenses.html).
+*differential privacy*. A property of a randomized algorithm \(M\) that, for every pair of datasets \(D, D'\) of which one is the other with a single record added or removed, and every set \(S\) of outputs, satisfies the condition that \(\Pr[M(D) \in S]\) is at most \(e^{\epsilon}\Pr[M(D') \in S] + \delta\), with privacy parameters \(\epsilon\) and \(\delta\). It bounds how much any one record can change what the algorithm reveals, and so caps the true positive rate that any membership inference attack can reach at a given false positive rate, at \(e^{\epsilon}\,\mathrm{FPR} + \delta\). See [Lesson 8.3](unit-08/03-defenses.html).
 
 *diffusion model*. A generator that learns to reverse a gradual noising process, trained to predict the noise added to an image, and generates by applying the learned denoising step repeatedly, starting from pure noise. Latent diffusion runs the process in the latent space of a pretrained autoencoder and conditions it on text for text-to-image synthesis. See [Lesson 9.1](unit-09/01-making-synthetic-media.html).
 
@@ -114,11 +124,15 @@ This glossary collects the terms that the course defines, each with a short defi
 
 *excessive agency*. The OWASP risk LLM06:2025 that an agent can do more than its task requires. Its three root causes are excessive functionality (tools it does not need), excessive permissions (tools with more rights than the task requires) and excessive autonomy (high-impact actions without independent approval). See [Lesson 10.3](unit-10/03-rag-agents-supply-chain.html).
 
+*expected calibration error* (ECE). The average gap between the mean score and the share of attacks over bins of the score, weighted by the number of records in each bin. See [Lesson 11.3](unit-11/03-documentation-and-audit.html).
+
 *expected risk*. The average loss \(R(\theta)\) of a model over the distribution of events it will meet in deployment. Training minimizes instead the empirical risk \(\hat{R}(\theta)\), the average loss over the training examples, and the usual justification for doing so assumes that training and deployment data come from the same distribution, an assumption security violates routinely. See [Lesson 1.1](unit-01/01-where-ml-helps.html).
 
 ## F
 
-*false positive rate* (FPR). The share of normal events that raise an alert, \(FP/(FP + TN)\). It does not depend on the base rate, and for a rare attack it has to be about as small as the base rate for precision to reach one half. See [Lesson 1.2](unit-01/02-base-rates.html).
+*F1 score*. The harmonic mean of precision and recall. It does not show which of the two is weak. See [Lesson 1.2](unit-01/02-base-rates.html).
+
+*false positive rate* (FPR). The share of normal events that raise an alert, \(FP/(FP + TN)\). It does not depend on the base rate, but it does depend on which normal traffic the detector meets. For a rare attack it has to be about as small as the base rate for precision to reach one half. See [Lesson 1.2](unit-01/02-base-rates.html).
 
 *fast gradient sign method* (FGSM). A single-step attack that moves the input by \(\varepsilon\) in the direction of the sign of the input gradient of the loss and clips the result to the valid range, giving a perturbation of \(L_\infty\) norm \(\varepsilon\) before clipping and at most \(\varepsilon\) after it. See [Lesson 7.2](unit-07/02-gradient-attacks.html).
 
@@ -129,6 +143,8 @@ This glossary collects the terms that the course defines, each with a short defi
 *generative adversarial network* (GAN). A generator and a discriminator trained against each other in a minimax game, the generator mapping random vectors to samples and the discriminator estimating the probability that its input came from the training data. At the optimum of the game the generator's distribution equals the data distribution. See [Lesson 9.1](unit-09/01-making-synthetic-media.html).
 
 *gradient boosting*. An ensemble built in stages, each adding a regression tree fitted to the pseudo-residuals of the current ensemble and scaled by a learning rate. The number of stages is chosen by early stopping on validation data. See [Lesson 3.3](unit-03/03-trees-and-ensembles.html).
+
+*gradient clipping*. Rescaling a gradient whose norm exceeds a chosen maximum so that its norm equals that maximum. In recurrent networks it keeps one exploding gradient from throwing the weights far off, and differentially private training clips the gradient of every example separately. See [Lesson 6.2](unit-06/02-sequence-models.html).
 
 *gradient descent*. Minimizing a differentiable loss by repeatedly stepping against its gradient, \(\theta \leftarrow \theta - \eta\,\nabla L(\theta)\), where the learning rate \(\eta > 0\) sets the step size. Too large a rate makes the iterates oscillate or diverge, and too small a rate makes learning slow. See [Lesson 3.1](unit-03/01-linear-models.html).
 
@@ -144,6 +160,8 @@ This glossary collects the terms that the course defines, each with a short defi
 
 *HDBSCAN*. A density-based clustering method that builds a hierarchy of clusters over all density levels from mutual reachability distances and selects the most stable clusters, so that different clusters may have different densities. See [Lesson 4.1](unit-04/01-clustering.html).
 
+*hyperparameter*. A setting of a model or of its training that is not learned from the training data, such as the depth of a tree or the strength of the regularization. It is chosen on validation data. See [Lesson 2.2](unit-02/02-splits-and-leakage.html).
+
 ## I
 
 *identity swap*. A kind of facial manipulation that replaces the face of a person in a video by another person's face, which is what deepfake originally meant. The original method trains two autoencoders with a shared encoder. See [Lesson 9.1](unit-09/01-making-synthetic-media.html).
@@ -152,7 +170,7 @@ This glossary collects the terms that the course defines, each with a short defi
 
 *instruction hierarchy*. Training that teaches a model to rank system prompts above user messages and both above tool outputs and other third-party text, and to ignore lower-privileged instructions that conflict with higher ones. Adherence is a learned probability, without a guarantee. See [Lesson 10.2](unit-10/02-prompt-injection.html).
 
-*instruction tuning*. Supervised fine-tuning of a pretrained language model, with the same next-token loss, on examples of prompts paired with good responses written by people. See [Lesson 10.1](unit-10/01-language-models.html).
+*instruction tuning*. Supervised fine-tuning of a pretrained language model, with the same next-token loss, on examples of prompts paired with good responses, written by people or, in some pipelines, generated by another model. See [Lesson 10.1](unit-10/01-language-models.html).
 
 *integrity violation*. An attacker goal of making the model misperform, for example getting an attack classified as normal, without disrupting normal operation. Evasion attacks pursue integrity violations at test time. See [Lesson 7.1](unit-07/01-threat-models.html).
 
@@ -198,6 +216,8 @@ This glossary collects the terms that the course defines, each with a short defi
 
 *mismatched generalization*. A failure mode of safety training in which the model's capabilities extend to inputs, such as an encoding or a rare language, that its safety training did not cover. See [Lesson 10.2](unit-10/02-prompt-injection.html).
 
+*misuse enablement*. The fourth attacker goal that NIST lists for generative models, next to integrity, availability and privacy violations. The attacker gets around the restrictions placed on what the model may produce, as a jailbreak does. See [Lesson 7.1](unit-07/01-threat-models.html).
+
 *model card*. A short document accompanying a trained model that reports its details, intended use, factors, metrics, evaluation and training data, disaggregated quantitative analyses, ethical considerations, and caveats and recommendations. See [Lesson 11.3](unit-11/03-documentation-and-audit.html).
 
 *model extraction*. An attack that uses query access to a model to obtain a copy of its decision function. A logistic regression over \(d\) features that returns probabilities is recovered exactly from \(d + 1\) queries, and returning labels only raises the number of queries without preventing the attack. See [Lesson 8.2](unit-08/02-extraction-and-privacy.html).
@@ -218,11 +238,15 @@ This glossary collects the terms that the course defines, each with a short defi
 
 ## O
 
+*off-policy*. Said of a reinforcement learning method that learns the values of one policy while the agent follows another. Q-learning is off-policy, because it learns the values of the greedy policy while the agent explores. See [Lesson 6.3](unit-06/03-reinforcement-learning.html).
+
 *one-class support vector machine*. An anomaly detector that maps training data into a kernel feature space and separates it from the origin with maximum margin. Its parameter \(\nu\) bounds the fraction of training points treated as outliers from above and the fraction of support vectors from below. See [Lesson 4.3](unit-04/03-anomaly-detection.html).
 
 *one-hot encoding*. Encoding a categorical field as one binary column per category, which assumes no order between categories. See [Lesson 2.1](unit-02/01-preparing-data.html).
 
 *operating point*. The threshold at which a detector is actually run, together with the error rates and alert volume it gives. A detector that outputs scores has no single error rate until the operating point is chosen. See [Lesson 1.3](unit-01/03-workflow-and-data.html).
+
+*overfitting*. The case in which a model fits its training records well, in part by memorizing them, and does badly on new data. Held-out data is needed to see it. See [Lesson 1.1](unit-01/01-where-ml-helps.html).
 
 ## P
 
@@ -284,7 +308,7 @@ This glossary collects the terms that the course defines, each with a short defi
 
 *risk*. In the NIST AI Risk Management Framework, the composite measure of an event's probability of occurring and the magnitude of its consequences. The course makes it operational as \(R = \sum_i p_i c_i\), where \(p_i\) is the expected number of events of type \(i\) per period and \(c_i\) their cost in a common unit. See [Lesson 11.1](unit-11/01-risk-frameworks.html).
 
-*robust accuracy*. The accuracy of a model under a stated attack at a stated budget, meaningful only together with the threat model under which it was measured. See [Lesson 7.3](unit-07/03-evaluating-robustness.html).
+*robust accuracy*. The accuracy of a model under a stated attack at a stated budget, meaningful only together with the threat model under which it was measured. It is an upper bound, because a stronger attack may find adversarial examples that this one missed. See [Lesson 7.3](unit-07/03-evaluating-robustness.html).
 
 *robustness curve*. Accuracy under attack as a function of the attack budget, starting at the clean accuracy for a budget of zero. A correctly applied strong attack drives it toward zero at a large budget within the valid input range. See [Lesson 7.3](unit-07/03-evaluating-robustness.html).
 
@@ -296,13 +320,13 @@ This glossary collects the terms that the course defines, each with a short defi
 
 *semantic gap*. The distance between what a model reports and what an operator needs in order to act on it. See [Lesson 1.1](unit-01/01-where-ml-helps.html).
 
-*SHAP values*. Additive attributions of one prediction to the features, given by the Shapley values of a cooperative game defined by conditional expectations of the model's output. They are the only additive attributions with local accuracy, missingness and consistency. See [Lesson 3.3](unit-03/03-trees-and-ensembles.html).
+*SHAP values*. Additive attributions of one prediction to the features, given by the Shapley values of a cooperative game defined by conditional expectations of the model's output. For a fixed way of evaluating the model when only some features are known, they are the only additive attributions with local accuracy, missingness and consistency. See [Lesson 3.3](unit-03/03-trees-and-ensembles.html).
 
 *signature*. A precise description of something known to be malicious, written by an analyst, such as a byte pattern in a payload or a blocklisted hash, also called a rule. Signatures rarely fire on benign traffic but miss attacks that nobody has described. See [Lesson 1.1](unit-01/01-where-ml-helps.html).
 
 *silhouette*. For a record \(i\), the score \(s(i)\) obtained by dividing \(b(i) - a(i)\) by \(\max\{a(i), b(i)\}\), comparing its average distance \(a(i)\) to its own cluster with its average distance \(b(i)\) to the nearest other cluster. Choosing the \(k\) with the largest average silhouette is a common rule. See [Lesson 4.1](unit-04/01-clustering.html).
 
-*spatial bias*. In the terms of Pendlebury et al., a share of attacks in the test data that differs from the share in deployment. Reporting results at the deployment base rate addresses it. See [Lesson 12.1](unit-12/01-capstone.html).
+*spatial bias*. In the terms of Pendlebury et al., a share of attacks in the test data that differs from the share in deployment. Reporting results at the deployment base rate addresses it, but does not correct for different kinds of attacks or of benign traffic. See [Lesson 12.1](unit-12/01-capstone.html).
 
 *spotlighting*. Transformations that give a language model a continuous signal of which text is data, namely delimiting (wrapping the data in special markers), datamarking (replacing every whitespace in the data with a marker character) and encoding (for example into base64). See [Lesson 10.2](unit-10/02-prompt-injection.html).
 
@@ -310,9 +334,9 @@ This glossary collects the terms that the course defines, each with a short defi
 
 *stochastic gradient descent* (SGD). Gradient descent that uses the gradient on one randomly chosen record or a small random mini-batch at each step, which is noisy but far cheaper per step. Mini-batch SGD over shuffled batches is the standard way to train neural networks (Lesson 5.2). See [Lesson 3.1](unit-03/01-linear-models.html).
 
-*supervised learning*. Learning from labeled examples \((x, y)\) a model that maps features to a score, by minimizing the average loss over the training examples. See [Lesson 1.1](unit-01/01-where-ml-helps.html).
+*supervised learning*. Learning from labeled examples \((x, y)\) a model that maps features to a score, usually by minimizing the average loss over the training examples. See [Lesson 1.1](unit-01/01-where-ml-helps.html).
 
-*support vector machine* (SVM). A classifier that, for labels \(y \in \{-1, +1\}\) and \(f(x) = w^\top x + b\), chooses the separating hyperplane with the largest margin \(2/\lVert w\rVert\), whose solution depends only on the support vectors, and handles overlapping classes with slack variables and the hinge loss \(\max(0, 1 - y f(x))\). A kernel lets it fit nonlinear boundaries, and its output is a signed distance that Platt scaling can turn into a probability. See [Lesson 3.2](unit-03/02-neighbors-svm-bayes.html).
+*support vector machine* (SVM). A classifier that, for labels \(y \in \{-1, +1\}\) and \(f(x) = w^\top x + b\), chooses the separating hyperplane with the largest margin \(2/\lVert w\rVert\), whose solution depends only on the support vectors, and handles overlapping classes with slack variables and the hinge loss \(\max(0, 1 - y f(x))\). A kernel lets it fit nonlinear boundaries, and its output is a score proportional to the signed distance from the boundary, which Platt scaling can turn into a probability. See [Lesson 3.2](unit-03/02-neighbors-svm-bayes.html).
 
 ## T
 
@@ -346,7 +370,7 @@ This glossary collects the terms that the course defines, each with a short defi
 
 *trigger*. The pattern chosen by a backdoor attacker, such as a sticker, a pixel pattern or a combination of feature values, that makes a backdoored model misclassify any input carrying it. See [Lesson 8.1](unit-08/01-poisoning-and-backdoors.html).
 
-*true positive rate* (TPR). The share of attacks that raise an alert, \(TP/(TP + FN)\), also called recall or detection rate. It does not depend on the base rate. See [Lesson 1.2](unit-01/02-base-rates.html).
+*true positive rate* (TPR). The share of attacks that raise an alert, \(TP/(TP + FN)\), also called recall or detection rate. It does not depend on the base rate, but it does depend on which kinds of attacks occur. See [Lesson 1.2](unit-01/02-base-rates.html).
 
 ## U
 
@@ -354,9 +378,11 @@ This glossary collects the terms that the course defines, each with a short defi
 
 ## V
 
-*vanishing gradient*. The tendency of a gradient backpropagated through many steps of a recurrent network to shrink toward zero, so that long-range dependencies are hard to learn by gradient descent. The opposite case, in which the gradient grows without bound, is called the exploding gradient. See [Lesson 6.2](unit-06/02-sequence-models.html).
+*vanishing gradient*. The tendency of a gradient backpropagated through many layers of a deep network, or many steps of a recurrent one, to shrink toward zero, so that early layers and long-range dependencies are hard to train by gradient descent. The opposite case, in which the gradient grows without bound, is called the exploding gradient. See [Lesson 6.2](unit-06/02-sequence-models.html).
 
 *virtual environment*. A folder that holds its own Python interpreter and installed packages, so that the packages of one project do not interfere with those of another. See the [Python primer](primer.html).
+
+*voice conversion*. Changing a recording of one speaker so that it sounds like another person while the words stay the same. Text-to-speech cloning starts from written text instead. See [Lesson 9.1](unit-09/01-making-synthetic-media.html).
 
 ## W
 

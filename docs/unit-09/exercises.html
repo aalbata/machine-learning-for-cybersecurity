@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Unit 9 exercises | Machine Learning for Cybersecurity</title>
+<meta name="description" content="Unit 9 exercises. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Unit 9 exercises | Machine Learning for Cybersecurity">
+<meta property="og:description" content="Unit 9 exercises. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
@@ -87,7 +91,7 @@ V &amp;= \mathbb{E}_{x \sim p_{\mathrm{data}}}[\log \tfrac12] \\
 \end{aligned}
 \]</div>
 <p>which is the global minimum identified by <a class="cite" href="#ref-goodfellow2014">Goodfellow et al. (2014)</a>.</p>
-<p>(b) At that optimum, no function of the image can tell generated samples from training data better than chance, because the two distributions are identical. Real generators do not reach it, which is why detectors work at all, but the better a generator matches the data distribution, the less there is for any detector to find. Detection based on generator artifacts is a race against generator quality, and controls that do not depend on the content (Lesson 9.3) do not have this weakness.</p></details>
+<p>(b) At that optimum, no function of the image can tell generated samples from training data better than chance, because the two distributions are identical. This holds for the optimal discriminator. A trained one that outputs 1/2 everywhere proves less, because it may simply be too weak. Real generators do not reach it, which is why detectors work at all, but the better a generator matches the data distribution, the less there is for any detector to find. Detection based on generator artifacts is a race against generator quality, and controls that do not depend on the content (Lesson 9.3) do not have this weakness.</p></details>
 
 <h2 id="exercise-6-training-with-compression-in-lab-9">Exercise 6. Training with compression in Lab 9</h2>
 <p>In Lab 9, the spectral detector trained on nearest-neighbor fakes kept a high AUC after JPEG compression but flagged almost none of the compressed fakes at its original threshold. (a) Explain why the AUC and the share of flagged fakes can disagree. (b) Modify the lab to compress half of the training images (real and fake, chosen at random) with JPEG at quality 75 before computing their spectra, retrain the detector, and test it on uncompressed and compressed test images. What do you expect, and what should you measure besides AUC?</p>

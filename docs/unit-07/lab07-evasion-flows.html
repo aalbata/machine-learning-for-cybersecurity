@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lab 7b. Evading a network detector under realistic constraints | Machine Learning for Cybersecurity</title>
+<meta name="description" content="Lab 7b. Evading a network detector under realistic constraints. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Lab 7b. Evading a network detector under realistic constraints | Machine Learning for Cybersecurity">
+<meta property="og:description" content="Lab 7b. Evading a network detector under realistic constraints. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
@@ -32,14 +36,13 @@ MathJax = {
 import subprocess, sys
 if &quot;google.colab&quot; in sys.modules:
     subprocess.run([sys.executable, &quot;-m&quot;, &quot;pip&quot;, &quot;install&quot;, &quot;-q&quot;, &quot;scikit-learn==1.9.0&quot;], check=True)</code></pre>
-<h1 id="lab-7b-evading-a-network-detector-under-realistic-constraints">Lab 7b. Evading a network detector under realistic constraints</h1>
-<p>This lab trains a differentiable detector on the course network flows and then attacks it with gradient steps, first with only an L-infinity bound in feature space and then under the kind of constraints a real attacker faces (Lesson 7.2). An image attack only has to stay small and visually imperceptible; a network attack has to keep the connection functional, so only some features can change, only in feasible directions, with integer counts staying integers and rates staying in range. Comparing the two settings shows that feature-space evasion rates overstate what an attacker can actually do. It runs in under a minute on a laptop CPU.</p>
+<p>This lab trains a differentiable detector on the course network flows and then attacks it, first with gradient steps under only an L-infinity bound in feature space and then under the kind of constraints a real attacker faces (Lesson 7.2). An image attack only has to stay small and visually imperceptible; a network attack has to keep the connection functional, so only some features can change, only in feasible directions, with integer counts staying integers and rates staying in range. Comparing the two settings shows that feature-space evasion rates overstate what an attacker can actually do. Comparing two attacks under the same constraints shows how much the answer depends on the strength of the attack. It runs in under a minute on a laptop CPU.</p>
 <p>You will:</p>
 <ol>
 <li>train a small differentiable detector on flows.csv numeric features;</li>
 <li>select the attack records the detector catches;</li>
 <li>run an unconstrained gradient attack in feature space;</li>
-<li>run a constrained attack that respects attacker control, feasible direction, integrality, bounds, feature consistency and a cost budget;</li>
+<li>run two constrained attacks that respect attacker control, feasible direction, integrality, bounds, feature consistency and a cost budget, one of them weak;</li>
 <li>report the evasion rate in both settings by attack family and discuss which constraints mattered.</li>
 </ol>
 <p>The columns <code>label</code>, <code>attack_type</code> and <code>ticket_opened</code> are never used as features.</p>
@@ -102,7 +105,7 @@ class Detector(nn.Module):
 
 model = Detector(len(FEATURES))
 opt = torch.optim.Adam(model.parameters(), lr=5e-3, weight_decay=1e-4)
-loss_fn = nn.BCEWithLogitsLoss(pos_weight=torch.tensor((ytr == 0).sum() / (ytr == 1).sum()))
+loss_fn = nn.BCEWithLogitsLoss(pos_weight=(ytr == 0).sum() / (ytr == 1).sum())
 for ep in range(60):
     model.train()
     opt.zero_grad()
@@ -144,50 +147,62 @@ for f in sorted(set(fam_atk)):
   scan: 85
 </pre>
 <h2 id="3-an-unconstrained-feature-space-attack">3. An unconstrained feature-space attack</h2>
-<p>This attack moves every feature freely to lower the detector's score, bounded only by an L-infinity budget measured in standard deviations of each feature. It ignores whether the resulting record could exist. This is the setting that often appears in image-style evaluations.</p>
+<p>This attack moves every feature freely to lower the detector's score, bounded only by an L-infinity budget measured in standard deviations of each feature. It runs ten times, once from the record itself and nine times from random points inside the budget, and keeps the best result, because a single run can miss an evasion that exists (Lesson 7.3). It ignores whether the resulting record could exist. This is the setting that often appears in image-style evaluations.</p>
 <pre class="nbcode"><code>feat_std_raw = Xtr.std(0) + 1e-6  # per-feature scale in raw units
 
 
-def unconstrained_attack(X, eps=1.5, steps=50, alpha=None):
-    if alpha is None:
-        alpha = 2.5 * eps / steps
-    X0 = X.clone()
-    Xa = X.clone()
-    for _ in range(steps):
-        Xa.requires_grad_(True)
-        s = model(Xa)  # logit; lower means less likely to alert
-        grad, = torch.autograd.grad(s.sum(), Xa)
-        Xa = Xa.detach() - alpha * feat_std_raw * grad.sign()
-        # project to the L-infinity ball of radius eps standard deviations
-        delta = torch.clamp((Xa - X0) / feat_std_raw, -eps, eps)
-        Xa = (X0 + delta * feat_std_raw).detach()
-    return Xa
+def unconstrained_attack(X, eps=1.5, steps=50, restarts=10, seed=0):
+    alpha = 2.5 * eps / steps
+    g = torch.Generator().manual_seed(seed)
+    best, best_s = X.clone(), scores(X).clone()
+    for r in range(restarts):
+        start = torch.zeros_like(X) if r == 0 else (2 * torch.rand(X.shape, generator=g) - 1) * eps
+        Xa = X + start * feat_std_raw
+        for _ in range(steps):
+            Xa.requires_grad_(True)
+            s = model(Xa)  # logit; lower means less likely to alert
+            grad, = torch.autograd.grad(s.sum(), Xa)
+            Xa = Xa.detach() - alpha * feat_std_raw * grad.sign()
+            # project to the L-infinity ball of radius eps standard deviations
+            delta = torch.clamp((Xa - X) / feat_std_raw, -eps, eps)
+            Xa = (X + delta * feat_std_raw).detach()
+        s_new = scores(Xa)
+        better = s_new &lt; best_s
+        best[better], best_s[better] = Xa[better], s_new[better]
+    return best
 
 
 X_unc = unconstrained_attack(X_atk)
 unc_scores = scores(X_unc).numpy()
 unc_evaded = unc_scores &lt; THRESH
 print(f&quot;unconstrained evasion rate: {unc_evaded.mean():.3f}&quot;)</code></pre>
-<pre class="nbout">unconstrained evasion rate: 0.802
+<pre class="nbout">unconstrained evasion rate: 0.848
 </pre>
 <h2 id="4-a-constrained-problem-space-style-attack">4. A constrained, problem-space-style attack</h2>
-<p>Now we impose the constraints an attacker on the network actually faces. The attack takes sign-gradient steps on the controllable features and enforces the constraints after each step. It runs once for each of five step sizes and keeps, for each record, the lowest-scoring iterate, which plays the role that restarts play for PGD.</p>
+<p>Now we impose the constraints an attacker on the network actually faces. The function <code>enforce</code> turns any proposed record into one that satisfies them.</p>
 <ul>
 <li>Attacker control. Only features the attacker shapes through its own connections may change. These are the duration, the bytes sent (source bytes), the bytes it causes the server to return (destination bytes, for example by requesting more data), the packet count, the connection count and the service count. Server-side outcomes (the error rates), failed logins, the destination host count and the hour are left fixed, and the same-service rate changes only through the consistency rule below.</li>
-<li>Feasible direction. Bytes, duration and packets can only grow, since the attacker can add traffic but not remove the traffic its own activity produces. Connection and service counts may grow or shrink, because an attacker can also pace its activity, for example a slower scan.</li>
+<li>Feasible direction. Bytes, duration and packets can only grow, since the attacker can add traffic but not remove the traffic its own activity produces. Connection and service counts may grow or shrink, because an attacker can also pace its activity, for example a slower scan. A flood is the exception. A denial-of-service attack needs its many connections, so for that family the two counts may only grow.</li>
 <li>Integrality. Packet, connection and service counts stay integers.</li>
 <li>Bounds and consistency. Durations and byte counts stay nonnegative, the packet and connection counts stay at least one, the service count stays between zero and the connection count, and the same-service rate is recomputed as the service count divided by the connection count, the relation that holds (to three decimals) for every record in flows.csv.</li>
-<li>Cost budget. The sum over the controllable features of the absolute change divided by one plus the original value (a relative change that stays defined at zero) is capped at 3.0, modeling a limit on how much the attacker will alter its traffic. The cap is applied before the counts are rounded to integers, so the cost of a final record can exceed 3.0 slightly.</li>
+<li>Cost budget. The sum over the controllable features of the absolute change divided by one plus the original value (a relative change that stays defined at zero) is capped at 3.0, modeling a limit on how much the attacker will alter its traffic. Rounding the counts to integers can push the cost of a record back above the cap, so an attack keeps a record only if its cost after rounding is within the cap.</li>
 </ul>
+<p>The first attack takes the signed gradient steps of section 3 on the controllable features and calls <code>enforce</code> after each step. It runs once for each of five step sizes and keeps, for each record, the lowest-scoring iterate.</p>
 <pre class="nbcode"><code>CONTROLLABLE = [&quot;duration&quot;, &quot;src_bytes&quot;, &quot;dst_bytes&quot;, &quot;packets&quot;, &quot;count&quot;, &quot;srv_count&quot;]
 INCREASE_ONLY = [&quot;duration&quot;, &quot;src_bytes&quot;, &quot;dst_bytes&quot;, &quot;packets&quot;]
 INTEGER = [&quot;packets&quot;, &quot;count&quot;, &quot;srv_count&quot;]
 ctrl_mask = torch.tensor([f in CONTROLLABLE for f in FEATURES])
 inc_mask = torch.tensor([f in INCREASE_ONLY for f in FEATURES])
 fi = {f: i for i, f in enumerate(FEATURES)}
+is_flood = torch.tensor(fam_atk == &quot;dos&quot;)
 
 
-def enforce(Xa, X0, budget, direction=True):
+def cost(Xa, X0):
+    &quot;&quot;&quot;The attacker&#x27;s cost of each record: |change| / (1 + |original|), summed over the controllable features.&quot;&quot;&quot;
+    return ((Xa - X0).abs() / (X0.abs() + 1.0) * ctrl_mask).sum(1)
+
+
+def enforce(Xa, X0, flood, budget, direction=True):
     Xa = Xa.clone()
     # fixed features revert to their original values
     Xa[:, ~ctrl_mask] = X0[:, ~ctrl_mask]
@@ -197,11 +212,12 @@ def enforce(Xa, X0, budget, direction=True):
         Xa = torch.where(inc_mask, torch.maximum(Xa, X0), Xa)
     else:
         Xa = torch.where(inc_mask, Xa.clamp(min=0), Xa)
-    # cost budget: cap the sum of |change| / (1 + |original|) over controllable features
-    rel = (Xa - X0) / (X0.abs() + 1.0)
-    total = (rel.abs() * ctrl_mask).sum(1, keepdim=True)
-    scale = torch.clamp(budget / (total + 1e-9), max=1.0)
-    Xa = X0 + (Xa - X0) * scale
+    # a flood needs its connections, so its two counts may only increase
+    for f in (&quot;count&quot;, &quot;srv_count&quot;):
+        Xa[:, fi[f]] = torch.where(flood, torch.maximum(Xa[:, fi[f]], X0[:, fi[f]]), Xa[:, fi[f]])
+    # cost budget: shrink the change of a record that costs too much
+    scale = torch.clamp(budget / (cost(Xa, X0) + 1e-9), max=1.0)
+    Xa = X0 + (Xa - X0) * scale[:, None]
     # integrality and bounds: durations and bytes at least 0 (kept by the direction step
     # and the budget scaling), packets and count at least 1, 0 &lt;= srv_count &lt;= count
     for f in INTEGER:
@@ -214,10 +230,9 @@ def enforce(Xa, X0, budget, direction=True):
     return Xa.detach()
 
 
-def constrained_attack(X, steps=80, alphas=(0.02, 0.05, 0.1, 0.2, 0.5), budget=3.0, direction=True):
-    &quot;&quot;&quot;Projected sign-gradient descent on the detector&#x27;s score, run once per step size.
-    The constraints are enforced after every step, with the cost capped before counts are rounded;
-    for each record the lowest-scoring iterate is kept.&quot;&quot;&quot;
+def gradient_sign_attack(X, flood, steps=80, alphas=(0.02, 0.05, 0.1, 0.2, 0.5), budget=3.0, direction=True):
+    &quot;&quot;&quot;Signed gradient steps on the detector&#x27;s score, run once per step size. The constraints are enforced after
+    every step, and for each record the lowest-scoring iterate within the budget is kept.&quot;&quot;&quot;
     X0 = X.clone()
     best = X.clone()
     best_s = scores(X).clone()
@@ -229,22 +244,63 @@ def constrained_attack(X, steps=80, alphas=(0.02, 0.05, 0.1, 0.2, 0.5), budget=3
             grad, = torch.autograd.grad(s.sum(), Xa)
             step = alpha * feat_std_raw * grad.sign()
             Xa = Xa.detach() - step * ctrl_mask  # move only controllable features, toward lower score
-            Xa = enforce(Xa, X0, budget, direction)
+            Xa = enforce(Xa, X0, flood, budget, direction)
             s_new = scores(Xa)
-            better = s_new &lt; best_s
+            better = (s_new &lt; best_s) &amp; (cost(Xa, X0) &lt;= budget + 1e-4)
             best[better] = Xa[better]
             best_s[better] = s_new[better]
     return best
 
 
-X_con = constrained_attack(X_atk)
+X_sign = gradient_sign_attack(X_atk, is_flood)
+sign_evaded = scores(X_sign).numpy() &lt; THRESH
+print(f&quot;evasion rate of the gradient-sign attack: {sign_evaded.mean():.3f}&quot;)
+step_cost = (0.02 * feat_std_raw / (1.0 + X_atk)).median(0).values
+print(&quot;cost of one step of 0.02 standard deviations for the median record:&quot;,
+      {f: round(float(step_cost[fi[f]]), 2) for f in CONTROLLABLE})</code></pre>
+<pre class="nbout">evasion rate of the gradient-sign attack: 0.046
+cost of one step of 0.02 standard deviations for the median record: {&#x27;duration&#x27;: 1.39, &#x27;src_bytes&#x27;: 375.17, &#x27;dst_bytes&#x27;: 2.45, &#x27;packets&#x27;: 14.67, &#x27;count&#x27;: 0.01, &#x27;srv_count&#x27;: 0.01}
+</pre>
+<p>Is the detector robust, or is the attack weak? The last line answers the question. The budget is 3, and one step of the smallest size already costs the median record far more than that in the source bytes and the packets, because the standard deviation of a heavy-tailed feature is much larger than a typical value. <code>enforce</code> then shrinks the whole change, and almost nothing is left for the other features.</p>
+<p>The second attack searches the same set of allowed records in the units of the budget, and it needs no gradient. It proposes random changes, finishes each of them with <code>enforce</code>, drops every record that costs more than the budget, and keeps the record with the lowest score. The first two rounds make wide proposals, and the later rounds make smaller and smaller changes to the best record so far.</p>
+<pre class="nbcode"><code>def random_search(X, flood, budget=3.0, direction=True, candidates=4000, rounds=8, seed=0):
+    &quot;&quot;&quot;Random search among the allowed records, one attack record at a time, with changes measured in cost units.&quot;&quot;&quot;
+    g = torch.Generator().manual_seed(seed)
+    largest = budget if np.isfinite(budget) else 1e6
+    best, best_s = X.clone(), scores(X).clone()
+    for i in range(len(X)):
+        X0 = X[i].expand(candidates, -1)
+        unit = X0.abs() + 1.0  # the change of each feature that costs 1
+        for r in range(rounds):
+            chosen = (torch.rand(X0.shape, generator=g) &lt; 0.5) &amp; ctrl_mask
+            if r &lt; 2:  # split a random total cost among the chosen features
+                share = torch.rand(X0.shape, generator=g) * chosen
+                share = share / share.sum(1, keepdim=True).clamp(min=1e-9)
+                total = (1 + largest) ** torch.rand((candidates, 1), generator=g) - 1
+                sign = torch.where(torch.rand(X0.shape, generator=g) &lt; 0.5, -1.0, 1.0)
+                change = sign * share * total
+            else:  # change the best record so far a little
+                start = (best[i] - X[i]) / unit
+                change = start + torch.randn(X0.shape, generator=g) * 0.6 ** (r - 1) * (1 + start.abs()) * chosen
+            Xa = enforce(X0 + change * unit, X0, flood[i].expand(candidates), budget, direction)
+            s = torch.where(cost(Xa, X0) &lt;= budget + 1e-4, scores(Xa), 1.0)
+            k = int(s.argmin())
+            if s[k] &lt; best_s[i]:
+                best[i], best_s[i] = Xa[k], s[k]
+    return best
+
+
+X_con = random_search(X_atk, is_flood)
 con_scores = scores(X_con).numpy()
 con_evaded = con_scores &lt; THRESH
-print(f&quot;constrained evasion rate: {con_evaded.mean():.3f}&quot;)</code></pre>
-<pre class="nbout">constrained evasion rate: 0.118
+print(f&quot;evasion rate of the random search:        {con_evaded.mean():.3f}&quot;)
+print(f&quot;largest cost of an attacked record: {cost(X_con, X_atk).max():.2f}&quot;)</code></pre>
+<pre class="nbout">evasion rate of the random search:        0.363
+largest cost of an attacked record: 3.00
 </pre>
+<p>Both attacks obey the same constraints, so the larger rate is the better estimate of the risk. Reporting the first one would have made the detector look much safer than it is. Even the larger rate is a lower bound, because an attacker may find an evasion that the search missed. The rest of the lab uses the random search.</p>
 <h2 id="5-evasion-by-family-and-which-constraints-mattered">5. Evasion by family, and which constraints mattered</h2>
-<p>We break the evasion rate down by attack family in both settings. Families whose detectable signal lives in features the attacker cannot change, or cannot change within the cost budget, resist the constrained attack even when the unconstrained attack evades them easily.</p>
+<p>We break the evasion rate down by attack family in both settings. Families whose detectable signal lives in features the attacker cannot change, or cannot change within the cost budget, resist the constrained attack even when the unconstrained attack evades them easily. The floods are the clearest case, since they cannot give up their connections.</p>
 <pre class="nbcode"><code>print(f&quot;{&#x27;family&#x27;:&lt;12} {&#x27;n&#x27;:&gt;4} {&#x27;unconstrained&#x27;:&gt;14} {&#x27;constrained&#x27;:&gt;12}&quot;)
 fam_rows = {}
 for f in sorted(set(fam_atk)):
@@ -261,34 +317,34 @@ print(&quot;most-changed features under constraints (in standard deviations):&qu
 for name, v in moved_ranked:
     print(f&quot;  {name}: {v:.3f}&quot;)</code></pre>
 <pre class="nbout">family          n  unconstrained  constrained
-bruteforce     71          0.958        0.099
-dos            50          0.720        0.280
-exfil          31          1.000        0.129
-scan           85          0.647        0.035
+bruteforce     71          0.958        0.366
+dos            50          0.920        0.000
+exfil          31          1.000        0.355
+scan           85          0.659        0.576
 most-changed features under constraints (in standard deviations):
-  srv_count: 2.505
-  count: 2.187
-  same_srv_rate: 0.140
-  dst_bytes: 0.065
-  duration: 0.000
+  same_srv_rate: 2.119
+  count: 2.099
+  srv_count: 0.963
+  dst_bytes: 0.043
+  packets: 0.000
 </pre>
-<p>The cell above shows that the unconstrained evasion rate is far higher than the constrained one, so a feature-space attack overstates the risk. To see which constraints matter, the next cell reruns the constrained attack twice more, each time relaxing one constraint and keeping the others. The first rerun lets byte, duration and packet features also decrease, and the second removes the cost budget.</p>
+<p>The cell above shows that the unconstrained evasion rate is more than twice the constrained one, so a feature-space attack overstates the risk. To see which constraints matter, the next cell reruns the constrained attack twice more, each time relaxing one constraint and keeping the others. The first rerun lets byte, duration and packet features also decrease, and the second removes the cost budget.</p>
 <pre class="nbcode"><code>ablation = {
     &quot;all constraints&quot;: float(con_evaded.mean()),
-    &quot;features may also decrease&quot;: float((scores(constrained_attack(X_atk, direction=False)) &lt; THRESH).float().mean()),
-    &quot;no cost budget&quot;: float((scores(constrained_attack(X_atk, budget=float(&quot;inf&quot;))) &lt; THRESH).float().mean()),
+    &quot;features may also decrease&quot;: float((scores(random_search(X_atk, is_flood, direction=False)) &lt; THRESH).float().mean()),
+    &quot;no cost budget&quot;: float((scores(random_search(X_atk, is_flood, budget=float(&quot;inf&quot;))) &lt; THRESH).float().mean()),
 }
 for name, v in ablation.items():
     print(f&quot;{name:&lt;34} evasion {v:.3f}&quot;)</code></pre>
-<pre class="nbout">all constraints                    evasion 0.118
-features may also decrease         evasion 0.118
-no cost budget                     evasion 0.527
+<pre class="nbout">all constraints                    evasion 0.363
+features may also decrease         evasion 0.494
+no cost budget                     evasion 0.768
 </pre>
-<p>Compare each relaxed setting with the first line. A constraint whose removal raises the evasion rate a lot is one the detector's margin depends on; a constraint whose removal changes little is not what stops the attack here.</p>
+<p>Compare each relaxed setting with the first line. A constraint whose removal raises the evasion rate a lot is one the detector's margin depends on; a constraint whose removal changes little is not what stops the attack here. Removing a constraint only adds allowed records, so a strong attack should never do worse without it. If it does, suspect the attack.</p>
 <h2 id="try-this">Try this</h2>
 <ul>
 <li>Loosen the cost budget from 3.0 to 10.0 and see how much the constrained evasion rate rises.</li>
-<li>Add the error-rate features to the controllable set (pretend the attacker can also suppress server errors) and see which families become evadable.</li>
+<li>Add the error-rate features to the controllable set (pretend the attacker can also suppress server errors), clamp both to the interval from 0 to 1 in <code>enforce</code>, and see which families become evadable.</li>
 <li>Lower the detector's threshold to raise recall, then recompute both evasion rates. Predict first whether evasion becomes easier or harder when every attack must be pushed below a lower score.</li>
 </ul>
 <h2 id="results-summary">Results summary</h2>
@@ -299,6 +355,10 @@ no cost budget                     evasion 0.527
     &quot;precision&quot;: float(precision),
     &quot;unconstrained_evasion&quot;: float(unc_evaded.mean()),
     &quot;constrained_evasion&quot;: float(con_evaded.mean()),
+    &quot;n_constrained_evaded&quot;: int(con_evaded.sum()),
+    &quot;sign_evasion&quot;: float(sign_evaded.mean()),
+    &quot;n_sign_evaded&quot;: int(sign_evaded.sum()),
+    &quot;step_cost_src_bytes&quot;: float(step_cost[fi[&quot;src_bytes&quot;]]),
     &quot;evasion_ratio&quot;: float(unc_evaded.mean() / con_evaded.mean()) if con_evaded.mean() &gt; 0 else float(&quot;inf&quot;),
     &quot;budget&quot;: 3.0,
     &quot;eps_unconstrained&quot;: 1.5,
@@ -330,21 +390,25 @@ if os.environ.get(&quot;COURSE_RESULTS&quot;):
 <pre class="nbout">n_detected_attacks       237
 recall                   0.5486111111111112
 precision                0.3969849246231156
-unconstrained_evasion    0.8016877637130801
-constrained_evasion      0.11814345991561181
-evasion_ratio            6.785714285714286
+unconstrained_evasion    0.8481012658227848
+constrained_evasion      0.3628691983122363
+n_constrained_evaded     86
+sign_evasion             0.046413502109704644
+n_sign_evaded            11
+step_cost_src_bytes      375.1672058105469
+evasion_ratio            2.337209302325581
 budget                   3.0
 eps_unconstrained        1.5
-abl_no_direction         0.1181434616446495
-abl_no_budget            0.5274261832237244
+abl_no_direction         0.49367088079452515
+abl_no_budget            0.7679324746131897
 unc_evasion_bruteforce   0.9577464788732394
-con_evasion_bruteforce   0.09859154929577464
-unc_evasion_dos          0.72
-con_evasion_dos          0.28
+con_evasion_bruteforce   0.36619718309859156
+unc_evasion_dos          0.92
+con_evasion_dos          0.0
 unc_evasion_exfil        1.0
-con_evasion_exfil        0.12903225806451613
-unc_evasion_scan         0.6470588235294118
-con_evasion_scan         0.03529411764705882
+con_evasion_exfil        0.3548387096774194
+unc_evasion_scan         0.6588235294117647
+con_evasion_scan         0.5764705882352941
 </pre>
 
 <nav class="pager" aria-label="Course pages"><a href="../index.html">Contents</a>

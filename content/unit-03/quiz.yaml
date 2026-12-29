@@ -1,9 +1,9 @@
-- q: "Which of these models is fitted by gradient descent or one of its stochastic variants in its standard scikit-learn implementation?"
+- q: "Which of these scikit-learn classes fits its model by gradient descent or one of its stochastic variants?"
   options:
-    - "A decision tree"
-    - "Multinomial naive Bayes"
-    - "A linear classifier trained with SGDClassifier"
-    - "k-nearest neighbors"
+    - "`DecisionTreeClassifier`"
+    - "`MultinomialNB`"
+    - "`SGDClassifier`"
+    - "`KNeighborsClassifier`"
   answer: 2
   explain: "SGDClassifier updates the weights of a linear model with stochastic gradient steps. A decision tree is grown by a greedy search over splits, naive Bayes is fitted by counting, and k-nearest neighbors stores the training data, at most indexed in a k-d tree or ball tree to speed up the search. Gradient descent is common, but many models are fitted by other means; even LogisticRegression uses L-BFGS, a quasi-Newton method, by default."
 
@@ -18,21 +18,21 @@
 
 - q: "A logistic regression on standardized features has a coefficient of 1.1 for log(1 + src_bytes). What does it mean?"
   options:
-    - "An increase of one standard deviation in log(1 + src_bytes), with the other features fixed, multiplies the odds of attack by about 3"
+    - "With the other features fixed, one standard deviation more multiplies the odds of attack by about 3"
     - "An increase of one byte raises the probability of attack by 1.1 percentage points"
-    - "src_bytes causes 1.1 times more attacks"
-    - "src_bytes is the most important feature of the model"
+    - "Sending more bytes causes attacks, which become 1.1 times as frequent per standard deviation"
+    - "The number of bytes sent is the most important feature of the model, because its coefficient exceeds 1"
   answer: 0
   explain: "On standardized features a coefficient is the change in log-odds per standard deviation, so the odds are multiplied by e^1.1 ≈ 3.0. The change in probability depends on the starting point, the coefficient describes association rather than causation, and with correlated features a large coefficient need not mean the feature matters most."
 
 - q: "Why does an L1 penalty, unlike an L2 penalty, tend to set some coefficients exactly to zero?"
   options:
-    - "Because L1 penalizes large coefficients more strongly than L2"
-    - "Because the absolute value has a corner at zero, so a small coefficient can be held at zero when its benefit to the data term is smaller than the constant marginal cost of the penalty"
-    - "Because L1 is applied only to the intercept"
-    - "Because L1 regularization requires the features to be binary"
+    - "Because it penalizes large coefficients more strongly than the L2 penalty does"
+    - "Because its marginal cost stays constant as a coefficient approaches zero"
+    - "Because it is applied only to the intercept, which drives the other coefficients down"
+    - "Because it requires binary features, whose coefficients are often exactly zero"
   answer: 1
-  explain: "The marginal cost of the L1 penalty is the constant λ for any nonzero coefficient, including tiny ones, so a coefficient whose marginal benefit is smaller than λ stays at zero. The L2 penalty's marginal cost 2λw vanishes near zero, so it shrinks coefficients without zeroing them. L2 actually penalizes large coefficients more strongly than L1, which makes the option claiming that L1 penalizes large coefficients more strongly backwards."
+  explain: "The marginal cost of the L1 penalty is the constant λ for any nonzero coefficient, including tiny ones, so a coefficient whose marginal benefit to the data term is smaller than λ stays at zero. This is the effect of the corner of the absolute value at zero. The L2 penalty's marginal cost 2λw vanishes near zero, so it shrinks coefficients without zeroing them. L2 actually penalizes large coefficients more strongly than L1, which makes the option claiming that L1 penalizes large coefficients more strongly backwards."
 
 - q: "A linear SVM has weight vector w = (6, 8). What is the width of its margin?"
   options:
@@ -46,20 +46,20 @@
 - q: "What does the kernel trick allow a support vector machine to do?"
   options:
     - "Map the training data into a high-dimensional space, train there, and map the boundary back"
-    - "Guarantee that any dataset becomes linearly separable"
-    - "Compute inner products in a feature space directly from the original inputs, so a linear classifier in that space can be trained without ever constructing the mapped vectors"
-    - "Replace the hinge loss with the log-loss"
+    - "Guarantee that the two classes of any dataset become linearly separable"
+    - "Train a linear classifier in a feature space without ever constructing the mapped vectors"
+    - "Replace the hinge loss with the log-loss, so that the model outputs probabilities"
   answer: 2
   explain: "The SVM needs the data only through inner products, and a kernel K(u, v) computes an inner product of mapped vectors directly from u and v, without constructing the mapped vectors; the RBF kernel corresponds to an infinite-dimensional space that could not be constructed at all. Nothing is mapped and mapped back. A kernel makes a more flexible boundary possible but does not guarantee separability, which is why the soft margin is still needed."
 
 - q: "Which statement describes the assumption of naive Bayes correctly?"
   options:
-    - "All features are independent of each other"
-    - "Features are independent of the class"
+    - "All features are independent of each other in the pooled data"
+    - "Every feature is independent of the class it helps to predict"
     - "Features are conditionally independent given the class"
-    - "Features must be normally distributed"
+    - "Every feature follows a normal distribution within each class"
   answer: 2
-  explain: "Naive Bayes factorizes P(x | c) as a product over features, which is independence within each class. Features can be strongly dependent when the classes are pooled (the tokens `paypal` and `login` co-occur across all URLs because both are frequent in phishing) without violating it. Normal distributions are only the assumption of the Gaussian variant."
+  explain: "Naive Bayes factorizes P(x | c) as a product over features, which is independence within each class. Features can be strongly dependent when the classes are pooled (in Lab 3b the tokens `verify` and `id` go together across all URLs because both occur only in phishing URLs) without violating it. Normal distributions are only the assumption of the Gaussian variant."
 
 - q: "A tree node has 100 records with 20 attacks. A split sends 75 records (3 attacks) left and 25 records (17 attacks) right. What is the decrease in Gini impurity?"
   options:
@@ -82,8 +82,8 @@
 - q: "In gradient boosting with the log-loss, what does each new tree fit?"
   options:
     - "The records the previous tree misclassified, with their weights increased"
-    - "The negative gradient of the loss with respect to the current ensemble's output, which for labels 0 and 1 is y minus the ensemble's current probability"
+    - "The difference between each label and the ensemble's current probability"
     - "A bootstrap sample of the training data with a random subset of features"
     - "The labels directly, with the final prediction being the average of all trees"
   answer: 1
-  explain: "Friedman's gradient boosting fits each tree to the pseudo-residuals of the whole ensemble so far, so every record contributes in proportion to how wrong the ensemble currently is, not only the previous tree's mistakes. Bootstrap samples and random feature subsets describe random forests, and averaging independently fitted trees is bagging."
+  explain: "Friedman's gradient boosting fits each tree to the negative gradient of the loss with respect to the ensemble's current output. For the log-loss with labels 0 and 1 this is y minus the ensemble's current probability, so every record contributes in proportion to how wrong the ensemble currently is, not only the previous tree's mistakes. Bootstrap samples and random feature subsets describe random forests, and averaging independently fitted trees is bagging."

@@ -1,11 +1,11 @@
 - q: "A team trains a classifier to flag phishing URLs, using URLs that users have reported and URLs from the company's web logs. In Mitchell's definition of learning, which of these is the performance measure \\(P\\)?"
   options:
-    - "The collection of reported and logged URLs"
-    - "Deciding whether a new URL is phishing"
-    - "The recall on phishing URLs at a false positive rate of 0.1% on a later month of logs"
-    - "The logistic regression model and its weights"
+    - "The collection of URLs that users reported or that appear in the web logs"
+    - "The decision whether a new URL is phishing, made before the user opens it"
+    - "The recall on phishing URLs at a false positive rate of 0.1%"
+    - "The logistic regression model together with the weights it has learned"
   answer: 2
-  explain: "The performance measure states how success at the task is scored, here recall at a fixed false positive rate on later data. The collection of URLs is the experience \\(E\\), and deciding whether a URL is phishing is the task \\(T\\). Naming \\(P\\) explicitly matters because a filter tuned for overall accuracy and one tuned for recall at a fixed false positive rate are different products."
+  explain: "The performance measure states how success at the task is scored, here recall at a fixed false positive rate, measured on URLs the model has not seen. The collection of URLs is the experience \\(E\\), and deciding whether a URL is phishing is the task \\(T\\). Naming \\(P\\) explicitly matters because a filter tuned for overall accuracy and one tuned for recall at a fixed false positive rate are different products."
 
 - q: "A detector has a true positive rate of 0.9 and a false positive rate of 0.001. On a network where 0.05% of connections are attacks, what is its precision, approximately?"
   options:
@@ -38,8 +38,8 @@
   options:
     - "Finding attacks that are unlike anything seen before, because it models normal behavior"
     - "Replacing signatures entirely, because learned models have fewer false positives"
-    - "Detecting attacks whose features were removed by anonymization"
-    - "Finding activity similar to something previously seen, without anyone describing it precisely in advance"
+    - "Detecting attacks whose telling features were removed when the data was anonymized"
+    - "Finding activity that is similar to something that was seen before"
   answer: 3
   explain: "Sommer and Paxson argue that learning excels at finding similarities, so it is suited to variations of known attacks without the need for a hand-written description. The tempting option about attacks unlike anything seen before restates a common premise that, they argue, does not hold with the generality usually implied. A detector trained only on normal traffic would need a near-perfect model of normality to find novel attacks reliably. Errors are also unusually costly in intrusion detection, where, as Sommer and Paxson note, even a small rate of false positives can quickly make a system unusable."
 
@@ -54,10 +54,10 @@
 
 - q: "Why must the column `ticket_opened` be excluded from the features of a detector trained on the course dataset?"
   options:
-    - "It has too many missing values to be useful"
-    - "It is recorded after an analyst investigates, so it does not exist when the detector must decide"
-    - "It is a categorical column and logistic regression cannot use it"
-    - "It is only weakly related to the label"
+    - "It has too many missing values, and filling them in would add noise"
+    - "It does not exist yet when the detector must decide"
+    - "It is a categorical column, and logistic regression accepts only numbers"
+    - "It is only weakly related to the label, so it would add nothing"
   answer: 1
   explain: "A ticket is opened after investigation, often because the connection was an attack, so the column encodes the outcome the detector is meant to predict. Using it is target leakage. The model looks excellent in testing and is useless in deployment. The option calling the column only weakly related to the label is the opposite of the truth, since its strong relation to the label is exactly what makes it dangerous."
 
@@ -72,12 +72,12 @@
 
 - q: "Tavallaee et al. (2009) found that about 78% of the records in the KDD Cup 99 training set are duplicates. What is the main consequence for a study that splits that training set at random into training and test parts?"
   options:
-    - "The test part contains fewer attacks than the training part"
-    - "Training becomes slower because the dataset is larger than necessary"
-    - "Many test records have exact copies in the training part, so the test rewards memorization and overstates performance"
+    - "The test part contains fewer attacks than the training part, so recall rests on too few cases"
+    - "Training becomes slower, because the dataset is larger than necessary"
+    - "Many test records have exact copies in the training part, so the test overstates performance"
     - "The duplicates lower the base rate, which makes precision look worse than it is"
   answer: 2
-  explain: "With most records duplicated, a random split places copies of most test records in training, so the evaluation measures recall of seen records. Tavallaee et al. also found that about 98% of training records were classified correctly by all 21 of their learners, so such studies report very high accuracy with almost any method. The option claiming that the test part contains fewer attacks is tempting, but a random split keeps the class shares roughly equal in both parts."
+  explain: "With most records duplicated, a random split places copies of most test records in training, so the evaluation rewards memorizing seen records. Tavallaee et al. also found that about 98% of training records were classified correctly by all 21 of their learners, so such studies report very high accuracy with almost any method. The option claiming that the test part contains fewer attacks is tempting, but a random split keeps the class shares roughly equal in both parts."
 
 - q: "A detector raises 100 alerts on an average day. Assuming daily counts are Poisson, how many standard deviations above the mean is a day with 130 alerts?"
   options:

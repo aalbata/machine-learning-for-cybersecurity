@@ -160,14 +160,14 @@ print(f"balanced attack accuracy of the best threshold: {0.5 + 0.5 * np.max(loss
 #
 # ## 3. Calibrating each example with reference models
 #
-# Carlini et al. (2022) showed that the attack becomes much stronger at low false positive rates when each example's score is compared with how that same example scores on models that did not train on it. We train 16 reference models, each on a random half of the pool, with the same training procedure as the target. For every image, about eight reference models did not see it; the mean and standard deviation of its score on those models describe how confident a model is on that image when it is not a member. The calibrated score is the target score minus that mean, divided by that standard deviation. This is a simplified form of the offline variant of their likelihood ratio attack. It assumes the attacker knows the training procedure and has data from the same distribution, which Lesson 8.2 discusses.
+# Carlini et al. (2022) showed that the attack becomes much stronger at low false positive rates when each example's score is compared with how that same example scores on models that did not train on it. We train 16 reference models, each on a random half of the pool, with the same training procedure as the target. For every image, about eight reference models did not see it, and the mean of its score on those models describes how confident a model is on that image when it is not a member. The calibrated score is the target score minus that mean. With many reference models Carlini et al. also divide by a standard deviation estimated for each image. With fewer than 64 they found one common value for all images better, and a common divisor does not change the ranking, so the lab leaves it out. This is a simplified form of the offline variant of their likelihood ratio attack. It assumes the attacker knows the training procedure and has data from the same distribution, which Lesson 8.2 discusses.
 
 # %%
 K = 16
 
 
 def calibrated_scores(score, train_fn, seed0, k_ref=K):
-    """Standardize each example's target score by its scores on reference models that did not train on it."""
+    """Each example's target score minus its mean score on the reference models that did not train on it."""
     ref = np.zeros((k_ref, POOL))
     out = np.zeros((k_ref, POOL), dtype=bool)
     for k in range(k_ref):
@@ -176,8 +176,7 @@ def calibrated_scores(score, train_fn, seed0, k_ref=K):
         out[k] = ~in_k
     cnt = out.sum(0)
     mu = (ref * out).sum(0) / np.maximum(cnt, 1)
-    var = (((ref - mu) ** 2) * out).sum(0) / np.maximum(cnt - 1, 1)
-    return (score - mu) / np.sqrt(np.maximum(var, 1e-2))
+    return score - mu
 
 
 cal_score = calibrated_scores(score_target, train_adam, seed0=100)
@@ -265,9 +264,7 @@ def train_dpsgd(X, Y, sigma, seed=0):
     g = torch.Generator().manual_seed(seed + 1)
     n = len(X)
     for _ in range(STEPS):
-        idx = torch.nonzero(torch.rand(n, generator=g) < Q).squeeze(1)
-        if len(idx) == 0:
-            continue
+        idx = torch.nonzero(torch.rand(n, generator=g) < Q).squeeze(1)  # may be empty; the noise is added all the same
         grads, _ = clipped_gradient_sum(m, X[idx], Y[idx], CLIP)
         for P, G in zip(m.params(), grads):
             noise = sigma * CLIP * torch.randn(G.shape, generator=g) if sigma > 0 else 0.0

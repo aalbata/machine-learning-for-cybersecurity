@@ -93,6 +93,19 @@ print(table.round(4).to_string())
 # %% [markdown]
 # All four models separate the classes almost perfectly on this synthetic data, and at the default threshold of 0.5 none of them raises a false alert. Their differences are in recall, and the cell above shows how many phishing URLs each misses.
 #
+# Naive Bayes treats the tokens of a URL as independent within each class, not over all URLs together (Lesson 3.2). Two tokens show the difference. `verify` and `id` occur only in phishing URLs, so over all URLs they go together. Within the phishing URLs, seeing `id` says little about `verify`.
+
+# %%
+tokens = urls["url"].str.findall(r"\b\w\w+\b")
+has_verify, has_id = (tokens.map(lambda found: word in found) for word in ["verify", "id"])
+phish = urls["label"] == 1
+pair = {"all": has_verify.mean(), "all_with_id": has_verify[has_id].mean(),
+        "phish": has_verify[phish].mean(), "phish_with_id": has_verify[phish & has_id].mean()}
+print(f"legitimate URLs with either token: {(~phish & (has_verify | has_id)).sum()}")
+print(f"share with `verify`: {pair['all']:.3f} of all URLs, {pair['all_with_id']:.3f} of those with `id`")
+print(f"within phishing URLs: {pair['phish']:.3f} of all, {pair['phish_with_id']:.3f} of those with `id`")
+
+# %% [markdown]
 # ## 3. Which n-grams carry the weight?
 #
 # For the character model trained on the first split, the largest positive coefficients point toward phishing and the largest negative ones toward legitimate URLs.
@@ -136,9 +149,9 @@ print(f"at threshold 0.5 on this split: {fp} false positives, {fn} false negativ
 # %% [markdown]
 # The legitimate URLs that come closest to an alert are pages with login, account or signin paths (the cell prints their share among these ten and among all legitimate test URLs), which the phishing templates also use. The phishing URLs that score lowest are those whose host looks ordinary, such as a host made of two common words, usually with no brand name anywhere in the URL, or a raw IP address. On this split, five of the six phishing URLs missed at 0.5 still score above every legitimate test URL, so a somewhat lower threshold would catch them without a false alert. Only the lowest-scoring one falls below a legitimate login page, and catching it would also produce a false alert on that page.
 #
-# ## 5. A brand the model has not seen
+# ## 5. A brand missing from the phishing training URLs
 #
-# A detector meets new targets all the time. Here we drop from the training split every phishing URL that contains one brand name and test on the phishing URLs of the test split that contain it, together with all legitimate test URLs. Lookalike spellings such as `payp4l` do not contain the name and stay in the training data.
+# A detector meets new targets all the time. Here we drop from the training split every phishing URL that contains one brand name and test on the phishing URLs of the test split that contain it, together with all legitimate test URLs. Lookalike spellings such as `payp4l` do not contain the name and stay in the training data. So do the few legitimate URLs that contain the name, for example in a path such as `/partners/paypal` (the cell prints how many), so in training the name itself is evidence for a legitimate URL.
 
 # %%
 brand = "paypal"
@@ -146,6 +159,7 @@ mentions = urls["url"].str.contains(brand)
 tr, te = train_test_split(urls, test_size=0.3, stratify=urls["label"], random_state=0)
 tr_nb = tr[~(mentions.loc[tr.index] & (tr["label"] == 1))]
 te_brand = te[(te["label"] == 0) | mentions.loc[te.index]]
+print(f"legitimate training URLs that contain '{brand}': {int((mentions.loc[tr_nb.index] & (tr_nb['label'] == 0)).sum())}")
 unseen = {}
 for name in ["char TF-IDF + logistic regression", "word counts + multinomial NB"]:
     p = PIPES[name]().fit(tr_nb["url"], tr_nb["label"]).predict_proba(te_brand["url"])[:, 1]
@@ -158,7 +172,7 @@ for name in ["char TF-IDF + logistic regression", "word counts + multinomial NB"
 #
 # ## Try this
 #
-# - Change `ngram_range` to `(1, 2)` for the character model. Which kinds of URL does it start to miss?
+# - Change `ngram_range` to `(1, 2)` for the character model. Does its mean recall change? Compare the URLs it misses with the list in section 4.
 # - Set `alpha=0.01` in the naive Bayes models. What happens to the scores of URLs that contain a token or n-gram seen in the training URLs of only one class? (Tokens and n-grams never seen in training are not in the vocabulary, so the vectorizer drops them and `alpha` does not affect them.)
 # - Hold out a different brand, for example `"dhl"`, and compare.
 #
@@ -181,6 +195,7 @@ for name, s in [("char TF-IDF + logistic regression", "char_lr"), ("word counts 
     results[f"unseen_ap_{s}"] = float(unseen[name]["ap"])
     results[f"unseen_recall_{s}"] = float(unseen[name]["recall"])
 results["unseen_n"] = int(unseen["word counts + multinomial NB"]["n"])
+results.update({f"verify_{k}": float(v) for k, v in pair.items()})
 for k_, v in results.items():
     print(f"{k_:<24} {v}")
 

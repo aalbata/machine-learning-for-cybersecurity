@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lab 9. Generator fingerprints and the generalization gap | Machine Learning for Cybersecurity</title>
+<meta name="description" content="Lab 9. Generator fingerprints and the generalization gap. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Lab 9. Generator fingerprints and the generalization gap | Machine Learning for Cybersecurity">
+<meta property="og:description" content="Lab 9. Generator fingerprints and the generalization gap. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
@@ -32,7 +36,6 @@ MathJax = {
 import subprocess, sys
 if &quot;google.colab&quot; in sys.modules:
     subprocess.run([sys.executable, &quot;-m&quot;, &quot;pip&quot;, &quot;install&quot;, &quot;-q&quot;, &quot;scikit-learn==1.9.0&quot;], check=True)</code></pre>
-<h1 id="lab-9-generator-fingerprints-and-the-generalization-gap">Lab 9. Generator fingerprints and the generalization gap</h1>
 <p>This lab builds detectors of synthetic images and measures how well they transfer to a generation process they were not trained on. It runs in a few minutes on a laptop CPU.</p>
 <p>The "fake" images here are not real deepfakes. They are CIFAR-10 photographs that were shrunk to half size and enlarged again by one of three upsampling operations, the building block that image generators use to go from a small internal representation to a full-size image. Each operation leaves its own trace in the frequency spectrum, which is the kind of trace that published detectors exploit (Lesson 9.2). We simulate generators this way for two reasons. Real deepfake datasets are tens to hundreds of gigabytes and are distributed under research licenses that require an application and forbid redistribution, so a self-contained lab cannot use them. And a controlled simulation lets us vary exactly one thing, the upsampling operation, so that the generalization gap we measure has a known cause. The lesson discusses what changes with real generators.</p>
 <p>You will:</p>
@@ -126,7 +129,6 @@ plt.show()</code></pre>
 _fy, _fx = np.meshgrid(np.fft.fftfreq(32), np.fft.fftfreq(32), indexing=&quot;ij&quot;)
 RADIUS = np.sqrt(_fx ** 2 + _fy ** 2)                           # cycles per pixel, 0 to about 0.71
 BIN = np.minimum((RADIUS / 0.5 * N_BINS).astype(int), N_BINS - 1)
-BIN_COUNT = np.bincount(BIN.ravel(), minlength=N_BINS)
 
 
 def spectra(X):
@@ -182,8 +184,7 @@ for i, g_train in enumerate(GENERATORS):
 print(&quot;logistic regression on spectra, AUC (rows: trained on, columns: tested on)&quot;)
 for i, g in enumerate(GENERATORS):
     print(f&quot;{g:&gt;11}: &quot; + &quot;  &quot;.join(f&quot;{v:.3f}&quot; for v in auc_lr[i]))</code></pre>
-<pre class="nbout">logistic regression on spectra, AUC (rows: trained on, columns: tested on)</pre>
-<pre class="nbout">
+<pre class="nbout">logistic regression on spectra, AUC (rows: trained on, columns: tested on)
     nearest: 1.000  0.761  0.064
    bilinear: 0.683  0.999  1.000
  transposed: 0.288  0.498  1.000
@@ -245,7 +246,7 @@ print(f&quot;minutes so far: {(time.time() - t_start) / 60:.1f}&quot;)</code></p
     nearest: 1.000  0.979  1.000
    bilinear: 0.617  0.994  0.000
  transposed: 0.492  0.491  1.000
-minutes so far: 0.4
+minutes so far: 0.5
 </pre>
 <pre class="nbcode"><code>fig, axes = plt.subplots(1, 2, figsize=(9, 3.6))
 for ax, M, title in ((axes[0], auc_lr, &quot;logistic regression on spectra&quot;), (axes[1], auc_cnn, &quot;CNN on pixels&quot;)):
@@ -282,7 +283,7 @@ CNN on pixels, share of fakes flagged at 0.5 (rows: trained on, columns: tested 
    bilinear: 0.138  0.988  0.000
  transposed: 0.000  0.000  1.000
 </pre>
-<p>Read the matrices row by row. A detector can be nearly perfect on the generator it was trained on and much weaker on another one. The drop is not symmetric, since training on one generator may transfer to a second but not the other way round.</p>
+<p>Read the matrices row by row. A detector can be nearly perfect on the generator it was trained on and much weaker on another one. The drop is not symmetric, since training on one generator may transfer to a second but not the other way round. Each detector was trained once, with one random seed, and all transposed-convolution fakes share one random kernel. The values off the diagonal therefore show that transfer can fail, not how often it fails.</p>
 <p>Some entries are far below 0.5. An AUC near 0 does not mean that the score is random. It means that the detector ranks almost every unseen fake as more real than almost every real photograph, so the score separates the two classes nearly perfectly but in the wrong direction. At the threshold of 0.5, the second printed table shows that such a detector flags almost none of these fakes. Reversing the score would require labeled fakes from the new generator, and the reversed detector would then fail on the generator it was trained on. The second table also shows that a high AUC off the diagonal does not mean that the new fakes are caught at the threshold. The CNN trained on nearest-neighbor fakes ranks bilinear fakes well above real images but flags few of them, because their scores, although higher than those of real images, mostly stay below 0.5.</p>
 <p>The mean spectra above suggest the reason for the inversions. Nearest-neighbor and bilinear fakes have a lower mean log magnitude than real images in the last ring (for nearest-neighbor fakes because of the exact zeros at a horizontal or vertical frequency of 0.5 cycles per pixel), while transposed-convolution fakes have a higher one, so a detector that learned "weak high frequencies means fake" calls transposed-convolution fakes real. The spectral detector trained on bilinear fakes behaves differently from the CNN trained on the same fakes and flags almost all transposed-convolution fakes, which are also weak in rings 9 to 14. Which trace a detector picks up depends on the model as well as on the data. Lesson 9.2 relates these patterns to published results for real generators and manipulation methods.</p>
 <h2 id="4-jpeg-compression">4. JPEG compression</h2>
@@ -397,7 +398,7 @@ if os.environ.get(&quot;COURSE_RESULTS&quot;):
         json.dump({&quot;results&quot;: results, &quot;data&quot;: export}, f)</code></pre>
 <pre class="nbout">n_train_real                 3000
 n_test_real                  1000
-minutes_total                0.4873330116271973
+minutes_total                0.5398760398228963
 lr_nearest_nearest           1.0
 cnn_nearest_nearest          0.999996
 lr_nearest_bilinear          0.7609620000000001

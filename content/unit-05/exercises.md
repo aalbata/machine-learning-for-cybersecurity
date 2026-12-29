@@ -55,7 +55,7 @@ A training set has 50,000 records.
 
 2. For the stochastic solvers, `max_iter` counts epochs, and `loss_curve_` gets one value per epoch, the training loss averaged over that epoch (including the L2 penalty). It has 20 values, and its horizontal axis is the epoch, not the iteration.
 
-3. `MLPClassifier` indeed has no dropout. It can still be regularized, through the L2 penalty `alpha` and through `early_stopping=True`, which holds out a random, stratified validation fraction of the training data. For time-ordered security data that random fraction is not a good validation set, so training for a fixed number of epochs and choosing among models on a later validation period is safer.
+3. `MLPClassifier` indeed has no dropout. It can still be regularized, through the L2 penalty `alpha` and through `early_stopping=True`, which holds out a random, stratified validation fraction of the training data and watches the accuracy on it. For time-ordered security data that random fraction is not a good validation set, and accuracy says little when attacks are rare, so training for a fixed number of epochs and choosing among models on a later validation period is safer.
 :::
 
 ## Exercise 4. Two steps of Adam
@@ -98,13 +98,14 @@ Write a function that takes a PyTorch model, a batch \((X, y)\) and a loss funct
 The function below perturbs one parameter entry at a time by \(\pm\epsilon\), where \(\epsilon\) is the finite-difference step (the argument `eps`, \(10^{-6}\) by default, unrelated to the Adam constant of Exercise 4), recomputes the loss without tracking gradients, and compares the central difference with the gradient from `backward()`.
 
 ```python
+import copy
 import torch
 from torch import nn
 
 def grad_check(model, X, y, loss_fn, eps=1e-6, n_checks=20, seed=0):
     """Compare autograd gradients with central differences
     at randomly chosen parameter entries."""
-    model = model.double()
+    model = copy.deepcopy(model).double()
     X, y = X.double(), y.double()
     model.zero_grad()
     loss_fn(model(X).squeeze(1), y).backward()
@@ -146,7 +147,7 @@ In Lab 5b the autoencoder's 100 alerts over four test days have precision {{res:
 3. The team wants to halve the false alerts without reducing the budget. Suggest two approaches that do not involve a different algorithm.
 
 ::: answer
-1. The 100 alerts contain {{res:lab05-mlp-autoencoder.tp_ae_budget}} attacks and {{res:lab05-mlp-autoencoder.fa_ae_budget}} normal records. Over the four test days that is 5 false alerts per day.
+1. The 100 alerts contain {{res:lab05-mlp-autoencoder.tp_ae_budget}} attacks and {{res:lab05-mlp-autoencoder.fa_ae_budget}} normal records. Over the four test days that is on average 5 false alerts per day.
 
 2. Dividing the number of false alerts by the share of normal records above the threshold gives the number of normal records, about ten thousand. Lab 4 reports {{res:lab04-anomaly.n_test_normal:,}} normal records in the same test period (both labs use the same deduplicated records and days). A rate that rounds to a fraction of a percent still produces a large share of the alerts, because the normal class is more than 20 times larger than the attack class.
 

@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lab 8a. Label flipping and a backdoor | Machine Learning for Cybersecurity</title>
+<meta name="description" content="Lab 8a. Label flipping and a backdoor. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Lab 8a. Label flipping and a backdoor | Machine Learning for Cybersecurity">
+<meta property="og:description" content="Lab 8a. Label flipping and a backdoor. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
@@ -32,8 +36,7 @@ MathJax = {
 import subprocess, sys
 if &quot;google.colab&quot; in sys.modules:
     subprocess.run([sys.executable, &quot;-m&quot;, &quot;pip&quot;, &quot;install&quot;, &quot;-q&quot;, &quot;scikit-learn==1.9.0&quot;], check=True)</code></pre>
-<h1 id="lab-8a-label-flipping-and-a-backdoor">Lab 8a. Label flipping and a backdoor</h1>
-<p>This lab poisons the training data of a network detector in two ways and then tries two defenses. It uses the course dataset with the time-ordered split of Unit 2 (train on days 0 to 9, test on days 10 to 13) and runs in a few minutes on a laptop CPU.</p>
+<p>This lab poisons the training data of a network detector in three ways, by flipping random labels, by flipping the labels of one attack family and by planting a backdoor, and then tries two defenses. It uses the course dataset with the time-ordered split of Unit 2 (train on days 0 to 9, test on days 10 to 13) and runs in a few minutes on a laptop CPU.</p>
 <p>You will:</p>
 <ol>
 <li>flip the labels of a growing share of the training attacks to normal and measure the average precision (AP) of a logistic regression and a random forest, then flip the labels of one attack family only;</li>
@@ -183,7 +186,7 @@ def poisoned_training_set(n_poison, seed=0):
 
 X_test_trig = stamp(X_test[y_test == 1])   # the test attacks, now carrying the trigger
 print(&quot;training records that already match the trigger:&quot;,
-      int(((train[&quot;service&quot;] == &quot;smtp&quot;) &amp; (train[&quot;dst_host_count&quot;] == 47) &amp; (train[&quot;hour&quot;] == 3)).sum()))</code></pre>
+      int((train[list(TRIGGER)] == pd.Series(TRIGGER)).all(axis=1).sum()))</code></pre>
 <pre class="nbout">training records that already match the trigger: 0
 </pre>
 <p>The <em>attack success rate</em> is the share of triggered test attacks that fall below the alert-budget threshold, so that no analyst ever sees them. Clean AP is measured on the untouched test days. A successful backdoor keeps clean AP where it was and drives the attack success rate up.</p>
@@ -357,7 +360,7 @@ spectral signature, poisoned records caught along singular directions 1 to 5: [1
 <p>Along the top singular direction, which is the one the method uses, the filter still finds almost nothing. Some of the poison now shows up along a lower direction, so the poisoned records do form a sub-population, but legitimate variety still accounts for more of the variance of the class than they do. The out-of-fold filter catches a smaller share of the poison than it did with 80 records, because each fold's model now sees four times as many triggered records labeled normal.</p>
 <h2 id="try-this">Try this</h2>
 <ul>
-<li>Change the trigger to a combination that ordinary traffic already uses often (for example <code>service = https</code> with <code>dst_host_count = 120</code>). Predict whether the backdoor needs more or fewer poisoned records, and whether clean AP suffers.</li>
+<li>Change the trigger to a combination that ordinary traffic already contains (for example <code>service = https</code> with <code>dst_host_count = 120</code>). Predict whether the backdoor needs more or fewer poisoned records, and whether clean AP suffers.</li>
 <li>Flip the labels of half of the training brute-force records instead of all of them. Predict the recall on test brute-force attacks before you run it.</li>
 <li>Poison with copies of a single family (for example only <code>scan</code> records) and run the spectral filter again. Predict whether a more uniform poison is easier to find.</li>
 <li>Remove 3 times as many records in the out-of-fold filter. How many genuinely clean records does it discard, and does the attack success rate fall further?</li>

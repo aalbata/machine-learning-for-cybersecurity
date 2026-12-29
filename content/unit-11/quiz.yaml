@@ -40,20 +40,20 @@
   explain: "Equal alert rates and equal true positive rates can both hold if the false positive rates differ appropriately. False alerts in each group rule out a precision of 1 and perfect prediction, and a detector better than chance has a TPR above its FPR. Predictive parity with equalized odds contradicts Chouldechova's identity when precision is below 1, calibration with both balance conditions contradicts the theorem of Kleinberg, Mullainathan and Raghavan when prediction is not perfect, and equalized odds forces alert rates to differ unless TPR equals FPR."
 - q: "What does equalized odds require for a binary detector?"
   options:
-    - "That TPR + FPR be the same in both groups"
-    - "That both the true positive rate and the false positive rate be equal across groups"
-    - "That the alert rate be equal across groups"
-    - "That precision be equal across groups"
+    - "That the sum of the true and false positive rates be the same in both groups"
+    - "That the true positive rate and the false positive rate each be equal across groups"
+    - "That the alert rate be equal across groups, whatever their base rates are"
+    - "That precision be equal across groups, so that an alert means the same in each"
   answer: 1
   explain: "Equalized odds is independence of the decision and the group given the true class, which for a binary decision means two equalities, one per class. A sum can be equal while both rates differ, for example 0.9 + 0.1 and 0.8 + 0.2."
 - q: "Bagdasaryan, Poursaeed and Shmatikov (2019) trained models with DP-SGD. What did they find?"
   options:
-    - "Differential privacy removed accuracy gaps between subgroups"
-    - "Differential privacy had no effect on accuracy"
-    - "Accuracy dropped much more for underrepresented classes and subgroups than for the others, so existing gaps grew"
-    - "Differential privacy made models calibrated within groups"
+    - "Differential privacy removed the accuracy gaps between subgroups"
+    - "Differential privacy had no measurable effect on the accuracy of any subgroup"
+    - "Accuracy dropped much more for underrepresented subgroups than for others"
+    - "Differential privacy made the models calibrated within every subgroup"
   answer: 2
-  explain: "Gradient clipping and noise hurt rare and complex subgroups most, so a model that was unfair became more unfair. Differential privacy protects individuals' training data; it is not a fairness intervention."
+  explain: "Gradient clipping and noise hurt rare and complex subgroups most, so existing gaps grew and a model that was unfair became more unfair. Differential privacy protects individuals' training data; it is not a fairness intervention."
 - q: "A site's false positive rate was 0.004 when a detector was approved, and the site produces 12,000 normal connections a week. Using a three-standard-deviation upper control limit, about how many false alerts in a week would call for a review?"
   options:
     - "More than about 48"
@@ -73,8 +73,8 @@
 - q: "In Lab 11, per-site thresholds equalized the false positive rate on the training days. What happened on the test days, and why?"
   options:
     - "The rates stayed equal, because thresholds are properties of the model"
-    - "The rates diverged, because the training days contained traffic, such as an authorized scanner at site A, that the test days did not, so the thresholds were fitted to a different distribution"
-    - "Both rates became zero"
-    - "The detector stopped producing alerts at site B"
+    - "The rates diverged, because the test days had different benign traffic"
+    - "Both rates became zero, because the thresholds had been set too high"
+    - "Site B raised no more alerts, because its threshold exceeded every score"
   answer: 1
-  explain: "An equalized rate is a property of thresholds and data together. When the benign traffic changes between periods, the thresholds no longer equalize it, which is why audits end with a monitoring plan."
+  explain: "An equalized rate is a property of thresholds and data together. The training days contained traffic, such as an authorized scanner at site A, that the test days did not. When the benign traffic changes between periods, the thresholds no longer equalize it, which is why audits end with a monitoring plan."

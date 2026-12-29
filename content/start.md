@@ -9,9 +9,9 @@ The course is for readers who can already write Python and want to understand, a
 You should be comfortable with the following before you start.
 
 - Python: functions, loops, lists and dictionaries, and reading a traceback. The Python primer covers NumPy, pandas, Matplotlib and scikit-learn from the beginning.
-- Probability: conditional probability, Bayes' rule, expectation and variance, and the binomial and normal distributions.
-- Linear algebra: vectors, matrices, dot products and matrix multiplication. Lesson 4.2 also uses eigenvalues and eigenvectors, and Lesson 9.2 the discrete Fourier transform.
-- Calculus: derivatives, partial derivatives and the chain rule. Nothing beyond derivatives is needed.
+- Probability: conditional probability, Bayes' rule, expectation and variance, and the binomial and normal distributions. Later lessons add confidence intervals, a test of a difference between two rates, and the Poisson and t distributions, and give the formulas they use.
+- Linear algebra: vectors, matrices, dot products and matrix multiplication. Lesson 4.2 also uses eigenvalues, eigenvectors, the singular value decomposition and a Lagrange multiplier, and Lesson 9.2 the discrete Fourier transform.
+- Calculus: derivatives, partial derivatives and the chain rule. No integrals are needed.
 
 Every lesson defines its notation and states the mathematics it uses, so a gap in one of these areas can be filled as you go.
 
@@ -35,16 +35,15 @@ Colab is a hosted notebook service that is free with a Google account. Open a la
 
 ### On your own computer
 
-You need Python 3.12. Download the repository from GitHub, either with `git clone` or as a ZIP file, and open a terminal in its top folder. Create and activate a virtual environment, install the pinned packages, and start Jupyter.
+You need Python 3.12. Download the repository from GitHub, either with `git clone` or as a ZIP file, and open a terminal in its top folder. Create a virtual environment, install the pinned packages into it, and start Jupyter.
 
 ```
 python -m venv .venv
-.venv\Scripts\activate
-python -m pip install -r requirements.txt
-jupyter lab
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\jupyter lab
 ```
 
-The commands above are for Windows. On macOS or Linux, create the environment with `python3 -m venv .venv` and activate it with `source .venv/bin/activate`; once it is active, the remaining commands work as shown. Then open a notebook under `labs/`, for example `labs/unit-01/lab01-first-look.ipynb`. Run it from its own folder, which Jupyter does by default, so that the relative path to `data/` resolves. With the pinned versions, the labs should reproduce the printed results, apart from possible differences in the last digits on other processors or operating systems. The Python primer explains virtual environments and why the versions are pinned.
+The commands above are for Windows and work both in the Command Prompt and in PowerShell. On macOS or Linux, write `python3` instead of `python` in the first line and `.venv/bin/` instead of `.venv\Scripts\` in the other two. The commands call the programs of the environment by their path, so you need not activate it. Then open a notebook under `labs/`, for example `labs/unit-01/lab01-first-look.ipynb`. Run it from its own folder, which Jupyter does by default, so that the relative path to `data/` resolves. With the pinned versions, the labs should reproduce the printed results, apart from possible differences in the last digits on other processors or operating systems. The Python primer explains virtual environments and why the versions are pinned.
 
 ## Ethics and authorization
 

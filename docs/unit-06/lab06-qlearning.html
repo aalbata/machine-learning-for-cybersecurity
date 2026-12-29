@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lab 6c. Q-learning on a small network | Machine Learning for Cybersecurity</title>
+<meta name="description" content="Lab 6c. Q-learning on a small network. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Lab 6c. Q-learning on a small network | Machine Learning for Cybersecurity">
+<meta property="og:description" content="Lab 6c. Q-learning on a small network. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
@@ -32,7 +36,6 @@ MathJax = {
 import subprocess, sys
 if &quot;google.colab&quot; in sys.modules:
     subprocess.run([sys.executable, &quot;-m&quot;, &quot;pip&quot;, &quot;install&quot;, &quot;-q&quot;, &quot;scikit-learn==1.9.0&quot;], check=True)</code></pre>
-<h1 id="lab-6c-q-learning-on-a-small-network">Lab 6c. Q-learning on a small network</h1>
 <p>This lab trains a tabular Q-learning agent on a small simulated network modeled as a Markov decision process (MDP). The agent starts on one host and must reach a target host while avoiding a monitored host that triggers a detection penalty. Simulators of this kind are used in network-defense research to study planning agents (Lesson 6.3). Because the network is small, the optimal policy can also be computed exactly by value iteration, so you can check what the agent learned rather than assume it. The lab runs in under a minute.</p>
 <p>You will:</p>
 <ol>
@@ -266,7 +269,7 @@ random-tie   mean return over last 200 episodes: 0.7167
 <ul>
 <li>Raise the detection penalty for the monitored host from -1 to -5 and see whether the optimal route changes.</li>
 <li>Set the reward for reaching the target to +10 and predict, before running, whether the random-tie agent learns the route in fewer episodes or whether its learning curve is only rescaled (divide the new curve by 10 and compare it with the original).</li>
-<li>Lower alpha to 0.1 and predict, before running, whether the learning curve rises faster or slower.</li>
+<li>Lower alpha to 0.1 and predict, before running, what happens to the learned value of the start host and what happens to the learning curve. (The greedy choice depends on which action value is largest, not on how large it is.)</li>
 </ul>
 <h2 id="results-summary">Results summary</h2>
 <p>These are the numbers quoted in the lesson text.</p>

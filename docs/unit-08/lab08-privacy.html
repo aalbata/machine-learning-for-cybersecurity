@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lab 8b. Membership inference and DP-SGD | Machine Learning for Cybersecurity</title>
+<meta name="description" content="Lab 8b. Membership inference and DP-SGD. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Lab 8b. Membership inference and DP-SGD | Machine Learning for Cybersecurity">
+<meta property="og:description" content="Lab 8b. Membership inference and DP-SGD. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
@@ -32,7 +36,6 @@ MathJax = {
 import subprocess, sys
 if &quot;google.colab&quot; in sys.modules:
     subprocess.run([sys.executable, &quot;-m&quot;, &quot;pip&quot;, &quot;install&quot;, &quot;-q&quot;, &quot;scikit-learn==1.9.0&quot;], check=True)</code></pre>
-<h1 id="lab-8b-membership-inference-and-dp-sgd">Lab 8b. Membership inference and DP-SGD</h1>
 <p>This lab measures how much a trained model reveals about whether a given record was in its training set, and how differentially private training limits that leak. It uses a subset of the MNIST handwritten digits, because membership inference is easiest to see on a model that can memorize individual examples, and it runs in a few minutes on a laptop CPU.</p>
 <p>You will:</p>
 <ol>
@@ -175,12 +178,12 @@ balanced attack accuracy of the best threshold: 0.616
 <p>The numbers in brackets are 95% intervals from a bootstrap that resamples the members and the non-members of the pool. They show how much each number depends on which records happened to be evaluated; they do not include the variation from retraining the target model.</p>
 <p>The AUC is above 0.5, so the model leaks membership on average. The true positive rate at a false positive rate of 0.1% is the more telling number. It answers the question that matters to a person whose record might be in the training set, whether an attacker can identify some members with confidence. A global loss threshold does poorly there, because many non-members are easy images that any model classifies with tiny loss, and they are indistinguishable from members by loss alone.</p>
 <h2 id="3-calibrating-each-example-with-reference-models">3. Calibrating each example with reference models</h2>
-<p>Carlini et al. (2022) showed that the attack becomes much stronger at low false positive rates when each example's score is compared with how that same example scores on models that did not train on it. We train 16 reference models, each on a random half of the pool, with the same training procedure as the target. For every image, about eight reference models did not see it; the mean and standard deviation of its score on those models describe how confident a model is on that image when it is not a member. The calibrated score is the target score minus that mean, divided by that standard deviation. This is a simplified form of the offline variant of their likelihood ratio attack. It assumes the attacker knows the training procedure and has data from the same distribution, which Lesson 8.2 discusses.</p>
+<p>Carlini et al. (2022) showed that the attack becomes much stronger at low false positive rates when each example's score is compared with how that same example scores on models that did not train on it. We train 16 reference models, each on a random half of the pool, with the same training procedure as the target. For every image, about eight reference models did not see it, and the mean of its score on those models describes how confident a model is on that image when it is not a member. The calibrated score is the target score minus that mean. With many reference models Carlini et al. also divide by a standard deviation estimated for each image. With fewer than 64 they found one common value for all images better, and a common divisor does not change the ranking, so the lab leaves it out. This is a simplified form of the offline variant of their likelihood ratio attack. It assumes the attacker knows the training procedure and has data from the same distribution, which Lesson 8.2 discusses.</p>
 <pre class="nbcode"><code>K = 16
 
 
 def calibrated_scores(score, train_fn, seed0, k_ref=K):
-    &quot;&quot;&quot;Standardize each example&#x27;s target score by its scores on reference models that did not train on it.&quot;&quot;&quot;
+    &quot;&quot;&quot;Each example&#x27;s target score minus its mean score on the reference models that did not train on it.&quot;&quot;&quot;
     ref = np.zeros((k_ref, POOL))
     out = np.zeros((k_ref, POOL), dtype=bool)
     for k in range(k_ref):
@@ -189,8 +192,7 @@ def calibrated_scores(score, train_fn, seed0, k_ref=K):
         out[k] = ~in_k
     cnt = out.sum(0)
     mu = (ref * out).sum(0) / np.maximum(cnt, 1)
-    var = (((ref - mu) ** 2) * out).sum(0) / np.maximum(cnt - 1, 1)
-    return (score - mu) / np.sqrt(np.maximum(var, 1e-2))
+    return score - mu
 
 
 cal_score = calibrated_scores(score_target, train_adam, seed0=100)
@@ -198,7 +200,7 @@ cal_attack = attack_metrics(cal_score, member)
 cal_ci = intervals(cal_score, member)
 show(&quot;calibrated attack&quot;, cal_attack, cal_ci)
 print(f&quot;minutes so far: {(time.time() - t_start) / 60:.1f}&quot;)</code></pre>
-<pre class="nbout">calibrated attack: AUC 0.633 [0.616, 0.650], TPR at 1% FPR 0.0720 [0.0555, 0.0906], TPR at 0.1% FPR 0.0130 [0.0030, 0.0530]
+<pre class="nbout">calibrated attack: AUC 0.641 [0.624, 0.657], TPR at 1% FPR 0.0950 [0.0800, 0.1136], TPR at 0.1% FPR 0.0395 [0.0255, 0.0720]
 minutes so far: 1.1
 </pre>
 <pre class="nbcode"><code>fig, ax = plt.subplots(figsize=(5, 4.2))
@@ -274,9 +276,7 @@ def train_dpsgd(X, Y, sigma, seed=0):
     g = torch.Generator().manual_seed(seed + 1)
     n = len(X)
     for _ in range(STEPS):
-        idx = torch.nonzero(torch.rand(n, generator=g) &lt; Q).squeeze(1)
-        if len(idx) == 0:
-            continue
+        idx = torch.nonzero(torch.rand(n, generator=g) &lt; Q).squeeze(1)  # may be empty; the noise is added all the same
         grads, _ = clipped_gradient_sum(m, X[idx], Y[idx], CLIP)
         for P, G in zip(m.params(), grads):
             noise = sigma * CLIP * torch.randn(G.shape, generator=g) if sigma &gt; 0 else 0.0
@@ -307,20 +307,20 @@ for sigma in (0.0, 0.6, 1.0, 3.0):
 print(f&quot;minutes so far: {(time.time() - t_start) / 60:.1f}&quot;)</code></pre>
 <pre class="nbout">sigma 0.0: epsilon inf, test accuracy 0.901
   loss-threshold attack: AUC 0.545 [0.527, 0.562], TPR at 1% FPR 0.0095 [0.0035, 0.0160], TPR at 0.1% FPR 0.0005 [0.0000, 0.0030]
-  calibrated attack: AUC 0.603 [0.586, 0.621], TPR at 1% FPR 0.0340 [0.0180, 0.0550], TPR at 0.1% FPR 0.0110 [0.0040, 0.0195]
+  calibrated attack: AUC 0.608 [0.591, 0.625], TPR at 1% FPR 0.0520 [0.0375, 0.0675], TPR at 0.1% FPR 0.0065 [0.0035, 0.0285]
 </pre>
 <pre class="nbout">sigma 0.6: epsilon 21.02, test accuracy 0.867
   loss-threshold attack: AUC 0.535 [0.516, 0.553], TPR at 1% FPR 0.0055 [0.0025, 0.0105], TPR at 0.1% FPR 0.0005 [0.0000, 0.0045]
-  calibrated attack: AUC 0.550 [0.533, 0.568], TPR at 1% FPR 0.0110 [0.0035, 0.0220], TPR at 0.1% FPR 0.0005 [0.0000, 0.0020]
+  calibrated attack: AUC 0.552 [0.536, 0.570], TPR at 1% FPR 0.0155 [0.0095, 0.0240], TPR at 0.1% FPR 0.0020 [0.0000, 0.0100]
 </pre>
 <pre class="nbout">sigma 1.0: epsilon 6.46, test accuracy 0.803
   loss-threshold attack: AUC 0.529 [0.512, 0.547], TPR at 1% FPR 0.0090 [0.0040, 0.0145], TPR at 0.1% FPR 0.0010 [0.0000, 0.0030]
-  calibrated attack: AUC 0.535 [0.518, 0.551], TPR at 1% FPR 0.0070 [0.0035, 0.0160], TPR at 0.1% FPR 0.0010 [0.0000, 0.0045]
+  calibrated attack: AUC 0.535 [0.517, 0.552], TPR at 1% FPR 0.0080 [0.0045, 0.0135], TPR at 0.1% FPR 0.0020 [0.0000, 0.0045]
 </pre>
 <pre class="nbout">sigma 3.0: epsilon 1.27, test accuracy 0.586
   loss-threshold attack: AUC 0.519 [0.502, 0.538], TPR at 1% FPR 0.0135 [0.0080, 0.0200], TPR at 0.1% FPR 0.0010 [0.0000, 0.0040]
-  calibrated attack: AUC 0.516 [0.498, 0.534], TPR at 1% FPR 0.0090 [0.0050, 0.0190], TPR at 0.1% FPR 0.0005 [0.0000, 0.0025]
-minutes so far: 3.3
+  calibrated attack: AUC 0.515 [0.497, 0.533], TPR at 1% FPR 0.0110 [0.0040, 0.0185], TPR at 0.1% FPR 0.0005 [0.0000, 0.0025]
+minutes so far: 3.1
 </pre>
 <p>For an <span class="arithmatex">\((\epsilon, \delta)\)</span>-differentially private training algorithm, no attack can have a true positive rate above <span class="arithmatex">\(e^{\epsilon}\cdot\mathrm{FPR} + \delta\)</span> in the game where each candidate record is included at random (Lesson 8.3). The next cell evaluates that ceiling at the two false positive rates. When <span class="arithmatex">\(\epsilon\)</span> is large the ceiling exceeds 1 and says nothing; when <span class="arithmatex">\(\epsilon\)</span> is small it is a real guarantee that holds for every attack, including attacks not yet invented.</p>
 <pre class="nbcode"><code>for sigma in (0.6, 1.0, 3.0):
@@ -328,9 +328,9 @@ minutes so far: 3.3
     print(f&quot;epsilon {e:5.2f}: TPR ceiling at 1% FPR {min(1, np.exp(e) * 0.01 + DELTA):.4f}, &quot;
           f&quot;at 0.1% FPR {min(1, np.exp(e) * 0.001 + DELTA):.4f}; measured (calibrated) &quot;
           f&quot;{runs[sigma][&#x27;cal&#x27;][&#x27;tpr_1&#x27;]:.4f} and {runs[sigma][&#x27;cal&#x27;][&#x27;tpr_01&#x27;]:.4f}&quot;)</code></pre>
-<pre class="nbout">epsilon 21.02: TPR ceiling at 1% FPR 1.0000, at 0.1% FPR 1.0000; measured (calibrated) 0.0110 and 0.0005
-epsilon  6.46: TPR ceiling at 1% FPR 1.0000, at 0.1% FPR 0.6389; measured (calibrated) 0.0070 and 0.0010
-epsilon  1.27: TPR ceiling at 1% FPR 0.0357, at 0.1% FPR 0.0036; measured (calibrated) 0.0090 and 0.0005
+<pre class="nbout">epsilon 21.02: TPR ceiling at 1% FPR 1.0000, at 0.1% FPR 1.0000; measured (calibrated) 0.0155 and 0.0020
+epsilon  6.46: TPR ceiling at 1% FPR 1.0000, at 0.1% FPR 0.6389; measured (calibrated) 0.0080 and 0.0020
+epsilon  1.27: TPR ceiling at 1% FPR 0.0357, at 0.1% FPR 0.0036; measured (calibrated) 0.0110 and 0.0005
 </pre>
 <pre class="nbcode"><code>fig, axes = plt.subplots(1, 2, figsize=(10, 3.6))
 for sigma, r in runs.items():
@@ -437,9 +437,9 @@ loss_auc             0.5708766427191607
 loss_tpr_1           0.0065032516258129065
 loss_tpr_01          0.0
 loss_balanced_acc    0.6159365289841323
-cal_auc              0.6334491583622895
-cal_tpr_1            0.0720360180090045
-cal_tpr_01           0.013006503251625813
+cal_auc              0.6408894102223526
+cal_tpr_1            0.09504752376188094
+cal_tpr_01           0.03951975987993997
 n_ref                16
 n_ref_dp             16
 dp_q                 0.05
@@ -447,57 +447,57 @@ dp_steps             300
 dp_epochs            15.0
 dp_clip              1.0
 dp_delta             1e-05
-minutes_total        3.2869449694951376
+minutes_total        3.14670406182607
 loss_auc_lo          0.5528409944602487
 loss_auc_hi          0.5888872972218243
 loss_tpr_1_lo        0.0015007503751875938
 loss_tpr_1_hi        0.012018509254627302
 loss_tpr_01_lo       0.0
 loss_tpr_01_hi       0.0025012506253126563
-cal_auc_lo           0.6156989164247291
-cal_auc_hi           0.6504152126038031
-cal_tpr_1_lo         0.05551525762881441
-cal_tpr_1_hi         0.09055777888944472
-cal_tpr_01_lo        0.0030015007503751876
-cal_tpr_01_hi        0.05302651325662831
+cal_auc_lo           0.6237690121922531
+cal_auc_hi           0.6574691018672755
+cal_tpr_1_lo         0.080040020010005
+cal_tpr_1_hi         0.11356928464232116
+cal_tpr_01_lo        0.025512756378189096
+cal_tpr_01_hi        0.0720360180090045
 s00_acc_test         0.901199996471405
 s00_loss_auc         0.544616136154034
 s00_loss_tpr_1       0.009504752376188095
 s00_loss_tpr_01      0.0005002501250625312
-s00_cal_auc          0.6032694008173503
-s00_cal_tpr_1        0.03401700850425213
-s00_cal_tpr_01       0.011005502751375688
+s00_cal_auc          0.6081374020343504
+s00_cal_tpr_1        0.05202601300650325
+s00_cal_tpr_01       0.0065032516258129065
 s00_loss_auc_lo      0.5267566004391501
 s00_loss_auc_hi      0.5618773217193305
 s00_loss_tpr_1_lo    0.003501750875437719
 s00_loss_tpr_1_hi    0.016008004002001
 s00_loss_tpr_01_lo   0.0
 s00_loss_tpr_01_hi   0.0030015007503751876
-s00_cal_auc_lo       0.5860046027511506
-s00_cal_auc_hi       0.6209050427262607
-s00_cal_tpr_1_lo     0.018009004502251125
-s00_cal_tpr_1_hi     0.05502751375687844
-s00_cal_tpr_01_lo    0.00400200100050025
-s00_cal_tpr_01_hi    0.01950975487743872
+s00_cal_auc_lo       0.5906036351509087
+s00_cal_auc_hi       0.6251997812999454
+s00_cal_tpr_1_lo     0.03751875937968985
+s00_cal_tpr_1_hi     0.06754627313656827
+s00_cal_tpr_01_lo    0.003501750875437719
+s00_cal_tpr_01_hi    0.028514257128564282
 s06_acc_test         0.8666999936103821
 s06_loss_auc         0.534558383639596
 s06_loss_tpr_1       0.005502751375687844
 s06_loss_tpr_01      0.0005002501250625312
-s06_cal_auc          0.5500638875159719
-s06_cal_tpr_1        0.011005502751375688
-s06_cal_tpr_01       0.0005002501250625312
+s06_cal_auc          0.5522731380682846
+s06_cal_tpr_1        0.015507753876938469
+s06_cal_tpr_01       0.002001000500250125
 s06_loss_auc_lo      0.5160926790231698
 s06_loss_auc_hi      0.5525412818853204
 s06_loss_tpr_1_lo    0.0025012506253126563
 s06_loss_tpr_1_hi    0.010505252626313157
 s06_loss_tpr_01_lo   0.0
 s06_loss_tpr_01_hi   0.004502251125562781
-s06_cal_auc_lo       0.5327984831996208
-s06_cal_auc_hi       0.5675532543883136
-s06_cal_tpr_1_lo     0.003501750875437719
-s06_cal_tpr_1_hi     0.022011005502751375
+s06_cal_auc_lo       0.5355645651411413
+s06_cal_auc_hi       0.5696509299127325
+s06_cal_tpr_1_lo     0.009504752376188095
+s06_cal_tpr_1_hi     0.024024512256128054
 s06_cal_tpr_01_lo    0.0
-s06_cal_tpr_01_hi    0.002001000500250125
+s06_cal_tpr_01_hi    0.010005002501250625
 s06_eps              21.01633243440065
 s06_bound_1          1.0
 s06_bound_01         1.0
@@ -505,21 +505,21 @@ s10_acc_test         0.8029999732971191
 s10_loss_auc         0.5288356322089081
 s10_loss_tpr_1       0.009004502251125562
 s10_loss_tpr_01      0.0010005002501250625
-s10_cal_auc          0.5350381337595334
-s10_cal_tpr_1        0.007003501750875438
-s10_cal_tpr_01       0.0010005002501250625
+s10_cal_auc          0.5346761336690334
+s10_cal_tpr_1        0.0080040020010005
+s10_cal_tpr_01       0.002001000500250125
 s10_loss_auc_lo      0.5123440968360242
 s10_loss_auc_hi      0.5469749242437311
 s10_loss_tpr_1_lo    0.00400200100050025
 s10_loss_tpr_1_hi    0.014507253626813406
 s10_loss_tpr_01_lo   0.0
 s10_loss_tpr_01_hi   0.0030015007503751876
-s10_cal_auc_lo       0.517713435678359
-s10_cal_auc_hi       0.551279500319875
-s10_cal_tpr_1_lo     0.003501750875437719
-s10_cal_tpr_1_hi     0.016020510255127553
+s10_cal_auc_lo       0.5169079104769776
+s10_cal_auc_hi       0.5515555566388891
+s10_cal_tpr_1_lo     0.004502251125562781
+s10_cal_tpr_1_hi     0.013506753376688344
 s10_cal_tpr_01_lo    0.0
-s10_cal_tpr_01_hi    0.004502251125562781
+s10_cal_tpr_01_hi    0.004514757378689333
 s10_eps              6.459696760236281
 s10_bound_1          1.0
 s10_bound_01         0.6388772972250103
@@ -527,8 +527,8 @@ s30_acc_test         0.5857999920845032
 s30_loss_auc         0.5194963798740949
 s30_loss_tpr_1       0.013506753376688344
 s30_loss_tpr_01      0.0010005002501250625
-s30_cal_auc          0.5161556290389072
-s30_cal_tpr_1        0.009004502251125562
+s30_cal_auc          0.5150033787508447
+s30_cal_tpr_1        0.011005502751375688
 s30_cal_tpr_01       0.0005002501250625312
 s30_loss_auc_lo      0.5024547506136876
 s30_loss_auc_hi      0.5377851156962788
@@ -536,12 +536,12 @@ s30_loss_tpr_1_lo    0.0080040020010005
 s30_loss_tpr_1_hi    0.02001000500250125
 s30_loss_tpr_01_lo   0.0
 s30_loss_tpr_01_hi   0.00400200100050025
-s30_cal_auc_lo       0.4978553932138483
-s30_cal_auc_hi       0.5335114771278693
-s30_cal_tpr_1_lo     0.0050025012506253125
-s30_cal_tpr_1_hi     0.019022011005502742
+s30_cal_auc_lo       0.49659751789937945
+s30_cal_auc_hi       0.5328943957235989
+s30_cal_tpr_1_lo     0.00400200100050025
+s30_cal_tpr_1_hi     0.018509254627313655
 s30_cal_tpr_01_lo    0.0
-s30_cal_tpr_01_hi    0.0025137568784392083
+s30_cal_tpr_01_hi    0.0025012506253126563
 s30_eps              1.2725164984602888
 s30_bound_1          0.035708247268301636
 s30_bound_01         0.0035798247268301634

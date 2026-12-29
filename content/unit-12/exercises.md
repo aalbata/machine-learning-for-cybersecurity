@@ -45,7 +45,7 @@ which matches the report. At a base rate of 0.001 the two shares are \(0.95 \tim
 \end{aligned} \label{eq:ex-prec-deploy}
 \]
 
-so about 31 alerts in a thousand are real and the rest are false. The report should have stated the benchmark's base rate, reported the true and false positive rates (which do not depend on the base rate), and converted them to precision and alerts per day at a stated deployment base rate. This is the spatial bias of [+@pendlebury2019] and the base-rate fallacy, pitfall P8 of [+@arp2022].
+so about 31 alerts in a thousand are real and the rest are false. The report should have stated the benchmark's base rate, reported the true and false positive rates (which do not depend on the base rate), and converted them to precision and alerts per day at a stated deployment base rate. This assumes that the two rates carry over to the organization's traffic. They depend on which attacks and which benign activity occur, so 0.031 is a first estimate to check on the organization's own data. This is the spatial bias of [+@pendlebury2019] and the base-rate fallacy, pitfall P8 of [+@arp2022].
 :::
 
 ## Exercise 4. A language model that reads phishing

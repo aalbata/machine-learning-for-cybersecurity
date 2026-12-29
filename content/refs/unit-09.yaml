@@ -183,6 +183,24 @@ c2pa2026:
   note: "Version 2.4, 1 April 2026"
   url: "https://spec.c2pa.org/specifications/specifications/2.4/specs/_attachments/C2PA_Specification.pdf"
 
+chen2020simswap:
+  type: inproceedings
+  authors: ["Chen, Renwang", "Chen, Xuanhong", "Ni, Bingbing", "Ge, Yanhao"]
+  year: 2020
+  title: "SimSwap: An efficient framework for high fidelity face swapping"
+  venue: "Proceedings of the 28th ACM International Conference on Multimedia"
+  pages: "2003-2011"
+  doi: "10.1145/3394171.3413630"
+
+xu2024vasa:
+  type: inproceedings
+  authors: ["Xu, Sicheng", "Chen, Guojun", "Guo, Yu-Xiao", "Yang, Jiaolong", "Li, Chong", "Zang, Zhenyu", "Zhang, Yizhong", "Tong, Xin", "Guo, Baining"]
+  year: 2024
+  title: "VASA-1: Lifelike audio-driven talking faces generated in real time"
+  venue: "Advances in Neural Information Processing Systems 37 (NeurIPS 2024)"
+  pages: "660-684"
+  doi: "10.52202/079017-0021"
+
 c2pa2026explainer:
   type: standard
   authors: ["{Coalition for Content Provenance and Authenticity}"]

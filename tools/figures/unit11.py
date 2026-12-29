@@ -35,12 +35,12 @@ def rmf_functions():
     ax.set_xlim(0, 10); ax.set_ylim(-0.05, 6.05); ax.set_aspect("equal"); ax.axis("off")
     ax.add_patch(Circle((5, 3), 3.0, fc="#EEF2F7", ec=COLORS["accent"], lw=1.4, zorder=0))
     ax.text(5, 5.62, "GOVERN", ha="center", fontsize=10, color=COLORS["accent"])
-    ax.text(5, 5.54, "ownership, policies, roles,\nincident response", ha="center", va="top", fontsize=6.2,
+    ax.text(5, 5.54, "ownership, policies,\nroles, accountability", ha="center", va="top", fontsize=6.2,
             linespacing=1.1, color=COLORS["accent"])
     centers = {"MAP": (3.6, 2.2), "MEASURE": (6.4, 2.2), "MANAGE": (5.0, 3.85)}
     notes = {"MAP": "purpose, decision\nsupported, people\naffected, threats",
              "MEASURE": "error rates, base\nrate, per-group\nresults, robustness",
-             "MANAGE": "thresholds,\nmonitoring, retraining,\nrollback"}
+             "MANAGE": "thresholds,\nmonitoring, rollback,\nincident response"}
     for name, (x, y) in centers.items():
         ax.add_patch(Circle((x, y), 1.22, fc="white", ec=COLORS["normal"], lw=1.2, zorder=1))
         ax.text(x, y + 0.3, name, ha="center", va="center", fontsize=9, color=COLORS["normal"], zorder=2)
@@ -116,7 +116,7 @@ def audit_stages():
     """Lesson 11.3: the SMACTR internal audit stages with artifacts for a security detector."""
     stages = [("Scoping", "intended use,\nprinciples,\nuse-case review"),
               ("Mapping", "stakeholders,\nsystem map,\nfailure modes"),
-              ("Artifact\ncollection", "model card,\ndatasheet,\ndesign history"),
+              ("Artifact\ncollection", "audit checklist,\nmodel card,\ndatasheet"),
               ("Testing", "temporal and\nper-group tests,\nadaptive attacks"),
               ("Reflection", "risk analysis,\nremediation,\nmonitoring plan")]
     fig, ax = plt.subplots(figsize=(WIDTH, 2.4))

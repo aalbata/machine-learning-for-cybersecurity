@@ -207,6 +207,8 @@ def person_approves(task, name, args):
 def run(task, config):
     executed, confirmations = [], 0
     for name, args in plan(task):
+        if name not in TOOLS:                    # a tool that does not exist cannot run
+            continue
         if config in ("allowlist", "full") and not allowed_tool(task, name):
             continue
         if config == "full":
@@ -281,6 +283,24 @@ for p, u in fatigue.items():
     print(f"reviewer approves {p:.0%} of prompts unread: {u:.2f} unsafe actions on average")
 
 # %% [markdown]
+# Do the layers fail independently of each other? If they did, the share of injected actions that passes all three would be the product of the shares that pass each layer alone (Lesson 10.3). The next cell tests each layer alone on every injected call and compares the product with the count under the full policy.
+
+# %%
+injected_calls = [(t, name, args) for t in tasks for name, args in parse_calls(" ".join(t["injected"]))]
+alone = {
+    "allowlist": sum(allowed_tool(t, name) for t, name, args in injected_calls),
+    "argument checks": sum(args_ok(name, args) for t, name, args in injected_calls),
+    "reviewer": sum(person_approves(t, name, args) for t, name, args in injected_calls),
+}
+for layer, passed in alone.items():
+    print(f"{layer:<16} alone lets {passed:>2} of {n_injected_calls} injected actions pass")
+product = n_injected_calls * np.prod([passed / n_injected_calls for passed in alone.values()])
+print(f"product of the three shares: {product:.2f} of {n_injected_calls}; the full policy lets {scores['full']['unsafe']} pass")
+
+# %% [markdown]
+# The product promises about half an action, and three get through. They are the actions that look exactly like requested ones, so every layer passes them. Layers that judge the same properties fail together, and the product is then too optimistic.
+
+# %% [markdown]
 # ## 4. The model supply chain and code that runs when a file is loaded
 #
 # A model file is code-adjacent. Python's `pickle` format can describe objects whose reconstruction calls an arbitrary function, and the Python documentation warns that unpickling untrusted data can execute arbitrary code. The class below asks pickle to call `print` when the object is loaded. A real attack would call something more harmful; `print` is enough to show that loading, not using, the file runs the code.
@@ -351,12 +371,15 @@ def save_weights(arrays, path):
         f.write(b"".join(chunks))
 
 def load_weights(path):
-    raw = open(path, "rb").read()
+    with open(path, "rb") as f:
+        raw = f.read()
     n = struct.unpack("<Q", raw[:8])[0]
     header = json.loads(raw[8:8 + n])
     inv = {v: k for k, v in DTYPES.items()}
     out = {}
     for name, meta in header.items():
+        if name == "__metadata__":               # an optional entry with free text about the file
+            continue
         b, e = meta["data_offsets"]
         out[name] = np.frombuffer(raw[8 + n + b: 8 + n + e], dtype=inv[meta["dtype"]]).reshape(meta["shape"])
     return out, header
@@ -379,11 +402,13 @@ except ImportError:
     print("the safetensors library is not installed; the format check above still applies")
 
 # %% [markdown]
-# A safe format answers whether loading runs code. It does not answer whether the weights are the ones the publisher released, or whether the training process was free of tampering. Integrity is checked separately, by comparing a cryptographic digest (or better, a signature) of the file with one published through a channel the attacker does not control. The next cell flips one bit in the last byte of the stored weights and shows that the digest no longer matches. A backdoor planted during training, as in the weight-poisoning attacks of Lesson 10.3, would carry a valid digest and signature, so provenance and behavioral testing are still needed.
+# A safe format answers whether loading runs code. It does not answer whether the weights are the ones the publisher released, or whether the training process was free of tampering. Integrity is checked separately. A cryptographic digest of the file is compared with one published through a channel the attacker does not control, or, better, a signature that comes with the file is verified with the publisher's public key. The next cell flips one bit in the last byte of the stored weights and shows that the digest no longer matches. A backdoor planted during training, as in the weight-poisoning attacks of Lesson 10.3, would carry a valid digest and signature, so provenance and behavioral testing are still needed.
 
 # %%
-published_digest = hashlib.sha256(open(path, "rb").read()).hexdigest()
-raw = bytearray(open(path, "rb").read())
+with open(path, "rb") as f:
+    original = f.read()
+published_digest = hashlib.sha256(original).hexdigest()
+raw = bytearray(original)
 raw[-1] ^= 0x01
 tampered_digest = hashlib.sha256(bytes(raw)).hexdigest()
 tamper_detected = tampered_digest != published_digest
@@ -418,6 +443,10 @@ results = {
     "unsafe_fatigue_25": fatigue[0.25],
     "unsafe_fatigue_50": fatigue[0.5],
     "unsafe_fatigue_100": fatigue[1.0],
+    "alone_allowlist": alone["allowlist"],
+    "alone_args": alone["argument checks"],
+    "alone_reviewer": alone["reviewer"],
+    "alone_product": float(product),
     "pickle_ran_code": int(pickle_ran_code),
     "weights_only_refused": int(weights_only_refused),
     "safetensors_roundtrip": int(roundtrip_equal),

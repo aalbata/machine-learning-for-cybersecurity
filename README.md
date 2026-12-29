@@ -42,19 +42,26 @@ Ali Al Bataineh
 | 11 | [Governance, fairness and accountability](https://aalbata.github.io/machine-learning-for-cybersecurity/unit-11/index.html) | [Auditing a detector across two sites](https://colab.research.google.com/github/aalbata/machine-learning-for-cybersecurity/blob/main/labs/unit-11/lab11-fairness-audit.ipynb) |
 | 12 | [Capstone project](https://aalbata.github.io/machine-learning-for-cybersecurity/unit-12/index.html) | Project guide |
 
-Before Unit 1, read [How to use this course](https://aalbata.github.io/machine-learning-for-cybersecurity/start.html). If Python, NumPy, pandas or scikit-learn are new to you, start with the [Python primer](https://aalbata.github.io/machine-learning-for-cybersecurity/primer.html).
+Before Unit 1, read [How to use this course](https://aalbata.github.io/machine-learning-for-cybersecurity/start.html). If NumPy, pandas or scikit-learn are new to you, start with the [Python primer](https://aalbata.github.io/machine-learning-for-cybersecurity/primer.html). It assumes that you have written some Python before.
 
 ## Running the labs
 
 In Colab, open a lab from the table above, choose File, then Save a copy in Drive, and run the cells from the top. Colab is free with a Google account.
 
-To run everything on your own computer (Python 3.12):
+To run everything on your own computer (Python 3.12), open a terminal in the top folder of the repository. On Windows, in the Command Prompt or in PowerShell:
 
 ```
-python -m venv .venv             # on macOS or Linux: python3 -m venv .venv
-.venv\Scripts\activate          # on macOS or Linux: source .venv/bin/activate
-python -m pip install -r requirements.txt
-jupyter lab
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\jupyter lab
+```
+
+On macOS or Linux:
+
+```
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/jupyter lab
 ```
 
 Then open any notebook under `labs/`. No lab needs a GPU.
@@ -74,14 +81,16 @@ Then open any notebook under `labs/`. No lab needs a GPU.
 
 ## Rebuilding from source
 
-Every number, figure and page is generated from the sources, so the whole course can be rebuilt with four commands from the repository root:
+Every number, figure and page is generated from the sources, so the whole course can be rebuilt with four commands from the repository root. On Windows:
 
 ```
-python data/make_dataset.py      # regenerates data/flows.csv and data/urls.csv
-python tools/build_labs.py       # runs every lab and records its results
-python tools/make_figures.py     # draws every figure
-python tools/build_site.py       # builds the website in docs/
+.venv\Scripts\python data/make_dataset.py
+.venv\Scripts\python tools/build_labs.py
+.venv\Scripts\python tools/make_figures.py
+.venv\Scripts\python tools/build_site.py
 ```
+
+On macOS or Linux, write `.venv/bin/python` instead of `.venv\Scripts\python`. The first command regenerates `data/flows.csv` and `data/urls.csv`, the second runs every lab and records its results (about half an hour on a laptop CPU), the third draws every figure, and the fourth builds the website in `docs/`.
 
 ## How to cite
 

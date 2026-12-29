@@ -104,7 +104,6 @@ N_BINS = 16
 _fy, _fx = np.meshgrid(np.fft.fftfreq(32), np.fft.fftfreq(32), indexing="ij")
 RADIUS = np.sqrt(_fx ** 2 + _fy ** 2)                           # cycles per pixel, 0 to about 0.71
 BIN = np.minimum((RADIUS / 0.5 * N_BINS).astype(int), N_BINS - 1)
-BIN_COUNT = np.bincount(BIN.ravel(), minlength=N_BINS)
 
 
 def spectra(X):
@@ -245,7 +244,7 @@ for name, M in (("logistic regression on spectra", flag_lr), ("CNN on pixels", f
         print(f"{g:>11}: " + "  ".join(f"{v:.3f}" for v in M[i]))
 
 # %% [markdown]
-# Read the matrices row by row. A detector can be nearly perfect on the generator it was trained on and much weaker on another one. The drop is not symmetric, since training on one generator may transfer to a second but not the other way round.
+# Read the matrices row by row. A detector can be nearly perfect on the generator it was trained on and much weaker on another one. The drop is not symmetric, since training on one generator may transfer to a second but not the other way round. Each detector was trained once, with one random seed, and all transposed-convolution fakes share one random kernel. The values off the diagonal therefore show that transfer can fail, not how often it fails.
 #
 # Some entries are far below 0.5. An AUC near 0 does not mean that the score is random. It means that the detector ranks almost every unseen fake as more real than almost every real photograph, so the score separates the two classes nearly perfectly but in the wrong direction. At the threshold of 0.5, the second printed table shows that such a detector flags almost none of these fakes. Reversing the score would require labeled fakes from the new generator, and the reversed detector would then fail on the generator it was trained on. The second table also shows that a high AUC off the diagonal does not mean that the new fakes are caught at the threshold. The CNN trained on nearest-neighbor fakes ranks bilinear fakes well above real images but flags few of them, because their scores, although higher than those of real images, mostly stay below 0.5.
 #

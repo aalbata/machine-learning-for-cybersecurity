@@ -14,6 +14,8 @@ Write down, before any modeling, who the adversary is and what the model is for.
 
 Write the threat model and the decision as one paragraph each, early. Every later choice should trace back to them, and a reader of your report should be able to check whether your evaluation tested what they claim.
 
+The two paragraphs can be short. For example, the adversary holds one stolen password and wants to reach the file server unnoticed. They know that connections are scored, but not the features or the threshold, and they can change the timing, size and number of their own connections, not the server's replies. The detector ranks connections for two analysts who can investigate 100 alerts a day. A false alert costs about ten minutes, and a missed intrusion costs as much as several hundred false alerts. The main measure is therefore recall at 100 alerts a day, reported with the precision at the deployment base rate.
+
 ## The evaluation protocol
 
 The checklist in the table below gathers the evaluation practices of the course. [+@arp2022] list ten pitfalls of machine learning in security, from sampling bias and data snooping to the base-rate fallacy, lab-only evaluation and an inappropriate threat model, and in a study of 30 papers from top security venues found every paper affected, at least partly, by at least three of them. [+@kapoor2023] organize leakage into a taxonomy that runs from having no separate test set, through preprocessing or feature selection on training and test data together and duplicates across the split, to illegitimate features, temporal leakage, non-independence between training and test samples, and sampling bias in the test distribution. The protocol is designed to avoid both lists.
@@ -25,13 +27,13 @@ The checklist in the table below gathers the evaluation practices of the course.
 | Threshold | Choose thresholds and hyperparameters on training or validation data only. See Lessons 2.2 and 2.3. |
 | Base rate and budget | Report precision and alerts per day at the deployment base rate and alert budget. See Lessons 1.2 and 2.3. |
 | Baselines | Include a simple rule written by hand and a simple model (logistic regression), and report the cost of each improvement over them. See Lesson 3.1 and [+@arp2022]. |
-| Variation | Repeat with several random seeds and report the mean with an interval; report intervals for rates by bootstrap or Wilson. See below and Lessons 3.3 and 10.2. |
+| Variation | If training is random, repeat it with several seeds and report the mean with an interval. Report intervals for rates by bootstrap (the code is in Lab 11) or Wilson. See below and Lessons 3.3 and 10.2. |
 | Disaggregation | Report results per attack family, per site or group, and per period. See Lab 1 and Lesson 11.2. |
 | Robustness | Test against evasion that respects problem-space constraints, and against poisoning if training data can be influenced. See Units 7 and 8. |
 | Drift | Measure performance on later periods than the training data, and state how you would monitor it. See Lessons 1.3 and 11.3. |
 | Ablations | Remove one component or feature group at a time to show which part of the system produces the result. See below. |
 
-Two of the items need a word more. *Spatial bias*, in the terms of [+@pendlebury2019], arises when the share of attacks in the test data differs from the share in deployment, and *temporal bias* when the split lets the model learn from the future. They argue that both inflate published results. The split addresses temporal bias, and reporting at the deployment base rate addresses spatial bias in the test data. *Ablations* answer the question every reader asks of a new method, which part of it matters. If a detector combines new features with a new model, train the new model on the old features and the old model on the new features; if most of the gain comes from the features, the report should say so.
+Two of the items need a word more. *Spatial bias*, in the terms of [+@pendlebury2019], arises when the share of attacks in the test data differs from the share in deployment, and *temporal bias* when the split lets the model learn from the future. They argue that both inflate published results. The split addresses temporal bias, and reporting at the deployment base rate addresses spatial bias in the test data. It does not correct for other differences, such as different kinds of attacks or of benign traffic. *Ablations* answer the question every reader asks of a new method, which part of it matters. If a detector combines new features with a new model, train the new model on the old features and the old model on the new features; if most of the gain comes from the features, the report should say so.
 
 For variation across seeds, report the mean \(\bar{m}\) of a metric over \(k\) runs with a 95% \(t\) interval,
 
@@ -63,7 +65,7 @@ For a security project, a package that someone else can run contains the code th
 
 ## A rubric for self-assessment
 
-The rubric in the table below describes three levels for each part of the project, with each criterion (in italics) followed by one row per level. A criterion reaches a level only when everything in that level's cell holds, and each level includes the one before it; a project that meets part of a cell stays at the level below. Use the rubric before you write the report, to find the weakest part while there is still time to fix it.
+The rubric in the table below describes three levels for each part of the project, with each criterion (in italics) followed by one row per level. A criterion reaches Adequate or Strong only when everything in that cell holds, and Strong includes everything in Adequate. The Not yet rows name typical reasons for falling short. Use the rubric before you write the report, to find the weakest part while there is still time to fix it.
 
 | Criterion and level | What must hold |
 |---|---|
@@ -86,7 +88,7 @@ The rubric in the table below describes three levels for each part of the projec
 | *Uncertainty* | |
 | Not yet | Single run, no intervals |
 | Adequate | Several seeds or bootstrap intervals for the main result |
-| Strong | Intervals on every reported rate, and paired comparisons across seeds |
+| Strong | Intervals on every reported rate, and paired comparisons, across seeds when training is random and on the same resampled test records when it is not |
 | *Disaggregation and robustness* | |
 | Not yet | Aggregate results only |
 | Adequate | Per-family or per-group results |
@@ -102,9 +104,9 @@ The rubric in the table below describes three levels for each part of the projec
 
 ## Project ideas at three sizes
 
-A *small* project (about 10 hours) extends one of the course's labs. For example, take Lab 1's logistic regression, which already uses a temporal split and reports recall per family, and add a hand-written rule baseline, a validation period inside the training days with a threshold chosen on it for an alert budget of 20 alerts a day (as Lab 2 does for gradient boosting), bootstrap intervals for precision and recall, and per-site results at that threshold. Or extend Lab 10a with an adaptive injection against the delimiter defense and a combined defense, with a number of documents chosen by the sample-size formula of Lesson 10.2.
+A *small* project (about 10 hours) extends one of the course's labs. For example, take Lab 1's logistic regression, which already uses a temporal split and reports recall per family, and add a hand-written rule baseline, a validation period inside the training days with a threshold chosen on it for an alert budget of 100 alerts a day (Lesson 3.3 explains why 20 a day are too few to compare detectors on this dataset), bootstrap intervals for precision and recall, and per-site results at that threshold. Or extend Lab 10a with an adaptive injection against the delimiter defense and a combined defense, with a number of documents chosen by the sample-size formula of Lesson 10.2.
 
-A *medium* project (about 25 hours) builds a detector for a new problem on a public dataset, with the full evaluation checklist. Three of the public datasets of Lesson 1.3, CICIDS2017, UNSW-NB15 and EMBER, are starting points, to be used with their documented problems and their base rates in mind and under the terms stated on their own pages. Examples are a phishing URL detector trained on URLs from a public feed of reported phishing pages and evaluated on URLs reported after the training period, a log-anomaly detector evaluated per host with a drift analysis, or an audit of a published detector's model card against your own measurements.
+A *medium* project (about 25 hours) builds a detector for a new problem on a public dataset, with the full evaluation checklist except the robustness item. Three of the public datasets of Lesson 1.3, CICIDS2017, UNSW-NB15 and EMBER, are starting points, to be used with their documented problems and their base rates in mind and under the terms stated on their own pages. Examples are a phishing URL detector trained on phishing URLs from a public feed and legitimate URLs collected over the same period, and evaluated on URLs of both kinds from a later period (check that the model does not simply learn the difference between the two sources), a log-anomaly detector evaluated per host with a drift analysis, or an audit of a published detector's model card against your own measurements.
 
 A *large* project (about 50 hours) adds an adversary. Examples are a network-flow detector evaluated against problem-space evasion, extending Lab 7b, and retrained with the evasive samples, measuring the cost in false positives; a retrieval system for security advisories with a poisoning study and access-control tests; or a tool-using agent with injection tests on realistic tasks, comparing prompt-level defenses with least-privilege controls. A problem-space study of malware needs the executables themselves. EMBER releases extracted features with the SHA-256 hash of each file, not the files [@anderson2018], so such a project has to obtain samples lawfully and handle them in an isolated environment.
 

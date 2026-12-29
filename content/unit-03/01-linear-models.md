@@ -26,7 +26,7 @@ where the inverse exists when the columns of \(X\) are linearly independent. Bec
 
 Take four points with \(x = 1, 2, 3, 4\) and \(y = 2, 3, 5, 6\). Then \(X^\top X\) has entries \(n = 4\), \(\sum x_i = 10\) and \(\sum x_i^2 = 30\), and \(X^\top\mathbf{y} = (\sum y_i, \sum x_i y_i)\), which is \((16, 47)\). Solving the two equations \(4b + 10w = 16\) and \(10b + 30w = 47\) gives \(w = 1.4\) and \(b = 0.5\). The fitted values are 1.9, 3.3, 4.7 and 6.1, the residuals are 0.1, \(-0.3\), 0.3 and \(-0.1\), and the MSE is \(0.20/4 = 0.05\).
 
-Solving \eqref{eq:normal} costs on the order of \(nd^2 + d^3\) operations. That is cheap for `flows.csv`, which has about two dozen feature columns after one-hot encoding, but not for millions of sparse text features, and it requires all the data at once.
+Solving \eqref{eq:normal} costs on the order of \(nd^2 + d^3\) operations. That is cheap for `flows.csv`, which has about two dozen feature columns after one-hot encoding, but not for millions of sparse text features. The data need not be in memory at once, because \(X^\top X\) and \(X^\top\mathbf{y}\) are sums over the records and can be accumulated in batches, but every record must be read before there is a solution.
 
 ## Simple linear regression by hand
 
@@ -232,6 +232,8 @@ Two features in a logistic regression are almost copies of each other, for examp
 
 ::: answer
 The data term cannot distinguish weight on one copy from weight on the other, since only the sum matters. The L2 penalty \(w_1^2 + w_2^2\) is smallest for a fixed sum when the weights are equal, so ridge spreads the effect evenly across the two. The L1 penalty \(|w_1| + |w_2|\) is the same for any split of a fixed sum with the same sign, so the lasso is indifferent and in practice tends to keep one and drop the other, with the choice sensitive to small changes in the data. Neither choice says which feature is the "real" cause.
+
+In Lab 3a the two columns are strongly correlated ({{res:lab03-models.corr_count_srv_count:.2f}} after the log transform) but are not copies. The L1 path keeps `count` and leaves `srv_count` at zero up to \(C = {{res:lab03-models.l1_srv_count_last_zero_C:g}}\). The L2 weights are not equal, because the difference between the columns also carries information, and at the default \(C\) they even differ in sign, as the next section shows.
 :::
 
 ## Reading the coefficients

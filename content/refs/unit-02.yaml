@@ -1,3 +1,11 @@
+mcdermott2024:
+  type: inproceedings
+  authors: ["McDermott, Matthew B. A.", "Zhang, Haoran", "Hansen, Lasse Hyldig", "Angelotti, Giovanni", "Gallifant, Jack"]
+  year: 2024
+  title: "A closer look at AUROC and AUPRC under class imbalance"
+  venue: "Advances in Neural Information Processing Systems 37 (NeurIPS 2024)"
+  url: "https://arxiv.org/abs/2401.06091"
+
 arp2022:
   type: inproceedings
   authors: ["Arp, Daniel", "Quiring, Erwin", "Pendlebury, Feargus", "Warnecke, Alexander", "Pierazzi, Fabio", "Wressnegger, Christian", "Cavallaro, Lorenzo", "Rieck, Konrad"]

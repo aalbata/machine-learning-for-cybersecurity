@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lab 3b. Detecting phishing URLs from their text | Machine Learning for Cybersecurity</title>
+<meta name="description" content="Lab 3b. Detecting phishing URLs from their text. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Lab 3b. Detecting phishing URLs from their text | Machine Learning for Cybersecurity">
+<meta property="og:description" content="Lab 3b. Detecting phishing URLs from their text. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
@@ -32,7 +36,6 @@ MathJax = {
 import subprocess, sys
 if &quot;google.colab&quot; in sys.modules:
     subprocess.run([sys.executable, &quot;-m&quot;, &quot;pip&quot;, &quot;install&quot;, &quot;-q&quot;, &quot;scikit-learn==1.9.0&quot;], check=True)</code></pre>
-<h1 id="lab-3b-detecting-phishing-urls-from-their-text">Lab 3b. Detecting phishing URLs from their text</h1>
 <p>This lab classifies URLs as phishing or legitimate using only the characters of the URL. It compares logistic regression and multinomial naive Bayes from Unit 3, each on word tokens and on character n-grams (TF-IDF weights for logistic regression, counts for naive Bayes), shows which n-grams carry the most weight in the character n-gram logistic regression, and examines the URLs that this model gets wrong or nearly wrong. It runs in under a minute on a laptop CPU.</p>
 <p>You will:</p>
 <ol>
@@ -190,6 +193,19 @@ word counts + multinomial NB       0.9962  0.0017  0.9593  0.0107       1.0  0.0
 char counts + multinomial NB       0.9972  0.0017  0.9808  0.0066       1.0  0.0  0.0  0.0  3.2  1.0954
 </pre>
 <p>All four models separate the classes almost perfectly on this synthetic data, and at the default threshold of 0.5 none of them raises a false alert. Their differences are in recall, and the cell above shows how many phishing URLs each misses.</p>
+<p>Naive Bayes treats the tokens of a URL as independent within each class, not over all URLs together (Lesson 3.2). Two tokens show the difference. <code>verify</code> and <code>id</code> occur only in phishing URLs, so over all URLs they go together. Within the phishing URLs, seeing <code>id</code> says little about <code>verify</code>.</p>
+<pre class="nbcode"><code>tokens = urls[&quot;url&quot;].str.findall(r&quot;\b\w\w+\b&quot;)
+has_verify, has_id = (tokens.map(lambda found: word in found) for word in [&quot;verify&quot;, &quot;id&quot;])
+phish = urls[&quot;label&quot;] == 1
+pair = {&quot;all&quot;: has_verify.mean(), &quot;all_with_id&quot;: has_verify[has_id].mean(),
+        &quot;phish&quot;: has_verify[phish].mean(), &quot;phish_with_id&quot;: has_verify[phish &amp; has_id].mean()}
+print(f&quot;legitimate URLs with either token: {(~phish &amp; (has_verify | has_id)).sum()}&quot;)
+print(f&quot;share with `verify`: {pair[&#x27;all&#x27;]:.3f} of all URLs, {pair[&#x27;all_with_id&#x27;]:.3f} of those with `id`&quot;)
+print(f&quot;within phishing URLs: {pair[&#x27;phish&#x27;]:.3f} of all, {pair[&#x27;phish_with_id&#x27;]:.3f} of those with `id`&quot;)</code></pre>
+<pre class="nbout">legitimate URLs with either token: 0
+share with `verify`: 0.026 of all URLs, 0.250 of those with `id`
+within phishing URLs: 0.278 of all, 0.250 of those with `id`
+</pre>
 <h2 id="3-which-n-grams-carry-the-weight">3. Which n-grams carry the weight?</h2>
 <p>For the character model trained on the first split, the largest positive coefficients point toward phishing and the largest negative ones toward legitimate URLs.</p>
 <pre class="nbcode"><code>tr, te = train_test_split(urls, test_size=0.3, stratify=urls[&quot;label&quot;], random_state=0)
@@ -254,26 +270,29 @@ share with a login, account or signin path: 100% of these ten, 28.8% of all legi
 at threshold 0.5 on this split: 0 false positives, 6 false negatives out of 167 phishing URLs
 </pre>
 <p>The legitimate URLs that come closest to an alert are pages with login, account or signin paths (the cell prints their share among these ten and among all legitimate test URLs), which the phishing templates also use. The phishing URLs that score lowest are those whose host looks ordinary, such as a host made of two common words, usually with no brand name anywhere in the URL, or a raw IP address. On this split, five of the six phishing URLs missed at 0.5 still score above every legitimate test URL, so a somewhat lower threshold would catch them without a false alert. Only the lowest-scoring one falls below a legitimate login page, and catching it would also produce a false alert on that page.</p>
-<h2 id="5-a-brand-the-model-has-not-seen">5. A brand the model has not seen</h2>
-<p>A detector meets new targets all the time. Here we drop from the training split every phishing URL that contains one brand name and test on the phishing URLs of the test split that contain it, together with all legitimate test URLs. Lookalike spellings such as <code>payp4l</code> do not contain the name and stay in the training data.</p>
+<h2 id="5-a-brand-missing-from-the-phishing-training-urls">5. A brand missing from the phishing training URLs</h2>
+<p>A detector meets new targets all the time. Here we drop from the training split every phishing URL that contains one brand name and test on the phishing URLs of the test split that contain it, together with all legitimate test URLs. Lookalike spellings such as <code>payp4l</code> do not contain the name and stay in the training data. So do the few legitimate URLs that contain the name, for example in a path such as <code>/partners/paypal</code> (the cell prints how many), so in training the name itself is evidence for a legitimate URL.</p>
 <pre class="nbcode"><code>brand = &quot;paypal&quot;
 mentions = urls[&quot;url&quot;].str.contains(brand)
 tr, te = train_test_split(urls, test_size=0.3, stratify=urls[&quot;label&quot;], random_state=0)
 tr_nb = tr[~(mentions.loc[tr.index] &amp; (tr[&quot;label&quot;] == 1))]
 te_brand = te[(te[&quot;label&quot;] == 0) | mentions.loc[te.index]]
+print(f&quot;legitimate training URLs that contain &#x27;{brand}&#x27;: {int((mentions.loc[tr_nb.index] &amp; (tr_nb[&#x27;label&#x27;] == 0)).sum())}&quot;)
 unseen = {}
 for name in [&quot;char TF-IDF + logistic regression&quot;, &quot;word counts + multinomial NB&quot;]:
     p = PIPES[name]().fit(tr_nb[&quot;url&quot;], tr_nb[&quot;label&quot;]).predict_proba(te_brand[&quot;url&quot;])[:, 1]
     y = te_brand[&quot;label&quot;].to_numpy()
     unseen[name] = dict(ap=average_precision_score(y, p), recall=float((p[y == 1] &gt;= 0.5).mean()), n=int(y.sum()))
     print(f&quot;{name:&lt;36} AP {unseen[name][&#x27;ap&#x27;]:.3f}, recall at 0.5 {unseen[name][&#x27;recall&#x27;]:.3f} on {unseen[name][&#x27;n&#x27;]} unseen-brand phishing URLs&quot;)</code></pre>
+<pre class="nbout">legitimate training URLs that contain &#x27;paypal&#x27;: 10
+</pre>
 <pre class="nbout">char TF-IDF + logistic regression    AP 1.000, recall at 0.5 1.000 on 8 unseen-brand phishing URLs
 word counts + multinomial NB         AP 1.000, recall at 0.5 1.000 on 8 unseen-brand phishing URLs
 </pre>
 <p>The test set contains only a few phishing URLs for the held-out brand (the cell prints how many), so this is a small test. The models score them well because the templates reuse the same hosting patterns and paths for every brand. Real campaigns change those patterns too, so this is an optimistic test.</p>
 <h2 id="try-this">Try this</h2>
 <ul>
-<li>Change <code>ngram_range</code> to <code>(1, 2)</code> for the character model. Which kinds of URL does it start to miss?</li>
+<li>Change <code>ngram_range</code> to <code>(1, 2)</code> for the character model. Does its mean recall change? Compare the URLs it misses with the list in section 4.</li>
 <li>Set <code>alpha=0.01</code> in the naive Bayes models. What happens to the scores of URLs that contain a token or n-gram seen in the training URLs of only one class? (Tokens and n-grams never seen in training are not in the vocabulary, so the vectorizer drops them and <code>alpha</code> does not affect them.)</li>
 <li>Hold out a different brand, for example <code>"dhl"</code>, and compare.</li>
 </ul>
@@ -293,6 +312,7 @@ for name, s in [(&quot;char TF-IDF + logistic regression&quot;, &quot;char_lr&qu
     results[f&quot;unseen_ap_{s}&quot;] = float(unseen[name][&quot;ap&quot;])
     results[f&quot;unseen_recall_{s}&quot;] = float(unseen[name][&quot;recall&quot;])
 results[&quot;unseen_n&quot;] = int(unseen[&quot;word counts + multinomial NB&quot;][&quot;n&quot;])
+results.update({f&quot;verify_{k}&quot;: float(v) for k, v in pair.items()})
 for k_, v in results.items():
     print(f&quot;{k_:&lt;24} {v}&quot;)
 
@@ -360,6 +380,10 @@ unseen_recall_char_lr    1.0
 unseen_ap_word_nb        1.0
 unseen_recall_word_nb    1.0
 unseen_n                 8
+verify_all               0.02597620244679068
+verify_all_with_id       0.25
+verify_phish             0.27827648114901254
+verify_phish_with_id     0.25
 </pre>
 
 <nav class="pager" aria-label="Course pages"><a href="../index.html">Contents</a>

@@ -21047,9 +21047,9 @@
   "lr_transposed_bilinear": 0.498025,
   "lr_transposed_nearest": 0.288421,
   "lr_transposed_transposed": 1.0,
-  "minutes_total": 0.4873330116271973,
+  "minutes_total": 0.5398760398228963,
   "n_test_real": 1000,
   "n_train_real": 3000
  },
- "seconds": 43.4
+ "seconds": 47.4
 }

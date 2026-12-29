@@ -1,10 +1,10 @@
 {
  "data": {
   "constrained_by_family": [
-   0.09859154929577464,
-   0.28,
-   0.12903225806451613,
-   0.03529411764705882
+   0.36619718309859156,
+   0.0,
+   0.3548387096774194,
+   0.5764705882352941
   ],
   "families": [
    "bruteforce",
@@ -13,18 +13,18 @@
    "scan"
   ],
   "moved_features": [
-   "srv_count",
-   "count",
    "same_srv_rate",
+   "count",
+   "srv_count",
    "dst_bytes",
-   "duration"
+   "packets"
   ],
   "moved_values": [
-   2.5046226978302,
-   2.187128782272339,
-   0.13989776372909546,
-   0.06490132212638855,
-   0.0
+   2.119199514389038,
+   2.0994644165039062,
+   0.9626286625862122,
+   0.04254569858312607,
+   1.150153138951282e-06
   ],
   "n_by_family": [
    71,
@@ -32,34 +32,38 @@
    31,
    85
   ],
-  "overall_constrained": 0.11814345991561181,
-  "overall_unconstrained": 0.8016877637130801,
+  "overall_constrained": 0.3628691983122363,
+  "overall_unconstrained": 0.8481012658227848,
   "unconstrained_by_family": [
    0.9577464788732394,
-   0.72,
+   0.92,
    1.0,
-   0.6470588235294118
+   0.6588235294117647
   ]
  },
  "results": {
-  "abl_no_budget": 0.5274261832237244,
-  "abl_no_direction": 0.1181434616446495,
+  "abl_no_budget": 0.7679324746131897,
+  "abl_no_direction": 0.49367088079452515,
   "budget": 3.0,
-  "con_evasion_bruteforce": 0.09859154929577464,
-  "con_evasion_dos": 0.28,
-  "con_evasion_exfil": 0.12903225806451613,
-  "con_evasion_scan": 0.03529411764705882,
-  "constrained_evasion": 0.11814345991561181,
+  "con_evasion_bruteforce": 0.36619718309859156,
+  "con_evasion_dos": 0.0,
+  "con_evasion_exfil": 0.3548387096774194,
+  "con_evasion_scan": 0.5764705882352941,
+  "constrained_evasion": 0.3628691983122363,
   "eps_unconstrained": 1.5,
-  "evasion_ratio": 6.785714285714286,
+  "evasion_ratio": 2.337209302325581,
+  "n_constrained_evaded": 86,
   "n_detected_attacks": 237,
+  "n_sign_evaded": 11,
   "precision": 0.3969849246231156,
   "recall": 0.5486111111111112,
+  "sign_evasion": 0.046413502109704644,
+  "step_cost_src_bytes": 375.1672058105469,
   "unc_evasion_bruteforce": 0.9577464788732394,
-  "unc_evasion_dos": 0.72,
+  "unc_evasion_dos": 0.92,
   "unc_evasion_exfil": 1.0,
-  "unc_evasion_scan": 0.6470588235294118,
-  "unconstrained_evasion": 0.8016877637130801
+  "unc_evasion_scan": 0.6588235294117647,
+  "unconstrained_evasion": 0.8481012658227848
  },
- "seconds": 6.3
+ "seconds": 47.6
 }

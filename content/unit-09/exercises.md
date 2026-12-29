@@ -98,7 +98,7 @@ V &= \mathbb{E}_{x \sim p_{\mathrm{data}}}[\log \tfrac12] \\
 
 which is the global minimum identified by [+@goodfellow2014].
 
-(b) At that optimum, no function of the image can tell generated samples from training data better than chance, because the two distributions are identical. Real generators do not reach it, which is why detectors work at all, but the better a generator matches the data distribution, the less there is for any detector to find. Detection based on generator artifacts is a race against generator quality, and controls that do not depend on the content (Lesson 9.3) do not have this weakness.
+(b) At that optimum, no function of the image can tell generated samples from training data better than chance, because the two distributions are identical. This holds for the optimal discriminator. A trained one that outputs 1/2 everywhere proves less, because it may simply be too weak. Real generators do not reach it, which is why detectors work at all, but the better a generator matches the data distribution, the less there is for any detector to find. Detection based on generator artifacts is a race against generator quality, and controls that do not depend on the content (Lesson 9.3) do not have this weakness.
 :::
 
 ## Exercise 6. Training with compression in Lab 9

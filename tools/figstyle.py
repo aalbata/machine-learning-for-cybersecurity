@@ -5,6 +5,7 @@ Import this module before plotting:
     from figstyle import COLORS, save
 """
 
+import io
 from pathlib import Path
 
 import matplotlib
@@ -59,6 +60,8 @@ WIDTH = 6.8  # inches; figures are displayed at the width of the text column
 def save(fig, name):
     """Write figures/<name>.svg with fixed metadata, so rebuilding gives identical files."""
     FIGURES.mkdir(exist_ok=True)
-    fig.savefig(FIGURES / f"{name}.svg", format="svg", metadata={"Date": None, "Creator": "Matplotlib"})
+    svg = io.StringIO()
+    fig.savefig(svg, format="svg", metadata={"Date": None, "Creator": "Matplotlib"})
+    (FIGURES / f"{name}.svg").write_text(svg.getvalue(), encoding="utf-8", newline="\n")
     plt.close(fig)
     print("wrote", f"figures/{name}.svg")

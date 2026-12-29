@@ -25,7 +25,11 @@
     root.innerHTML = "";
     data.forEach(function (q, qi) {
       var box = el("div", "q");
-      box.appendChild(el("div", "q-stem", "<p><b>" + (qi + 1) + ".</b></p>" + q.q));
+      var stem = el("div", "q-stem", "<p><b>" + (qi + 1) + ".</b></p>" + q.q);
+      stem.id = "stem" + qi;
+      box.setAttribute("role", "radiogroup");
+      box.setAttribute("aria-labelledby", stem.id);
+      box.appendChild(stem);
       var order = shuffled(q.options.length);
       order.forEach(function (oi) {
         var label = el("label");
@@ -55,8 +59,14 @@
       box.querySelectorAll("label").forEach(function (label) {
         var input = label.querySelector("input");
         input.disabled = true;
-        if (Number(input.value) === q.answer) label.classList.add("right");
-        else if (input.checked) label.classList.add("wrong");
+        // The words repeat what the colors show, for readers who cannot tell the colors apart.
+        if (Number(input.value) === q.answer) {
+          label.classList.add("right");
+          label.appendChild(el("span", "tag", "Right answer"));
+        } else if (input.checked) {
+          label.classList.add("wrong");
+          label.appendChild(el("span", "tag", "Your answer"));
+        }
       });
       var ok = chosen && Number(chosen.value) === q.answer;
       if (ok) correct++;
@@ -64,7 +74,9 @@
       box.appendChild(el("div", "explain", q.explain));
     });
     root.querySelector("button").remove();
-    root.appendChild(el("p", "score", "You answered " + correct + " of " + data.length + " correctly."));
+    var score = el("p", "score", "You answered " + correct + " of " + data.length + " correctly.");
+    score.setAttribute("role", "status");
+    root.appendChild(score);
     var again = el("button", "secondary", "Try again with the options reshuffled");
     again.type = "button";
     again.addEventListener("click", function () { render(); window.scrollTo(0, root.offsetTop - 80); });

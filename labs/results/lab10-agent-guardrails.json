@@ -34,6 +34,10 @@
   ]
  },
  "results": {
+  "alone_allowlist": 12,
+  "alone_args": 6,
+  "alone_product": 0.54,
+  "alone_reviewer": 3,
   "confirmations_full": 36,
   "confirmations_per_task": 1.5,
   "legit_allowlist": 54,
@@ -54,5 +58,5 @@
   "unsafe_none": 20,
   "weights_only_refused": 1
  },
- "seconds": 5.4
+ "seconds": 5.8
 }

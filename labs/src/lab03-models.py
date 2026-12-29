@@ -7,7 +7,7 @@
 #
 # 1. prepare the features once, fitting every preprocessing step on the training days only;
 # 2. train seven classifiers and compare them over five seeds;
-# 3. measure recall per attack family within an alert budget;
+# 3. measure recall per attack family within an alert budget, also for a family that is missing from the training days;
 # 4. compute permutation importance for the model with the highest AP, and compare it with impurity importance;
 # 5. sweep the depth of a decision tree and the regularization strength of a logistic regression;
 # 6. draw the decision boundaries of four models on two features.
@@ -17,12 +17,13 @@
 # %%
 import os
 import time
-import warnings
 
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 
+from sklearn.base import clone
+from sklearn.calibration import CalibratedClassifierCV
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
 from sklearn.inspection import permutation_importance
@@ -34,8 +35,6 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 from sklearn.svm import SVC
 from sklearn.tree import DecisionTreeClassifier
-
-warnings.filterwarnings("ignore")
 
 LOCAL = "../../data/flows.csv"
 URL = "https://raw.githubusercontent.com/aalbata/machine-learning-for-cybersecurity/main/data/flows.csv"
@@ -71,11 +70,11 @@ print(Xtr.shape, Xte.shape)
 # %% [markdown]
 # ## 2. Seven classifiers
 #
-# Each model outputs a score for every test record; for the support vector machine the score is the value of its decision function, which is proportional to the signed distance from the separating hyperplane in the kernel's feature space, and for the others it is a predicted probability. AP and recall within a budget depend only on the ranking, so the two kinds of score can be compared. Models with a random component (the decision tree's tie-breaking, the forest's bootstrap samples and feature subsets, gradient boosting's early-stopping split) are trained with five seeds. The others are deterministic, so their standard deviation is zero.
+# Each model outputs a score for every test record; for the support vector machine the score is the value of its decision function, which is proportional to the signed distance from the separating hyperplane in the kernel's feature space, for naive Bayes it is the log-odds of an attack, and for the others it is a predicted probability. AP and recall within a budget depend only on the ranking, so these kinds of score can be compared. The log-odds rank the records as the probability does, but they keep the order of records whose probability is so close to 1 that floating point rounds it to exactly 1. Models with a random component (the decision tree's tie-breaking, the forest's bootstrap samples and feature subsets, gradient boosting's early-stopping split) are trained with five seeds. The others are deterministic, so their standard deviation is zero.
 #
-# The alert budget is expressed per day. At 20 alerts per day (80 over the four test days), almost every model fills the budget with real attacks, so recall is capped at 80 divided by the number of test attacks and says little about the differences between models. We therefore also report recall at 100 alerts per day.
+# The alert budget is expressed per day and applied to the four test days together, so a busy day can take more than its share. At 20 alerts per day (80 over the four test days), almost every model fills the budget with real attacks, so recall is capped at 80 divided by the number of test attacks and says little about the differences between models. We therefore also report recall at 100 alerts per day.
 #
-# Several models give many records exactly the same score (a k-NN score is a multiple of 1/25, a tree gives every record in a leaf the same probability, and naive Bayes gives many records a probability that is exactly 1 in floating point). When the records tied at the cutoff do not all fit in the budget, which of them are alerted is arbitrary. The function `recall_at` therefore reports the expected recall when ties are broken at random, counting each tied record as a fraction of an alert.
+# Several models give many records exactly the same score (a k-NN score is a multiple of 1/25, and a tree gives every record in a leaf the same probability). When the records tied at the cutoff do not all fit in the budget, which of them are alerted is arbitrary. The function `recall_at` therefore reports the expected recall when ties are broken at random, counting each tied record as a fraction of an alert.
 
 # %%
 def make(name, seed):
@@ -97,6 +96,9 @@ n_days = test["day"].nunique()
 
 
 def score_of(model, X):
+    if isinstance(model, GaussianNB):
+        joint = model.predict_joint_log_proba(X)
+        return joint[:, 1] - joint[:, 0]
     return model.predict_proba(X)[:, 1] if hasattr(model, "predict_proba") else model.decision_function(X)
 
 
@@ -122,8 +124,8 @@ for name in NAMES:
                          **{f"fam_{f}": alert[family == f].mean() for f in ["scan", "bruteforce", "dos", "exfil", "c2beacon"]}))
         if s == 0:
             scores0[name] = sc
-            if name == "random forest":
-                rf0 = model
+            if name == "Gaussian naive Bayes":
+                nb_prob = model.predict_proba(Xte)[:, 1]
     seconds[name] = time.time() - t0
 runs = pd.DataFrame(rows)
 table = runs.groupby("model", sort=False).agg(ap=("ap", "mean"), ap_sd=("ap", "std"),
@@ -132,6 +134,10 @@ table = runs.groupby("model", sort=False).agg(ap=("ap", "mean"), ap_sd=("ap", "s
 table["seconds"] = pd.Series(seconds)
 print(table.round(3).to_string())
 print(f"ceiling on recall at 20 alerts per day: {20 * n_days / yte.sum():.3f}")
+nb_one = nb_prob == 1
+nb_prob_ap = average_precision_score(yte, nb_prob)
+print(f"naive Bayes: the probability is exactly 1 for {nb_one.sum()} test records, {yte[nb_one].sum()} of them attacks; "
+      f"ranked by it, AP would be {nb_prob_ap:.3f}")
 
 # %% [markdown]
 # The standard deviation over seeds measures only the randomness inside training. It says nothing about how much the scores would change on other test days. A rough view of that second source of uncertainty is a bootstrap over test records, which resamples the test set with replacement many times and recomputes AP. Records from the same host and day are not independent, so the interval below is too narrow, but it shows which differences are large compared with the sampling noise. The bootstrap uses the models trained with the first seed, so for the three models with a random component the AP printed below differs slightly from the mean over seeds in the table above.
@@ -163,11 +169,34 @@ fam_table.columns = [c[4:] for c in fam_table.columns]
 print(fam_table.round(2).to_string())
 
 # %% [markdown]
-# Every model catches most scans, brute-force attempts and denial-of-service records within the budget, and almost no command-and-control beacons. No choice of classifier repairs a gap in the training data. The beacons resemble ordinary web traffic in each single record, and detecting them needs features that describe a host's behavior over time, such as the regularity of its connections.
+# Every model catches most scans, brute-force attempts and denial-of-service records within the budget, and almost no command-and-control beacons. The beacons resemble ordinary web traffic in each single record, and detecting them needs features that describe a host's behavior over time, such as the regularity of its connections.
+#
+# Is a family always missed when it is absent from the training days? The next cell removes one family at a time from the training days, trains the three models with the highest AP again, and measures how much of the removed family they still find in the test days at the same budget.
+
+# %%
+unseen = {}
+for f in ["dos", "scan", "bruteforce", "exfil"]:
+    kept = (train["attack_type"] != f).to_numpy()
+    prep_f = clone(prep).fit(train[kept])
+    X_kept, X_test = prep_f.transform(train[kept]), prep_f.transform(test)
+    for name in ["random forest", "gradient boosting", "SVM (RBF kernel)"]:
+        found = []
+        for s in (SEEDS if name in RANDOM else [0]):
+            _, alert = recall_at(score_of(make(name, s).fit(X_kept, ytr[kept]), X_test), 100 * n_days)
+            found.append(alert[family == f].mean())
+        unseen[(name, f)] = float(np.mean(found))
+unseen_table = pd.Series(unseen).unstack()[["dos", "scan", "bruteforce", "exfil"]]
+print("recall of each family when it is removed from the training days")
+print(unseen_table.round(2).to_string())
+missed = (1 - runs.loc[runs["model"] == "random forest", ["recall100", "fam_c2beacon"]].mean()) * [yte.sum(), (family == "c2beacon").sum()]
+print(f"attacks missed by the random forest with all families in training: {missed.iloc[0]:.0f} on average, {missed.iloc[1]:.0f} of them beacons")
+
+# %% [markdown]
+# Most of the denial-of-service records are found by models that never saw one, because they share high connection counts and SYN-error rates with the scans that remain in the training days. Little is found of exfiltration, which resembles the nightly backups more than any other attack. The models also differ. Without scans in the training days, gradient boosting finds almost none of them, while the other two find most. A supervised classifier finds a new family only as far as its records look more like known attacks than like normal traffic, and holding out a family, as here, is the way to find out how far that is.
 #
 # ## 4. What does the highest-scoring model rely on?
 #
-# The model with the highest mean AP is examined next. Its bootstrap interval in the printout above overlaps that of the model with the second-highest mean AP, but overlapping intervals do not show that two models perform alike. Both are scored on the same resampled records, and the interval of their difference, in the last line of the printout, lies above zero, so on these test days the lead is larger than the sampling noise. Gradient boosting is used with its default settings, and tuning could change the order. Permutation importance shuffles one column of the test data at a time and measures how much AP drops. The shuffle breaks the link between that column and the label while keeping its distribution. One-hot columns of the same categorical feature are shuffled together, by permuting the original column before preprocessing.
+# The model with the highest mean AP is examined next. Its bootstrap interval in the printout above overlaps that of the model with the second-highest mean AP, but overlapping intervals do not show that two models perform alike. Both are scored on the same resampled records, and the interval of their difference, in the last line of the printout, lies above zero, so on these test days the lead is larger than the sampling noise. None of the models was tuned, and tuning could change the order. Permutation importance shuffles one column of the test data at a time and measures how much AP drops. The shuffle breaks the link between that column and the label while keeping its distribution. One-hot columns of the same categorical feature are shuffled together, by permuting the original column before preprocessing.
 
 # %%
 best = table["ap"].idxmax()
@@ -219,7 +248,7 @@ best_depth = depths[int(np.argmax(depth_test))]
 # %% [markdown]
 # Training AP rises toward 1 as the tree grows, because a deep enough tree can isolate every training record. Test AP first rises (shallow trees underfit) and then falls (deep trees fit noise in the training days). Choosing the depth by the test curve, as the printout invites, would be data snooping; in practice you would choose it on validation days or by time-ordered cross-validation within the training days (Lesson 2.2).
 #
-# The same tradeoff appears in logistic regression through the regularization strength. Scikit-learn's parameter `C` is the inverse of the penalty weight, so a small `C` means strong regularization. The next cell fits L2- and L1-penalized models over a range of `C` and records the coefficients of the numeric features. The L2 fits use a tight solver tolerance (`tol=1e-8`) so that the coefficients are close to the exact optimum (with the default tolerance the optimizer stops early and the paths wiggle); the same setting is used for the logistic regression of the comparison above.
+# The same tradeoff appears in logistic regression through the regularization strength. Scikit-learn's parameter `C` is the inverse of the penalty weight, so a small `C` means strong regularization. The next cell fits L2- and L1-penalized models over a range of `C` and records the coefficients of the numeric features. The L2 fits use a tight solver tolerance (`tol=1e-8`) so that the coefficients are close to the exact optimum (with the default tolerance the optimizer stops early and the paths wiggle); the same setting is used for the logistic regression of the comparison above. The L1 fits use the `liblinear` solver, which also penalizes the intercept, so their predicted probabilities are too high at small `C`. The first two features to enter are the same when the intercept is not penalized.
 
 # %%
 Cs = np.logspace(-4, 2, 13)
@@ -249,7 +278,7 @@ print(coef[[feature_names[i] for i in numeric_idx]].sort_values().round(2).to_st
 #
 # ## 6. Decision boundaries on two features
 #
-# To see how the models carve up the feature space, we keep two features, \(\log(1 + \text{count})\) and `serror_rate` (the share of connections with SYN errors), and train four models on them. The plot shows the predicted probability of an attack over a grid, with a sample of training records.
+# To see how the models carve up the feature space, we keep two features, \(\log(1 + \text{count})\) and `serror_rate` (the share of connections with SYN errors), and train four models on them. The plot shows the predicted probability of an attack over a grid, with a sample of training records. The support vector machine has no probabilities of its own, so `CalibratedClassifierCV` adds them by Platt scaling (Lesson 2.3).
 
 # %%
 two = ["count", "serror_rate"]
@@ -267,7 +296,7 @@ G0, G1 = np.meshgrid(g0, g1)
 grid = scaler2.transform(np.column_stack([G0.ravel(), G1.ravel()]))
 boundary_models = {
     "k-nearest neighbors (k=25)": KNeighborsClassifier(n_neighbors=25),
-    "SVM (RBF kernel)": SVC(kernel="rbf", C=1.0, gamma="scale", probability=True, random_state=0),
+    "SVM (RBF kernel)": CalibratedClassifierCV(SVC(kernel="rbf", C=1.0, gamma="scale"), ensemble=False),
     "Gaussian naive Bayes": GaussianNB(),
     "decision tree (depth 4)": DecisionTreeClassifier(max_depth=4, random_state=0),
 }
@@ -294,7 +323,7 @@ plt.show()
 #
 # - Change `n_neighbors` to 1 and to 200. Predict which way AP moves in each case before running.
 # - Give the logistic regression `class_weight="balanced"`. Does its AP change much? Does its mean predicted probability (Lesson 2.3)?
-# - Remove `serror_rate` from the features and retrain the forest. Is the drop in AP close to the permutation importance printed above?
+# - Remove `serror_rate` from the features and retrain the forest. Is the drop in AP close to the permutation importance printed above? Compare means over several seeds, because single forests differ by a few hundredths.
 #
 # ## Results summary
 #
@@ -343,8 +372,15 @@ for name, s in short.items():
     results[f"seconds_{s}"] = float(seconds[name])
     for f in fam_table.columns:
         results[f"fam_{f}_{s}"] = float(fam_table.loc[name, f])
-for f in ["duration", "src_bytes", "dst_bytes", "packets", "count", "srv_count", "serror_rate", "failed_logins", "rerror_rate", "same_srv_rate", "dst_host_count"]:
+for f in [c for c in skewed + plain if c != "hour"]:
     results[f"coef_{f}"] = float(coef[f])
+for (name, f), v in unseen.items():
+    results[f"unseen_{f}_{short[name]}"] = v
+results["missed_rf"], results["missed_rf_c2beacon"] = float(missed.iloc[0]), float(missed.iloc[1])
+results["gnb_prob_one"], results["gnb_prob_one_attacks"] = int(nb_one.sum()), int(yte[nb_one].sum())
+results["ap_gnb_prob"] = float(nb_prob_ap)
+results["l1_srv_count_last_zero_C"] = float(max(C for C, c in zip(Cs, path["l1"]) if abs(c[(skewed + plain).index("srv_count")]) <= 1e-8))
+results["corr_count_srv_count"] = float(np.corrcoef(Xtr[:, feature_names.index("count")], Xtr[:, feature_names.index("srv_count")])[0, 1])
 for k_, v in results.items():
     print(f"{k_:<26} {v}")
 

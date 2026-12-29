@@ -43,7 +43,7 @@ For a security model, the testing stage should cover at least the points in the 
 | Calibration | Whether scores mean the same thing across groups and over time | Lesson 2.3; Lab 11 |
 | Robustness | Behavior under evasion, poisoning and, for language-model components, injection, with adaptive attacks | Units 7, 8 and 10 |
 | Drift monitoring | Which rates are tracked after deployment, with what limits, and who is alerted | This lesson |
-| Incident response | Who can change the threshold, retrain or roll back, and how affected people are informed | Lesson 11.1 (Govern and Manage) |
+| Incident response | Who can change the threshold, retrain or roll back, and how affected people are informed | This lesson |
 
 [[fig:u11-calibration-sites]] shows one of these checks from Lab 11. At both sites most points lie above the diagonal, so the detector's scores understate the risk, and in the four lowest bins (scores below 0.4) site B's points lie further above it than site A's. The gap matters most in the lowest score bin, which holds almost all connections. Attacks that the detector misses receive low scores, and because attacks make up a larger share of site B's connections, the missed ones make up a larger share of its lowest bin.
 
@@ -61,15 +61,28 @@ Documentation describes a system at one moment. Traffic, attackers and the organ
 \mathrm{UCL} = p_0 + 3\sqrt{\frac{p_0(1 - p_0)}{n}} \label{eq:ucl}
 \]
 
-in most weeks if nothing has changed. With \(p_0 = 0.002\) and \(n = 7{,}000\), the standard deviation is \(0.000534\) and the limit is \(0.0036\), so a week with 14 false alerts is typical and a week with more than 25 calls for a review. The same construction applies to the true positive rate on attacks confirmed by investigation, with \(p_0\) the approved true positive rate, \(n\) the number of attacks confirmed in the week, and the lower limit \(p_0 - 3\sqrt{p_0(1-p_0)/n}\) in place of the upper one, because a fall in that rate is what signals a problem. It applies likewise to each site or group separately, which is how the gap measured in an audit is kept from widening unnoticed.
+in most weeks if nothing has changed. With \(p_0 = 0.002\) and \(n = 7{,}000\), the standard deviation is \(0.000534\) and the limit is \(0.0036\), so a week with 14 false alerts is typical and a week with more than 25 calls for a review. The limit assumes that false alerts are independent and that \(p_0\) is known. Alerts often arrive in bursts from one host (Lesson 1.3), and \(p_0\) is itself an estimate, so a real chart signals more often than the binomial model suggests. When past weeks are available, take the spread from them.
+
+The true positive rate is harder to follow. Attacks that analysts confirm by investigating alerts are all attacks that the detector caught, so a rate computed on them is always 1, whatever the detector misses. Estimate the rate on attacks found in another way, such as incident reports, red-team exercises or a random sample of connections that raised no alert. With \(n\) the number of attacks found that way and \(p_0\) the rate measured in the same way at approval, the lower limit \(p_0 - 3\sqrt{p_0(1-p_0)/n}\) takes the place of the upper one, because a fall in this rate is what signals a problem. Both charts can be kept for each site or group, which is how the gap measured in an audit is kept from widening unnoticed.
 
 ::: note Check your understanding
 Why does Lab 11 show that a fairness audit cannot be a one-time event? Explain the mechanism as well as the result.
 :::
 
 ::: answer
-Per-site thresholds that equalized the false positive rate on the training days stopped equalizing it on the test days, because the benign traffic that determined the thresholds changed. The authorized vulnerability scanner ran at site A on two training days and produced {{res:lab11-fairness-audit.train_fa_A_prosp_scanner}} of the {{res:lab11-fairness-audit.train_fa_A_prosp}} false alerts at site A's threshold in that period, so site A's threshold was set high. The scanner did not run during the test days, and site A's false positive rate fell well below site B's. A false positive rate depends only on the scores of normal connections, so the new attack family of the test days played no part in this. Any equalized quantity is a property of thresholds and data together, so when the data distribution shifts, the property has to be measured again. Monitoring per-group rates with limits such as equation \eqref{eq:ucl} turns that into a routine check.
+Per-site thresholds that equalized the false positive rate on the training days stopped equalizing it on the test days, because the benign traffic that determined the thresholds changed. The authorized vulnerability scanner ran at site A on two training days and produced {{res:lab11-fairness-audit.train_fa_A_prosp_scanner}} of the {{res:lab11-fairness-audit.train_fa_A_prosp}} false alerts at site A's threshold in that period, so site A's threshold was set high. The scanner did not run during the test days, and site A's false positive rate fell well below site B's. A false positive rate depends only on the scores of normal connections, so the new attack family of the test days played no part in this. In this case the remedy is to leave the scanner's records out before the thresholds are chosen, as Lesson 11.2 shows, but not every cause is known in advance. Any equalized quantity is a property of thresholds and data together, so when the data distribution shifts, the property has to be measured again. Monitoring per-group rates with limits such as equation \eqref{eq:ucl} turns that into a routine check.
 :::
+
+## When something goes wrong
+
+An incident plan is written before deployment and answers four questions.
+
+- Who may change the threshold, switch the detector from blocking to alerting only, or return to the previous version, and how fast?
+- Which earlier model and threshold are kept ready for that step?
+- Which records are stored for each decision? They include at least the score, the threshold and the version of the model.
+- How are the people affected told, and how can they contest a decision such as a locked account?
+
+The AI RMF places these points in its Manage function, which asks for appeal and override, incident response, recovery and change management after deployment [@tabassi2023].
 
 ## What the lab shows
 

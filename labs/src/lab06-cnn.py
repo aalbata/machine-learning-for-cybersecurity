@@ -295,7 +295,7 @@ plt.show()
 # ## Try this
 #
 # - Replace the frozen features with the raw pixels (flatten the 32 by 32 by 3 image) and train logistic regression on those; compare the accuracy.
-# - Unfreeze the last ResNet block and fine-tune it on the 1000-image subset; does accuracy improve enough to justify the extra computation?
+# - Unfreeze the last ResNet block and fine-tune it on the 1000-image subset. `train_cnn` calls `model.train()`, which also puts the batch normalization layers of the frozen blocks in training mode and changes their output, so keep those blocks in evaluation mode. Does accuracy improve enough to justify the extra computation?
 # - Increase the from-scratch CNN to three convolutional layers and see whether it closes the gap at 1000 images.
 #
 # ## Results summary

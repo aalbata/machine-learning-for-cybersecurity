@@ -278,7 +278,7 @@ def flows_evasion():
     ax.set_ylabel("Evasion rate (share of detected attacks)")
     ax.set_xlabel("Attack family")
     ax.set_ylim(0, 1.32)
-    ax.legend(loc="upper center", ncol=2, frameon=False)
+    ax.legend(loc="upper center", ncol=2, frameon=False, fontsize=8)
     save(fig, "u07-flows-evasion")
 
 

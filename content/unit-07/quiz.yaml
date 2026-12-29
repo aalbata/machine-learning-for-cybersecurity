@@ -28,7 +28,7 @@
 - q: "How does PGD differ from simply applying FGSM several times?"
   options:
     - "It is exactly FGSM repeated with the same step as the budget"
-    - "It starts at a random point in the epsilon-ball and projects each step back onto the feasible set, performing constrained gradient ascent"
+    - "It takes small steps and projects each one back onto the feasible set"
     - "It minimizes the perturbation size rather than maximizing the loss"
     - "It uses the gradient with respect to the parameters instead of the input"
   answer: 1
@@ -54,10 +54,10 @@
 
 - q: "An evaluation finds that accuracy under attack stays near 45% even at a very large in-range budget. According to the sanity checks of Lesson 7.3, what is the right conclusion?"
   options:
-    - "The model is genuinely robust, since accuracy did not reach zero"
+    - "The model is genuinely robust, because accuracy under a very strong attack did not reach zero"
     - "Suspect the evaluation, because a strong in-range attack should drive accuracy toward zero"
-    - "The budget was too large to be meaningful and should be reduced"
-    - "Robust accuracy and clean accuracy must be equal"
+    - "The budget was too large to be meaningful, so it should be reduced until accuracy recovers"
+    - "Nothing is wrong, because robust accuracy and clean accuracy must be equal at large budgets"
   answer: 1
   explain: "At a large enough in-range budget a correct attack can turn inputs into something the model cannot classify, so accuracy should fall toward zero. A plateau well above zero is a sign the attack is failing, often from gradient masking, not that the model is robust. Reducing the budget would only hide the warning sign, since the sanity check deliberately uses a large in-range budget. The rule is a diagnostic, not a claim that any model breaks under any large perturbation."
 
@@ -72,10 +72,10 @@
 
 - q: "Why does the image notion of an imperceptible perturbation not transfer to evading a malware detector?"
   options:
-    - "Because the real constraint on a malware sample is functional, since it must still run and perform its behavior, whatever it looks like"
-    - "Because malware files are too large to perturb"
-    - "Because malware detectors do not use gradients"
-    - "Because any perturbation to a malware file is always visible"
+    - "Because the real constraint is that the modified sample must still work"
+    - "Because malware files are too large to perturb within a norm budget"
+    - "Because malware detectors do not use gradients that an attack could follow"
+    - "Because any perturbation to a malware file is always visible to an analyst"
   answer: 0
   explain: "A malware file is not viewed, so there is nothing to keep imperceptible; the binding constraint is that the modified file still functions as malware. This is the problem-space setting formalized by Pierazzi et al. (2020), in which features change only as a side effect of transformations that preserve behavior; Grosse et al. (2017) respected the same functional constraint by adding only manifest features that do not interfere with the application's functionality. Calling such perturbations invisible misstates the constraint."
 
@@ -86,4 +86,4 @@
     - "AI Model Access"
     - "Defense Evasion"
   answer: 3
-  explain: "Evade AI Model achieves Defense Evasion (along with Initial Access and Impact) in this release; it is not an Execution technique. AI Model Access is the tactic for gaining the access needed to craft and test the attack, and Reconnaissance is an earlier stage."
+  explain: "Evade AI Model achieves Defense Evasion (along with Initial Access and Impact) in this release; it is not an Execution technique. AI Model Access is the tactic for gaining the access needed to craft and test the attack, and Reconnaissance is an earlier stage. Release 2026.12 renamed this tactic Stealth and kept its identifier, AML.TA0007."

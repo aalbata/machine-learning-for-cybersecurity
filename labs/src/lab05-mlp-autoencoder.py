@@ -10,7 +10,7 @@
 # 3. compare plain SGD, SGD with momentum and Adam on the same network;
 # 4. weight the loss for class imbalance and see what changes;
 # 5. provoke overfitting with a large network on a small training subset, and apply early stopping, weight decay and dropout;
-# 6. train an autoencoder on normal records, compare its reconstruction error with PCA and an isolation forest, and set a threshold from an alert budget.
+# 6. train an autoencoder on normal records, compare it with PCA, an isolation forest and the local outlier factor, see why reconstruction error cannot choose its code size, and set a threshold from an alert budget.
 #
 # The data is synthetic (see `data/make_dataset.py` and Lesson 1.3).
 
@@ -29,6 +29,7 @@ from sklearn.decomposition import PCA
 from sklearn.ensemble import IsolationForest
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score
+from sklearn.neighbors import LocalOutlierFactor
 from sklearn.preprocessing import StandardScaler
 
 warnings.filterwarnings("ignore")
@@ -157,12 +158,18 @@ plt.show()
 # %%
 test_types = flows.loc[test_m, "attack_type"].to_numpy()
 order = np.argsort(-logits_mlp, kind="stable")
-top100 = np.zeros(len(order), bool)
-top100[order[:100]] = True
-mlp_family_recall = {f: float(top100[test_types == f].mean()) for f in sorted(set(test_types) - {"normal"})}
-print("recall per family among the 100 highest-scored test records:", {k: round(v, 2) for k, v in mlp_family_recall.items()})
+mlp_top = {}
+for n_top in (100, 400):
+    top = np.zeros(len(order), bool)
+    top[order[:n_top]] = True
+    recall = {f: float(top[test_types == f].mean()) for f in sorted(set(test_types) - {"normal"})}
+    mlp_top[n_top] = {"precision": float(y_test[top].mean()), "recall": recall}
+    print(f"{n_top} highest-scored test records: precision {mlp_top[n_top]['precision']:.2f}, recall per family",
+          {k: round(v, 2) for k, v in recall.items()})
 
 # %% [markdown]
+# The first 100 places are all taken by attacks, so a family with a recall of 0 there may only be ranked behind the others. The 400 highest scores, nearly as many as there are attacks in the test period, show which families the network finds at all.
+#
 # ## 3. Optimizers
 #
 # The same network, from the same initial weights as the MLP above, is trained with two further optimizers for 30 epochs. The Adam run is the MLP of section 2. The learning rates are common starting points, not tuned values.
@@ -246,6 +253,35 @@ plt.show()
 # %% [markdown]
 # Without regularization the training loss falls toward zero while the validation loss reaches a minimum early and then rises, because the network is memorizing its 600 records. Early stopping keeps the weights from the epoch of lowest validation loss. Weight decay and dropout change the shape of the validation curve; read the printed numbers to see by how much, and notice that a lower validation loss does not always mean a higher test AP. Cross-entropy also measures how confident the scores are, while AP depends only on their order.
 #
+# These AP values come from one training subset with a small number of attacks (printed above), so a difference of a few hundredths may be chance. The next cell repeats the experiment ten times. Each repeat draws a new subset of 600 records and new starting weights, and trains all three variants on it.
+
+# %%
+REPEATS = 10
+rep = {name: {"best": [], "last": [], "rise": []} for name in variants}
+for r in range(1, REPEATS + 1):
+    pick = np.random.default_rng(r).choice(len(X_fit), 600, replace=False)
+    for name, cfg in variants.items():
+        torch.manual_seed(r)
+        net = make_mlp(256, dropout=cfg.get("dropout", 0.0))
+        opt = torch.optim.Adam(net.parameters(), lr=1e-3, weight_decay=cfg.get("wd", 0.0))
+        h, best = train(net, X_fit[pick], y_fit[pick], BIG_EPOCHS, len(pick), opt)
+        rep[name]["last"].append(test_ap(net)[0])
+        net.load_state_dict(best[1])
+        rep[name]["best"].append(test_ap(net)[0])
+        rep[name]["rise"].append(h["val"][-1] / best[0] - 1)
+rep = {name: {k: np.array(v) for k, v in d.items()} for name, d in rep.items()}
+for name, d in rep.items():
+    print(f"{name:<18} early-stopped test AP {d['best'].mean():.3f} (standard deviation {d['best'].std(ddof=1):.3f}), "
+          f"final {d['last'].mean():.3f}; the validation loss ends {d['rise'].mean():.0%} above its minimum on average")
+none_ = rep["no regularization"]
+final_wins = int((none_["last"] > none_["best"]).sum())
+worse_than_none = {name: int((d["best"] < none_["best"]).sum()) for name, d in rep.items() if name != "no regularization"}
+print(f"without regularization the final weights rank better than the early-stopped ones in {final_wins} of {REPEATS} repeats")
+print(f"repeats in which a variant ranks worse than no regularization: {worse_than_none}")
+
+# %% [markdown]
+# Compare the differences between the variants with the standard deviations. The late rise of the validation loss returns in every repeat without regularization. Which of the differences in AP do?
+#
 # ## 6. An autoencoder trained on normal traffic
 #
 # The autoencoder sees the eleven numeric features of Lab 4 (no one-hot columns, no hour), standardized with statistics of the normal fitting records. It compresses each record to 3 numbers and reconstructs it; the anomaly score of a record is its squared reconstruction error. It is trained only on normal records from days 0 to 7, and its validation loss is measured on normal records from days 8 and 9.
@@ -297,7 +333,7 @@ ap_ae = average_precision_score(y_test, score_ae)
 print(f"autoencoder: validation MSE per feature {hist_ae['val'][-1]:.4f}, test AP {ap_ae:.3f}")
 
 # %% [markdown]
-# For comparison, PCA with 3 components fitted to the same records gives a linear reconstruction, and an isolation forest is trained on the same records with the same features.
+# For comparison, PCA with 3 components fitted to the same records gives a linear reconstruction, and an isolation forest and the local outlier factor (LOF) of Lab 4 are trained on the same records with the same features.
 
 # %%
 pca3 = PCA(n_components=CODE).fit(A_fit)
@@ -311,10 +347,39 @@ ap_iso = average_precision_score(y_test, score_iso)
 pca_val_mse = float(pca_error(A_val).mean() / A_val.shape[1])
 print(f"PCA (3 components): validation MSE per feature {pca_val_mse:.4f}, test AP {ap_pca:.3f}")
 print(f"isolation forest: test AP {ap_iso:.3f}")
+lof = LocalOutlierFactor(n_neighbors=20, novelty=True).fit(A_fit)
+ap_lof = average_precision_score(y_test, -lof.score_samples(A_test))
+print(f"local outlier factor: test AP {ap_lof:.3f}")
 print(f"base rate in the test period: {y_test.mean():.3f}")
 
 # %% [markdown]
 # The nonlinear autoencoder reconstructs normal validation records with a smaller error than PCA. Whether that makes it a better detector is a separate question, which the AP values answer for this data.
+#
+# The code size of 3 was set by hand. Can the validation days choose it? The next cell trains the autoencoder with four code sizes, three runs each, and prints two possible criteria. One is the reconstruction error of the normal validation records. The other is the AP on all validation records, which needs their labels. Before you run the cell, predict how the reconstruction error changes as the code grows from 1 number to 11, the number of inputs. The last line prints the test AP of PCA for each number of components.
+
+# %%
+CODE_SIZES = [1, 3, 6, 11]
+A_val_all = N_all[val_m]                      # every record of days 8 and 9, attacks included
+code_rows = {}
+for c in CODE_SIZES:
+    runs = []
+    for s in range(3):
+        torch.manual_seed(s)
+        net = make_ae(code=c)
+        h = train_ae(net, seed=s)
+        runs.append([h["val"][-1], average_precision_score(y_val, recon_error(net, A_val_all)),
+                     average_precision_score(y_test, recon_error(net, A_test))])
+    code_rows[c] = np.mean(runs, axis=0)
+    print(f"code size {c:>2}: validation MSE per feature {code_rows[c][0]:.4f}, "
+          f"validation AP {code_rows[c][1]:.2f}, test AP {code_rows[c][2]:.2f}")
+ap_pca_by_size = {}
+for k in range(1, A_fit.shape[1]):
+    p = PCA(n_components=k).fit(A_fit)
+    ap_pca_by_size[k] = float(average_precision_score(y_test, ((A_test - p.inverse_transform(p.transform(A_test))) ** 2).sum(axis=1)))
+print("PCA, test AP by number of components:", {k: round(v, 2) for k, v in ap_pca_by_size.items()})
+
+# %% [markdown]
+# The reconstruction error of normal records falls with every wider code, because a wider code lets more of the input through, and a code as wide as the input can copy everything. This criterion therefore always asks for the widest code and cannot choose a bottleneck. The AP does not follow it. Choosing the code size takes examples of attacks on the validation period, labeled or simulated.
 #
 # ## 7. A linear autoencoder learns the principal subspace
 #
@@ -336,7 +401,7 @@ print("principal angles between the two subspaces (degrees):", np.round(angles, 
 # %% [markdown]
 # ## 8. Score distributions and a threshold from the alert budget
 #
-# A threshold turns scores into alerts. Rather than guessing a "normal" error level, we take the alert budget of Lab 4, 25 alerts per day or 100 over the four test days, and set the threshold at the 100th highest test score. In deployment you would set it from the scores of a recent period of the same length.
+# A threshold turns scores into alerts. Rather than guessing a "normal" error level, we take the alert budget of Lab 4, 100 alerts over the four test days or 25 per day on average, and set the threshold at the 100th highest test score. In deployment you would set it from the scores of a recent period of the same length.
 
 # %%
 BUDGET = 100
@@ -364,20 +429,40 @@ print(f"median score: normal {median_normal:.3f}, attack {median_attack:.3f}")
 
 bins = np.logspace(np.log10(max(score_ae.min(), 1e-3)), np.log10(score_ae.max()), 60)
 fig, ax = plt.subplots(figsize=(7, 3.2))
-ax.hist(score_ae[y_test == 0], bins=bins, alpha=0.6, density=True, label="normal")
-ax.hist(score_ae[y_test == 1], bins=bins, alpha=0.6, density=True, label="attack")
+for values, name in ((score_ae[y_test == 0], "normal"), (score_ae[y_test == 1], "attack")):
+    ax.hist(values, bins=bins, weights=np.full(len(values), 1 / len(values)), alpha=0.6, label=name)
 ax.axvline(thr_ae, color="k", ls="--", label="threshold for 100 alerts")
-ax.set_xscale("log"); ax.set_xlabel("squared reconstruction error"); ax.set_ylabel("density"); ax.legend()
+ax.set_xscale("log"); ax.set_xlabel("squared reconstruction error"); ax.set_ylabel("share of records per bin"); ax.legend()
 plt.show()
 
 # %% [markdown]
 # The two distributions overlap heavily. Most attacks fall below the threshold and are not reported, and the alerts above it include normal records. Lesson 5.3 discusses why. Reconstruction error measures how unusual a record is relative to the normal training data, and several attack families, `exfil` and `c2beacon` in particular, are not unusual in that sense (the autoencoder flags none of their records within the budget).
 #
+# The error is a sum over the eleven features, and it is tempting to read the feature with the largest term as the reason for an alert. The brute-force records allow a test, because their cause is known. They have a high count of failed logins.
+
+# %%
+names = np.array(LOG_COLS + PLAIN_COLS)
+with torch.no_grad():
+    rec_test = ae(torch.from_numpy(A_test)).numpy()
+sq_err = (rec_test - A_test) ** 2             # one squared error per record and feature
+bf = (score_ae >= thr_ae) & (test_types == "bruteforce")
+i_failed = list(names).index("failed_logins")
+bf_extreme = pd.Series(names[np.abs(A_test[bf]).argmax(axis=1)]).value_counts().to_dict()
+bf_largest = pd.Series(names[sq_err[bf].argmax(axis=1)]).value_counts().to_dict()
+bf_input, bf_recon = float(np.median(A_test[bf][:, i_failed])), float(np.median(rec_test[bf][:, i_failed]))
+print(f"brute-force records among the {BUDGET} alerts: {int(bf.sum())}")
+print("most extreme input:", bf_extreme)
+print("largest error:     ", bf_largest)
+print(f"failed_logins, median in standard deviations above the normal mean: input {bf_input:.1f}, reconstruction {bf_recon:.1f}")
+
+# %% [markdown]
+# The network reproduces the extreme count of failed logins closely, so the error falls on other features. A large error shows which feature the network failed to reproduce, which need not be the feature that made the record unusual. Show an analyst the standardized inputs next to the errors.
+#
 # ## Try this
 #
-# - Change `CODE` to 2 and to 6. Predict whether the validation MSE and the test AP move in the same direction, then run it.
+# - The AP on the validation days can choose a code size because those days contain labeled attacks. Leave one attack family out of that calculation (remove its records from `A_val_all` and `y_val`) and check whether the choice changes.
 # - Train the MLP for 100 epochs instead of 30. At which epoch does the validation loss stop improving?
-# - Replace `weight_decay` in Adam by `torch.optim.AdamW` with the same value. The two are not the same algorithm; compare their validation curves.
+# - Replace `weight_decay` in Adam by `torch.optim.AdamW` with the same value. The validation curve then barely differs from the one without regularization, because AdamW multiplies the weights by \(1 - 0.001 \times 0.01\) at each step, which shrinks them by 0.2% over 200 steps. Explain why the same number acts so much more strongly in Adam.
 # - Train the autoencoder on all records of days 0 to 7, attacks included, and measure the change in AP.
 #
 # ## Results summary
@@ -392,7 +477,8 @@ results = {
     "ap_logreg": float(ap_logreg), "ap_mlp_last": float(ap_mlp_last), "ap_mlp_best": float(ap_mlp_best),
     "mlp_best_epoch": int(best_mlp[2]), "mlp_best_val": float(best_mlp[0]),
     "mlp_final_train": float(hist_mlp["train"][-1]), "mlp_final_val": float(hist_mlp["val"][-1]),
-    "mlp_recall_c2beacon_top100": mlp_family_recall["c2beacon"],
+    "mlp_recall_c2beacon_top100": mlp_top[100]["recall"]["c2beacon"], "mlp_recall_exfil_top100": mlp_top[100]["recall"]["exfil"],
+    "mlp_prec_top100": mlp_top[100]["precision"], "mlp_prec_top400": mlp_top[400]["precision"],
     "pos_weight": pos_weight,
     "ap_unweighted": float(ap_unweighted), "ap_weighted": float(ap_weighted),
     "alerts_half_unweighted": tp_u + fp_u, "prec_half_unweighted": prec_u, "rec_half_unweighted": rec_u,
@@ -407,7 +493,23 @@ results = {
     "ae_normal_above": normal_above, "ae_attack_below": attack_below,
     "ae_median_normal": median_normal, "ae_median_attack": median_attack,
     "test_base_rate": float(y_test.mean()),
+    "ap_lof": float(ap_lof), "ap_pca_1": ap_pca_by_size[1], "ap_pca_max": max(ap_pca_by_size.values()),
+    "repeats": REPEATS, "rep_final_wins": final_wins,
+    "bf_alerts": int(bf.sum()), "bf_extreme_failed": int(bf_extreme.get("failed_logins", 0)),
+    "bf_largest_failed": int(bf_largest.get("failed_logins", 0)), "bf_largest_feature": max(bf_largest, key=bf_largest.get),
+    "bf_input": bf_input, "bf_recon": bf_recon,
 }
+for f, v in mlp_top[400]["recall"].items():
+    results[f"mlp_recall_{f}_top400"] = v
+for c, (mse, ap_v, ap_t) in code_rows.items():
+    results[f"code{c}_val_mse"], results[f"code{c}_val_ap"], results[f"code{c}_test_ap"] = float(mse), float(ap_v), float(ap_t)
+for name, d in rep.items():
+    key = {"no regularization": "none", "weight decay 0.01": "wd", "dropout 0.5": "drop"}[name]
+    results[f"rep_{key}_ap_best"], results[f"rep_{key}_ap_last"] = float(d["best"].mean()), float(d["last"].mean())
+    results[f"rep_{key}_ap_sd"], results[f"rep_{key}_rise"] = float(d["best"].std(ddof=1)), float(d["rise"].mean())
+    results[f"rep_{key}_diff"] = float((d["best"] - none_["best"]).mean())
+    results[f"rep_{key}_worse"] = worse_than_none.get(name, 0)
+    results[f"rep_{key}_rises"] = int((d["rise"] > 0.05).sum())
 for name, o in over.items():
     key = {"no regularization": "none", "weight decay 0.01": "wd", "dropout 0.5": "drop"}[name]
     results[f"over_{key}_final_train"] = float(o["hist"]["train"][-1])

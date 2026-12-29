@@ -95,8 +95,10 @@ def build(lab_id, unit_id, lab):
         res_file.unlink()
     os.environ["COURSE_RESULTS"] = str(res_file)
     os.environ["PYTHONHASHSEED"] = "0"
-    # Models downloaded once from the Hugging Face Hub are read from the local cache.
-    os.environ.setdefault("HF_HUB_OFFLINE", "1")
+    # The language model of Lab 10a is downloaded on the first run and read from the local cache after that.
+    hub = Path(os.environ.get("HF_HOME", Path.home() / ".cache" / "huggingface")) / "hub"
+    if any(hub.glob("models--*--SmolLM2-360M-Instruct")):
+        os.environ.setdefault("HF_HUB_OFFLINE", "1")
     t0 = time.time()
     client = NotebookClient(nb, timeout=1800, kernel_name="python3",
                             resources={"metadata": {"path": str(out_dir)}})
@@ -114,7 +116,8 @@ def build(lab_id, unit_id, lab):
             cell.metadata = {}
     for i, cell in enumerate(nb.cells):
         cell["id"] = f"cell-{i:02d}"
-    nbformat.write(nb, out_dir / f"{lab_id}.ipynb")
+    # Fixed line endings, so that a rebuild on Windows changes only what really changed.
+    (out_dir / f"{lab_id}.ipynb").write_text(nbformat.writes(nb) + "\n", encoding="utf-8", newline="\n")
     if not res_file.exists():
         raise SystemExit(f"{lab_id}: the last cell did not save its results")
     data = json.loads(res_file.read_text(encoding="utf-8"))

@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How to use this course | Machine Learning for Cybersecurity</title>
+<meta name="description" content="How to use this course. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="How to use this course | Machine Learning for Cybersecurity">
+<meta property="og:description" content="How to use this course. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
@@ -33,9 +37,9 @@ MathJax = {
 <p>You should be comfortable with the following before you start.</p>
 <ul>
 <li>Python: functions, loops, lists and dictionaries, and reading a traceback. The Python primer covers NumPy, pandas, Matplotlib and scikit-learn from the beginning.</li>
-<li>Probability: conditional probability, Bayes' rule, expectation and variance, and the binomial and normal distributions.</li>
-<li>Linear algebra: vectors, matrices, dot products and matrix multiplication. Lesson 4.2 also uses eigenvalues and eigenvectors, and Lesson 9.2 the discrete Fourier transform.</li>
-<li>Calculus: derivatives, partial derivatives and the chain rule. Nothing beyond derivatives is needed.</li>
+<li>Probability: conditional probability, Bayes' rule, expectation and variance, and the binomial and normal distributions. Later lessons add confidence intervals, a test of a difference between two rates, and the Poisson and t distributions, and give the formulas they use.</li>
+<li>Linear algebra: vectors, matrices, dot products and matrix multiplication. Lesson 4.2 also uses eigenvalues, eigenvectors, the singular value decomposition and a Lagrange multiplier, and Lesson 9.2 the discrete Fourier transform.</li>
+<li>Calculus: derivatives, partial derivatives and the chain rule. No integrals are needed.</li>
 </ul>
 <p>Every lesson defines its notation and states the mathematics it uses, so a gap in one of these areas can be filled as you go.</p>
 <h2 id="how-the-course-is-organized">How the course is organized</h2>
@@ -48,14 +52,13 @@ MathJax = {
 <h3 id="in-google-colab">In Google Colab</h3>
 <p>Colab is a hosted notebook service that is free with a Google account. Open a lab with its Open in Colab link, choose File, then Save a copy in Drive, so that your changes are kept, and then run the cells from the top (Runtime, then Run all, or one cell at a time with Shift and Enter). The labs load the course dataset from the course repository on GitHub when they cannot find a local copy, and the few labs that use public image datasets or pretrained models download them on first use. Colab's preinstalled library versions differ from the versions pinned for the course, so your numbers may differ from the printed ones in the last digits.</p>
 <h3 id="on-your-own-computer">On your own computer</h3>
-<p>You need Python 3.12. Download the repository from GitHub, either with <code>git clone</code> or as a ZIP file, and open a terminal in its top folder. Create and activate a virtual environment, install the pinned packages, and start Jupyter.</p>
+<p>You need Python 3.12. Download the repository from GitHub, either with <code>git clone</code> or as a ZIP file, and open a terminal in its top folder. Create a virtual environment, install the pinned packages into it, and start Jupyter.</p>
 <div class="code"><pre><span></span><code>python -m venv .venv
-.venv\Scripts\activate
-python -m pip install -r requirements.txt
-jupyter lab
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\jupyter lab
 </code></pre></div>
 
-<p>The commands above are for Windows. On macOS or Linux, create the environment with <code>python3 -m venv .venv</code> and activate it with <code>source .venv/bin/activate</code>; once it is active, the remaining commands work as shown. Then open a notebook under <code>labs/</code>, for example <code>labs/unit-01/lab01-first-look.ipynb</code>. Run it from its own folder, which Jupyter does by default, so that the relative path to <code>data/</code> resolves. With the pinned versions, the labs should reproduce the printed results, apart from possible differences in the last digits on other processors or operating systems. The Python primer explains virtual environments and why the versions are pinned.</p>
+<p>The commands above are for Windows and work both in the Command Prompt and in PowerShell. On macOS or Linux, write <code>python3</code> instead of <code>python</code> in the first line and <code>.venv/bin/</code> instead of <code>.venv\Scripts\</code> in the other two. The commands call the programs of the environment by their path, so you need not activate it. Then open a notebook under <code>labs/</code>, for example <code>labs/unit-01/lab01-first-look.ipynb</code>. Run it from its own folder, which Jupyter does by default, so that the relative path to <code>data/</code> resolves. With the pinned versions, the labs should reproduce the printed results, apart from possible differences in the last digits on other processors or operating systems. The Python primer explains virtual environments and why the versions are pinned.</p>
 <h2 id="ethics-and-authorization">Ethics and authorization</h2>
 <p>Several units teach attacks: evading detectors, poisoning training data, extracting models, inferring membership in training sets, and injecting instructions into language models. Practice them only on systems, models and data that you own or are explicitly authorized to test. Scanning, probing or attacking a system without permission can be illegal and can cause real harm to its owners and users, whatever your intent. The attack labs in this course operate on small models that you train yourself or download for the purpose, and on synthetic or public benchmark data, and none of them is directed at any system outside your own notebook. When you move from the labs to real systems, get written authorization that states the scope, and treat any data you handle, especially personal data, according to the rules that apply to it.</p>
 <h2 id="reporting-errors">Reporting errors</h2>

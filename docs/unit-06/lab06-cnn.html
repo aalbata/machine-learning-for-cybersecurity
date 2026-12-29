@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lab 6a. A convolutional network and transfer learning | Machine Learning for Cybersecurity</title>
+<meta name="description" content="Lab 6a. A convolutional network and transfer learning. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Lab 6a. A convolutional network and transfer learning | Machine Learning for Cybersecurity">
+<meta property="og:description" content="Lab 6a. A convolutional network and transfer learning. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
@@ -32,7 +36,6 @@ MathJax = {
 import subprocess, sys
 if &quot;google.colab&quot; in sys.modules:
     subprocess.run([sys.executable, &quot;-m&quot;, &quot;pip&quot;, &quot;install&quot;, &quot;-q&quot;, &quot;scikit-learn==1.9.0&quot;], check=True)</code></pre>
-<h1 id="lab-6a-a-convolutional-network-and-transfer-learning">Lab 6a. A convolutional network and transfer learning</h1>
 <p>This lab has two parts. First it trains a small convolutional network (CNN) on a subset of MNIST, counts its parameters layer by layer, and plots its eight first-layer filters and the feature maps they produce. Second it studies transfer learning on CIFAR-10, comparing a frozen ResNet-18 feature extractor followed by logistic regression with a small network trained from scratch as the number of labeled training images grows. Everything runs on CPU within a few minutes.</p>
 <p>You will:</p>
 <ol>
@@ -308,7 +311,7 @@ plt.show()</code></pre>
 <h2 id="try-this">Try this</h2>
 <ul>
 <li>Replace the frozen features with the raw pixels (flatten the 32 by 32 by 3 image) and train logistic regression on those; compare the accuracy.</li>
-<li>Unfreeze the last ResNet block and fine-tune it on the 1000-image subset; does accuracy improve enough to justify the extra computation?</li>
+<li>Unfreeze the last ResNet block and fine-tune it on the 1000-image subset. <code>train_cnn</code> calls <code>model.train()</code>, which also puts the batch normalization layers of the frozen blocks in training mode and changes their output, so keep those blocks in evaluation mode. Does accuracy improve enough to justify the extra computation?</li>
 <li>Increase the from-scratch CNN to three convolutional layers and see whether it closes the gap at 1000 images.</li>
 </ul>
 <h2 id="results-summary">Results summary</h2>

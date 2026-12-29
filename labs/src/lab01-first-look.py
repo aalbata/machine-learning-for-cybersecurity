@@ -123,6 +123,16 @@ for t in sorted(set(test_types) - {"normal"}):
     print(f"{t:<11} {mask.sum():>4} records, recall {recall_by_type[t]:.2f}")
 
 # %% [markdown]
+# Two families are missed completely, for different reasons. The beacons first appear in the test days, so the model never saw one. Exfiltration was present on every training day. The next cell compares its scores with those of the large uploads in normal traffic, which are nightly backups.
+
+# %%
+exfil_scores = score[test_types == "exfil"]
+backup_scores = score[((test["label"] == 0) & (test["src_bytes"] > 100_000)).to_numpy()]
+print(f"median score of exfiltration {np.median(exfil_scores):.2f}, of large normal uploads {np.median(backup_scores):.2f}")
+
+# %% [markdown]
+# The logistic regression gives both about the same score, so no threshold separates them.
+#
 # ## 4. From error rates to alerts per day
 #
 # The test period covers four days. Dividing the alerts by four gives the daily load on an analyst.
@@ -136,7 +146,7 @@ print(f"alerts per day: {alerts_per_day:.1f}, of which false: {false_alerts_per_
 # %% [markdown]
 # ## 5. Precision at a lower base rate
 #
-# In this dataset about 3% of records are attacks, far more than in most real networks. Precision depends on that base rate, but the true and false positive rates do not (Lesson 1.2). We can therefore ask what precision the same detector would have if only 0.1% of connections were attacks.
+# In this dataset about 3% of records are attacks, far more than in most real networks. Precision depends on that base rate. The true and false positive rates do not, as long as the kinds of attacks and of normal traffic stay the same (Lesson 1.2). We can therefore ask what precision the same detector would have if only 0.1% of connections were attacks.
 
 # %%
 def precision_at(base_rate, tpr, fpr):
@@ -148,7 +158,7 @@ print(f"base rate in the test days: {test_base_rate:.2%}, precision {precision_a
 print(f"base rate of 0.1%:          precision {precision_low:.3f}")
 
 # %% [markdown]
-# The same detector, with the same error rates, would produce mostly false alerts in a network where attacks are forty times rarer.
+# The same detector, with the same error rates, would produce mostly false alerts in a network where attacks are forty times rarer. The figure is a rough estimate, because it rests on only 8 false alerts, and the vulnerability scanner of Section 6 did not run on the test days.
 #
 # ## 6. What the dataset contains
 #
@@ -249,6 +259,7 @@ results = {
     "fpr": float(fpr),
     "precision": float(precision),
     "recall_c2beacon": float(recall_by_type["c2beacon"]),
+    "recall_exfil": float(recall_by_type["exfil"]),
     "alerts_per_day": float(alerts_per_day),
     "false_alerts_per_day": float(false_alerts_per_day),
     "precision_at_0_1pct": float(precision_low),

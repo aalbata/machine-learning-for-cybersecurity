@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Unit 12 exercises | Machine Learning for Cybersecurity</title>
+<meta name="description" content="Unit 12 exercises. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Unit 12 exercises | Machine Learning for Cybersecurity">
+<meta property="og:description" content="Unit 12 exercises. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
@@ -55,7 +59,7 @@ MathJax = {
 &amp;\quad = 0.031,
 \end{aligned} \label{eq:ex-prec-deploy}
 \]</div>
-<p>so about 31 alerts in a thousand are real and the rest are false. The report should have stated the benchmark's base rate, reported the true and false positive rates (which do not depend on the base rate), and converted them to precision and alerts per day at a stated deployment base rate. This is the spatial bias of <a class="cite" href="#ref-pendlebury2019">Pendlebury et al. (2019)</a> and the base-rate fallacy, pitfall P8 of <a class="cite" href="#ref-arp2022">Arp et al. (2022)</a>.</p></details>
+<p>so about 31 alerts in a thousand are real and the rest are false. The report should have stated the benchmark's base rate, reported the true and false positive rates (which do not depend on the base rate), and converted them to precision and alerts per day at a stated deployment base rate. This assumes that the two rates carry over to the organization's traffic. They depend on which attacks and which benign activity occur, so 0.031 is a first estimate to check on the organization's own data. This is the spatial bias of <a class="cite" href="#ref-pendlebury2019">Pendlebury et al. (2019)</a> and the base-rate fallacy, pitfall P8 of <a class="cite" href="#ref-arp2022">Arp et al. (2022)</a>.</p></details>
 
 <h2 id="exercise-4-a-language-model-that-reads-phishing">Exercise 4. A language model that reads phishing</h2>
 <p>A project prompts a language model to classify 50 emails from a public phishing corpus as "phishing" or "legitimate", runs the prompt once at the default temperature, and reports 92% accuracy. It concludes that the model "outperforms traditional filters".</p>

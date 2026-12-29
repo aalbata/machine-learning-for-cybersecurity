@@ -1,6 +1,6 @@
 - q: "Lloyd's algorithm for k-means is run from a given set of initial centers. Which statement about the objective \\(J\\), the within-cluster sum of squares, is correct?"
   options:
-    - "\\(J\\) never increases from one step to the next, and the algorithm stops at a local minimum that may not be the global one."
+    - "\\(J\\) never increases from one step to the next, but it may stop at a poor local minimum."
     - "\\(J\\) decreases at every step until it reaches the global minimum, because the problem is convex."
     - "\\(J\\) can increase during the update step when a center moves toward an outlier."
     - "\\(J\\) is minimized exactly when \\(k\\) is chosen with the elbow method."
@@ -46,7 +46,7 @@
 - q: "Why should heavy-tailed count features be log-transformed and standardized before PCA?"
   options:
     - "Because PCA requires normally distributed features to compute eigenvectors."
-    - "Because PCA maximizes variance, which depends on units and is dominated by the features and records with the largest spread."
+    - "Because PCA maximizes variance, which the features with the largest spread dominate."
     - "Because standardization removes the correlations that PCA would otherwise find."
     - "Because the singular value decomposition cannot be computed for unscaled data."
   answer: 1
@@ -81,9 +81,9 @@
 
 - q: "In Lab 4, why do nightly backups appear among the highest-scored false alarms of the isolation forest?"
   options:
-    - "Because the backups were labeled as attacks in the training data."
-    - "Because backups are rare and their large uploads are unusual relative to the bulk of normal traffic, and the detector measures only how unusual a record is."
-    - "Because the isolation forest was trained with ticket_opened as a feature."
-    - "Because the contamination parameter was set too high."
+    - "Because the backups were labeled as attacks in the data the forest was trained on."
+    - "Because backups are unusual, and the detector measures only how unusual a record is."
+    - "Because the isolation forest was trained with ticket_opened as one of its features."
+    - "Because the contamination parameter was set too high, which moved backups up the list."
   answer: 1
   explain: "An anomaly detector scores departure from the training data, and backups are a small, distinctive share of normal traffic, so they are easy to isolate. Unusual is not the same as malicious. The backups are labeled normal, and labels are never used as features (in the novelty setting they only select the normal training records, backups included). Neither ticket_opened, which is never a feature, nor contamination, which does not change the ranking, can move backups up the list."

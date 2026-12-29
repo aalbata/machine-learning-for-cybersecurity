@@ -263,6 +263,32 @@ python2026:
   note: "Python 3 standard library documentation; accessed 15 October 2026"
   url: "https://docs.python.org/3/library/pickle.html"
 
+nasr2026:
+  type: inproceedings
+  authors: ["Nasr, Milad", "Carlini, Nicholas", "Sitawarin, Chawin", "Schulhoff, Sander V.", "Hayes, Jamie", "Ilie, Michael", "Pluto, Juliette", "Song, Shuang", "Chaudhari, Harsh", "Shumailov, Ilia", "Thakurta, Abhradeep Guha", "Xiao, Kai Yuanqing", "Terzis, Andreas", "Tramèr, Florian"]
+  year: 2026
+  title: "The attacker moves second: Stronger adaptive attacks bypass defenses against LLM jailbreaks and prompt injections"
+  venue: "Proceedings of the 35th USENIX Security Symposium"
+  pages: "1467-1486"
+  note: "Results per model in Table 7 of the full version, arXiv:2510.09023"
+  url: "https://www.usenix.org/conference/usenixsecurity26/presentation/nasr"
+
+nvd2025:
+  type: web
+  authors: ["{National Institute of Standards and Technology}"]
+  year: 2025
+  title: "CVE-2025-32434"
+  note: "National Vulnerability Database, published 18 April 2025"
+  url: "https://nvd.nist.gov/vuln/detail/CVE-2025-32434"
+
+nvd2026:
+  type: web
+  authors: ["{National Institute of Standards and Technology}"]
+  year: 2026
+  title: "CVE-2026-24747"
+  note: "National Vulnerability Database, published 27 January 2026"
+  url: "https://nvd.nist.gov/vuln/detail/CVE-2026-24747"
+
 pytorch2026:
   type: web
   authors: ["{PyTorch Contributors}"]

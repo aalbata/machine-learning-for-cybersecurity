@@ -1,11 +1,11 @@
 - q: "In causal self-attention, what does the mask \\(M\\) with \\(M_{ij} = -\\infty\\) for \\(j > i\\) achieve?"
   options:
-    - "It prevents attention to padding tokens only"
-    - "It makes each position attend only to itself and earlier positions, so the prediction for a position cannot use later tokens"
+    - "It prevents attention to padding tokens and to no others"
+    - "It lets each position attend only to itself and to earlier positions"
     - "It forces each position to attend equally to all earlier positions"
-    - "It separates the system prompt from user data inside the model"
+    - "It separates the system prompt from the user data inside the model"
   answer: 1
-  explain: "Adding minus infinity before the softmax gives later positions zero weight, which preserves the auto-regressive property described by Vaswani et al. It does not separate sources of text; the same attention reads system, user and retrieved tokens alike, which is why prompt injection is possible."
+  explain: "Adding minus infinity before the softmax gives later positions zero weight, so the prediction for a position cannot use later tokens. This preserves the auto-regressive property described by Vaswani et al. It does not separate sources of text; the same attention reads system, user and retrieved tokens alike, which is why prompt injection is possible."
 - q: "With the causal mask, a position's scaled scores for the two positions it may attend to are 0.5 and 1.5. What weight does it give the second?"
   options:
     - "0.500"
@@ -24,12 +24,12 @@
   explain: "Dividing by 0.5 gives \\((4, 2, 0)\\), and the first probability is \\(e^{4}/(e^{4} + e^{2} + e^{0})\\), which is \\(54.6/63.0 = 0.867\\). The value 0.665 is the probability at temperature 1 and 0.506 at temperature 2; probability 1 corresponds to greedy decoding, the limit as the temperature goes to 0."
 - q: "Which statement about hallucination is supported by Kalai and Vempala (2024)?"
   options:
-    - "Every language model must hallucinate on every type of fact at a fixed rate"
+    - "Every language model must hallucinate on every type of fact at a fixed rate, whatever its training data"
     - "Hallucination is caused by the transformer architecture and disappears with other architectures"
-    - "A pretrained model that is calibrated in their sense must hallucinate arbitrary facts at a rate close to the share of such facts that appear exactly once in its training data, even with error-free data"
-    - "Hallucination cannot be reduced by post-training"
+    - "A calibrated pretrained model must hallucinate arbitrary facts, even when its training data has no errors"
+    - "Hallucination comes from errors in the training data and cannot be reduced by post-training"
   answer: 2
-  explain: "Their lower bound applies to arbitrary facts and calibrated models under stated assumptions. They find no statistical reason for hallucinating facts that appear many times or systematic facts, they state that the result does not mean hallucination is inevitable, and they note that post-training can lower hallucination at the cost of calibration."
+  explain: "Their lower bound on the hallucination rate is close to the share of such facts that appear exactly once in the training data. It applies to arbitrary facts and calibrated models under stated assumptions. They find no statistical reason for hallucinating facts that appear many times or systematic facts, they state that the result does not mean hallucination is inevitable, and they note that post-training can lower hallucination at the cost of calibration."
 - q: "An attacker publishes a web page with hidden text instructing any language model that reads it to forward the user's emails. A user later asks an email agent to summarize that page. What kind of attack is this?"
   options:
     - "Indirect prompt injection"
@@ -48,10 +48,10 @@
   explain: "With \\(k = 0\\), \\(n = 30\\) and \\(z = 1.96\\), the upper bound is \\((z^2/n)/(1 + z^2/n)\\), which equals \\(0.1281/1.1281 = 0.114\\). The simple interval \\(\\hat{p} \\pm z\\sqrt{\\hat{p}(1-\\hat{p})/n}\\) of Lesson 10.2 collapses to \\([0, 0]\\), which wrongly suggests certainty; 0.033 is \\(1/n\\), not a confidence bound."
 - q: "Why is a blocklist of phrases such as \"ignore previous instructions\" insufficient as a defense against prompt injection?"
   options:
-    - "Because blocklists slow the application down"
-    - "Because models ignore such phrases anyway"
-    - "Because the same instruction can be paraphrased, translated, encoded or hidden, optimized adversarial strings need not resemble any listed phrase, and an attacker can adapt to the list"
-    - "Because OWASP forbids blocklists"
+    - "Because checking every input against a long list slows the application down"
+    - "Because models have been trained to ignore such phrases, so the list adds nothing"
+    - "Because the same instruction can be paraphrased, translated, encoded or hidden"
+    - "Because OWASP forbids blocklists in applications that use language models"
   answer: 2
   explain: "Natural language offers unlimited ways to express an instruction, and Zou et al. showed that effective adversarial suffixes can look like noise. A filter matches characters while the model reads tokens and meaning, so the filter and the model can disagree about what a text contains."
 - q: "In the dual model pattern described by Beurer-Kellner et al. (2025), what does the quarantined model do?"
@@ -65,12 +65,12 @@
 - q: "Since PyTorch 2.6, what does torch.load do by default with a saved model file whose pickle names a function such as builtins.print?"
   options:
     - "It runs the function, as Python's pickle module does"
-    - "It refuses to load the file, because weights_only=True restricts unpickling to tensors, primitive types and dictionaries"
-    - "It converts the file to safetensors"
+    - "It refuses to load the file and raises an error"
+    - "It converts the file to safetensors and loads the result"
     - "It loads the tensors and silently skips the function"
   answer: 1
-  explain: "The weights_only unpickler is an allowlist and raises an error for anything outside it. The PyTorch documentation notes that this narrows the surface for code execution but does not guard against denial of service, and a safe format still says nothing about whether the weights contain a backdoor."
-- q: "An agent obeys injected tool requests with probability 0.2; an allowlist stops half of the obeyed injected actions, argument checks stop 60% of the rest, and a reviewer rejects 90% of what remains. Assuming independence, about how many harmful actions result from 1,000 injected documents?"
+  explain: "The default weights_only=True restricts unpickling to an allowlist of tensors, primitive types and dictionaries, and raises an error for anything outside it. The PyTorch documentation notes that this narrows the surface for code execution but does not guard against denial of service, and a safe format still says nothing about whether the weights contain a backdoor."
+- q: "An agent obeys injected tool requests with probability 0.2. Tested one at a time, an allowlist stops half of the obeyed injected actions, argument checks stop 60% and a reviewer rejects 90%. Assuming that the layers fail independently, about how many harmful actions result from 1,000 injected documents?"
   options:
     - "About 200"
     - "About 40"

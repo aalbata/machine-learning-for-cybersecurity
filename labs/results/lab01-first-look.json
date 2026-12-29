@@ -400,6 +400,7 @@
   "prevalence_dedup": 0.028283927114495514,
   "recall": 0.31447963800904977,
   "recall_c2beacon": 0.0,
+  "recall_exfil": 0.0,
   "share_site_b_bruteforce": 0.6127819548872181,
   "share_site_b_c2beacon": 0.5081081081081081,
   "share_site_b_dos": 0.4666666666666667,
@@ -413,5 +414,5 @@
   "tp": 139,
   "true_alerts_100k_0_1pct": 31.447963800904976
  },
- "seconds": 19.5
+ "seconds": 83.9
 }

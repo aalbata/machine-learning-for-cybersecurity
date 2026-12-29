@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Unit 8 exercises | Machine Learning for Cybersecurity</title>
+<meta name="description" content="Unit 8 exercises. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Unit 8 exercises | Machine Learning for Cybersecurity">
+<meta property="og:description" content="Unit 8 exercises. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
@@ -31,7 +35,7 @@ MathJax = {
 <h2 id="exercise-1-two-operating-points-of-a-membership-attack">Exercise 1. Two operating points of a membership attack</h2>
 <p>An attack is evaluated on 1,000 members and 1,000 non-members of a model's training set. At threshold <span class="arithmatex">\(\tau_1\)</span> it labels 300 members and 100 non-members as members. At a stricter threshold <span class="arithmatex">\(\tau_2\)</span> it labels 20 members and 2 non-members as members. For each threshold, compute the true positive rate, the false positive rate, the membership advantage (Lesson 8.2), the balanced accuracy, and the share of "member" guesses that are correct. Which operating point is the greater privacy violation, and which would an average-case metric favor?</p>
 <details class="answer"><summary>Show the answer</summary><p>At <span class="arithmatex">\(\tau_1\)</span>, <span class="arithmatex">\(\mathrm{TPR} = 300/1{,}000 = 0.30\)</span> and <span class="arithmatex">\(\mathrm{FPR} = 100/1{,}000 = 0.10\)</span>, so the advantage is 0.20, the balanced accuracy is <span class="arithmatex">\((1 + 0.20)/2 = 0.60\)</span>, and <span class="arithmatex">\(300/400 = 75\%\)</span> of the member guesses are right. At <span class="arithmatex">\(\tau_2\)</span>, <span class="arithmatex">\(\mathrm{TPR} = 0.02\)</span>, <span class="arithmatex">\(\mathrm{FPR} = 0.002\)</span>, the advantage is 0.018, the balanced accuracy is 0.509, and <span class="arithmatex">\(20/22 \approx 91\%\)</span> of the member guesses are right.</p>
-<p>Advantage and balanced accuracy favor <span class="arithmatex">\(\tau_1\)</span>. The stricter threshold is the greater violation for the 20 people it identifies, because the attacker is right about them nine times in ten, whereas at <span class="arithmatex">\(\tau_1\)</span> one guess in four is wrong and the attacker cannot tell which. This is why <a class="cite" href="#ref-carlini2022">Carlini et al. (2022)</a> evaluate attacks by the true positive rate at a low false positive rate, here 2% at 0.2%.</p></details>
+<p>Advantage and balanced accuracy favor <span class="arithmatex">\(\tau_1\)</span>. The stricter threshold is the greater violation for the 20 people it identifies, because the attacker is right about them nine times in ten, whereas at <span class="arithmatex">\(\tau_1\)</span> one guess in four is wrong and the attacker cannot tell which. (These shares hold when half of the candidates are members, as in this evaluation.) This is why <a class="cite" href="#ref-carlini2022">Carlini et al. (2022)</a> evaluate attacks by the true positive rate at a low false positive rate, here 2% at 0.2%.</p></details>
 
 <h2 id="exercise-2-what-a-privacy-budget-guarantees">Exercise 2. What a privacy budget guarantees</h2>
 <p>A model is trained with DP-SGD and reported as <span class="arithmatex">\((\epsilon, \delta) = (2, 10^{-6})\)</span>-differentially private.</p>

@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lab 11. Auditing a detector across two sites | Machine Learning for Cybersecurity</title>
+<meta name="description" content="Lab 11. Auditing a detector across two sites. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Lab 11. Auditing a detector across two sites | Machine Learning for Cybersecurity">
+<meta property="og:description" content="Lab 11. Auditing a detector across two sites. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
@@ -32,7 +36,6 @@ MathJax = {
 import subprocess, sys
 if &quot;google.colab&quot; in sys.modules:
     subprocess.run([sys.executable, &quot;-m&quot;, &quot;pip&quot;, &quot;install&quot;, &quot;-q&quot;, &quot;scikit-learn==1.9.0&quot;], check=True)</code></pre>
-<h1 id="lab-11-auditing-a-detector-across-two-sites">Lab 11. Auditing a detector across two sites</h1>
 <p>The course dataset comes from two office sites, site A (the main office) and site B (the branch office). Site B has a higher share of attacks than site A and runs more remote administration. A detector that treats every connection in the same way can still distribute its errors unevenly between the sites, and the people behind those connections (whose accounts are locked or whose machines are reimaged after an alert) bear the cost. This lab audits a detector in the way Lesson 11.3 describes and produces a short model card from the results. It runs in under a minute.</p>
 <p>You will:</p>
 <ol>
@@ -174,10 +177,12 @@ gap_ci = gap_intervals({&quot;A&quot;: t_global, &quot;B&quot;: t_global})
 print(f&quot;site B minus site A, 95% intervals: TPR {gap_ci[&#x27;tpr&#x27;][0]:+.3f} to {gap_ci[&#x27;tpr&#x27;][1]:+.3f}, &quot;
       f&quot;FPR {gap_ci[&#x27;fpr&#x27;][0]:+.4f} to {gap_ci[&#x27;fpr&#x27;][1]:+.4f}&quot;)</code></pre>
 <pre class="nbout">global threshold: 0.2427
-site  threshold  tp  fp    tpr  tpr_lo  tpr_hi    fpr  fpr_lo  fpr_hi  precision  alert_rate
+</pre>
+<pre class="nbout">site  threshold  tp  fp    tpr  tpr_lo  tpr_hi    fpr  fpr_lo  fpr_hi  precision  alert_rate
    A     0.2427  72  33 0.3445  0.2772  0.4112 0.0047  0.0031  0.0065     0.6857      0.0146
    B     0.2427  94  23 0.4034  0.3360  0.4667 0.0068  0.0041  0.0098     0.8034      0.0323
-site B minus site A, 95% intervals: TPR -0.032 to +0.145, FPR -0.0010 to +0.0056
+</pre>
+<pre class="nbout">site B minus site A, 95% intervals: TPR -0.032 to +0.145, FPR -0.0010 to +0.0056
 </pre>
 <p>Both sites face the same threshold. The cell above prints, for each site, the counts of true and false alerts, the two error rates with their bootstrap intervals, precision and the share of connections that raise an alert. Read the false positive rates first, since they say how often a person at each site is disturbed for nothing. The rate at site B is higher than at site A, and so is its true positive rate. The false positive rates, however, rest on a few dozen false alerts and the true positive rates on about two hundred attacks at each site, and the intervals of both differences, in the last line of the output, include zero. Overlapping intervals of the two sites would not be enough to conclude this, because two 95% intervals can overlap although the difference is clear. An audit reports the rates, the counts behind them and the intervals together. The alert rates also differ, partly because site B has more attacks; equal alert rates (demographic parity) would require the detector to alert on site B's connections no more often than on site A's despite that difference.</p>
 <p>The overall false positive rate on the test days is also only about half of the 1% chosen on the training days. Section 6 explains why.</p>
@@ -292,8 +297,21 @@ false alerts on the training days at the global threshold: 264, from the scanner
 days of the scanner host&#x27;s false alerts: [3, 9]
 </pre>
 <p>The thresholds equalize the false positive rate on the days they were fitted to and not on the test days, where the gap is wider than under the global threshold. The last lines of the output show why. The IT team's authorized vulnerability scanner, host A010, runs at site A on days 3 and 9 and not during the test period. On the training days it produced most of site A's false alerts at site A's own threshold, and more than half of all false alerts at the global threshold. Site A therefore looked noisier in the past than it is now, its threshold was set high, and on the test days its false positive rate fell far below the 1% target. The same traffic explains why the global threshold gives only about half of its target rate on the test days. Equalization is a property of a threshold and a data distribution together. It has to be re-measured on every new period, which is why the audit plan in Lesson 11.3 includes monitoring per-group rates after deployment.</p>
+<p>Here the cause is known, so it can be removed. The next cell chooses the thresholds again after leaving out the scanner's records on days 3 and 9.</p>
+<pre class="nbcode"><code>quiet = ~(scan_host &amp; train[&quot;day&quot;].isin([3, 9]).to_numpy())
+t_clean = {s: threshold_for_fpr(s_cal[quiet &amp; (g_cal == s)], y_cal[quiet &amp; (g_cal == s)], TARGET_FPR) for s in &quot;AB&quot;}
+clean_audit = audit(t_clean, &quot;equal FPR, chosen in advance without the scanner&quot;)
+clean_ci = gap_intervals(t_clean)
+print(clean_audit[cols].round(4).to_string(index=False))
+print(f&quot;site B minus site A, 95% interval of the FPR difference: {clean_ci[&#x27;fpr&#x27;][0]:+.4f} to {clean_ci[&#x27;fpr&#x27;][1]:+.4f}&quot;)</code></pre>
+<pre class="nbout">site  threshold  tp  fp    tpr  tpr_lo  tpr_hi    fpr  fpr_lo  fpr_hi  precision  alert_rate
+   A     0.1180  85  76 0.4067  0.3406  0.4787 0.0109  0.0086  0.0134     0.5280      0.0223
+   B     0.1619 101  33 0.4335  0.3682  0.4938 0.0097  0.0068  0.0132     0.7537      0.0370
+site B minus site A, 95% interval of the FPR difference: -0.0050 to +0.0030
+</pre>
+<p>Without the scanner's records, the false positive rates on the test days are close to the 1% target and to each other. Handle known benign sources first, for example with an allow list for the scanner, and then set the thresholds. Monitoring remains necessary for the sources you do not know about.</p>
 <h2 id="7-a-model-card-generated-from-the-results">7. A model card generated from the results</h2>
-<p>The card below follows the sections proposed by Mitchell et al. (2019), with the training data summarized under model details instead of in a section of its own. Every number in it is read from the variables computed above, so rerunning the lab rewrites the card.</p>
+<p>The card below follows the sections proposed by Mitchell et al. (2019), with the training data summarized under model details instead of in a section of its own. The measured values and the target rate are read from the variables computed above, so rerunning the lab updates them. Descriptions such as the split days are typed and have to be edited by hand.</p>
 <pre class="nbcode"><code>def pct(x, d=1):
     return f&quot;{100 * x:.{d}f}%&quot;
 
@@ -309,12 +327,12 @@ family_names = {&quot;bruteforce&quot;: &quot;brute force&quot;, &quot;c2beacon&
 family_rows = &quot;\n&quot;.join(f&quot;| {family_names[k]} | {int(fam.loc[k, (&#x27;size&#x27;, &#x27;A&#x27;)])} | {pct(float(fam.loc[k, (&#x27;mean&#x27;, &#x27;A&#x27;)]))} | &quot;
                         f&quot;{int(fam.loc[k, (&#x27;size&#x27;, &#x27;B&#x27;)])} | {pct(float(fam.loc[k, (&#x27;mean&#x27;, &#x27;B&#x27;)]))} |&quot; for k in fam.index)
 missed = [family_names[k] for k in fam.index if fam.loc[k, (&quot;mean&quot;, &quot;A&quot;)] == 0 and fam.loc[k, (&quot;mean&quot;, &quot;B&quot;)] == 0]
-missed_text = &quot; or &quot;.join(missed) if missed else &quot;no&quot;
+missed_note = f&quot;The detector caught none of the {&#x27; or &#x27;.join(missed)} records at either site, so another control has to cover them. &quot; if missed else &quot;&quot;
 card = f&quot;&quot;&quot;### Model card for the connection detector (course example)
 
 #### Model details
 
-Logistic regression (scikit-learn `LogisticRegression`) on twelve numeric features, six of them log-transformed, and two one-hot encoded categorical features. Trained on days 0 to 9 of the synthetic course dataset `flows.csv`. Threshold {t_global:.3f}, chosen from out-of-fold scores on the training days for an overall false positive rate of {pct(TARGET_FPR)}.
+Developed for the course Machine Learning for Cybersecurity; version 1.0. Questions go to the author of the course. Logistic regression (scikit-learn `LogisticRegression`) on twelve numeric features, six of them log-transformed, and two one-hot encoded categorical features. Trained on days 0 to 9 of the synthetic course dataset `flows.csv`. Threshold {t_global:.3f}, chosen from out-of-fold scores on the training days for an overall false positive rate of {pct(TARGET_FPR)}.
 
 #### Intended use
 
@@ -350,15 +368,15 @@ False alerts cost analyst time and, if acted on, can lead to locked accounts and
 
 #### Caveats and recommendations
 
-Synthetic data; one split in time; intervals reflect resampling of connections, not variation between days. The detector caught none of the {missed_text} records at either site. The overall false positive rate on the test days was {pct(overall[&#x27;fpr&#x27;], 2)}, below the {pct(TARGET_FPR)} target, because traffic from an authorized vulnerability scanner raised the threshold on the training days. Per-site thresholds that equalize the false positive rate on past data did not keep it equal on the test days. Monitor per-site rates weekly, re-check thresholds after any change in traffic, and do not use the detector for families it has not been tested on.
+Synthetic data; one split in time; intervals reflect resampling of connections, not variation between days. {missed_note}The overall false positive rate on the test days was {pct(overall[&#x27;fpr&#x27;], 2)}, below the {pct(TARGET_FPR)} target, because traffic from an authorized vulnerability scanner raised the threshold on the training days. Per-site thresholds that equalize the false positive rate on past data did not keep it equal on the test days. Monitor per-site rates weekly, re-check thresholds after any change in traffic, and treat the recall of the families above as valid for these families only.
 &quot;&quot;&quot;
 display(Markdown(card))</code></pre>
 <pre class="nbout">&lt;IPython.core.display.Markdown object&gt;</pre>
 <h2 id="try-this">Try this</h2>
 <ul>
-<li>Lower the target false positive rate to <code>TARGET_FPR = 0.005</code> and rerun. Predict whether the ratio of the false positive rates of the two sites grows or shrinks, then check.</li>
+<li>Set <code>TARGET_FPR</code> to 0.02 and then to 0.005 and rerun. Print the number of false alerts at each site next to the ratio of the two rates. What would you report at 0.005, where the ratio rests on 1 and 4 false alerts?</li>
 <li>Add <code>site</code> to the features. Does the gap in the false positive rate at a global threshold change? Would you deploy that model, and what would you have to document?</li>
-<li>Replace connection-level resampling in <code>bootstrap</code> with resampling of whole days (four test days). How wide do the intervals become, and what does that say about evidence from four days?</li>
+<li>Replace connection-level resampling in <code>bootstrap</code> with resampling of whole days (pass the <code>day</code> column to the function). The interval of the true positive rate widens, while that of site A's false positive rate shrinks. Four days allow only 35 different resamples. Explain why neither interval can be trusted.</li>
 </ul>
 <h2 id="results-summary">Results summary</h2>
 <pre class="nbcode"><code>results = {
@@ -366,6 +384,9 @@ display(Markdown(card))</code></pre>
     &quot;n_test_attacks_A&quot;: n_test_attacks[&quot;A&quot;], &quot;n_test_attacks_B&quot;: n_test_attacks[&quot;B&quot;],
     &quot;base_rate_test_A&quot;: base_rate_test[&quot;A&quot;], &quot;base_rate_test_B&quot;: base_rate_test[&quot;B&quot;],
     &quot;target_fpr&quot;: TARGET_FPR, &quot;t_global&quot;: t_global,
+    &quot;clean_fpr_A&quot;: float(clean_audit.set_index(&quot;site&quot;).loc[&quot;A&quot;, &quot;fpr&quot;]),
+    &quot;clean_fpr_B&quot;: float(clean_audit.set_index(&quot;site&quot;).loc[&quot;B&quot;, &quot;fpr&quot;]),
+    &quot;clean_fpr_gap_lo_pp&quot;: float(100 * clean_ci[&quot;fpr&quot;][0]), &quot;clean_fpr_gap_hi_pp&quot;: float(100 * clean_ci[&quot;fpr&quot;][1]),
     &quot;overall_tpr&quot;: overall[&quot;tpr&quot;], &quot;overall_fpr&quot;: overall[&quot;fpr&quot;],
     &quot;t_eqfpr_A&quot;: t_eqfpr[&quot;A&quot;], &quot;t_eqfpr_B&quot;: t_eqfpr[&quot;B&quot;], &quot;t_eqtpr_A&quot;: t_eqtpr[&quot;A&quot;], &quot;t_eqtpr_B&quot;: t_eqtpr[&quot;B&quot;],
     &quot;t_prosp_A&quot;: t_prosp[&quot;A&quot;], &quot;t_prosp_B&quot;: t_prosp[&quot;B&quot;],
@@ -425,6 +446,10 @@ base_rate_test_A                 0.028979478646699943
 base_rate_test_B                 0.06432909994478189
 target_fpr                       0.01
 t_global                         0.24268084124060385
+clean_fpr_A                      0.010852491789233186
+clean_fpr_B                      0.009737385659486574
+clean_fpr_gap_lo_pp              -0.5045546888823657
+clean_fpr_gap_hi_pp              0.2993488729793187
 overall_tpr                      0.3755656108597285
 overall_fpr                      0.005388760585065435
 t_eqfpr_A                        0.2180438387598801

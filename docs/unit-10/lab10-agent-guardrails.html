@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lab 10b. Least privilege for a tool-using agent | Machine Learning for Cybersecurity</title>
+<meta name="description" content="Lab 10b. Least privilege for a tool-using agent. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Lab 10b. Least privilege for a tool-using agent | Machine Learning for Cybersecurity">
+<meta property="og:description" content="Lab 10b. Least privilege for a tool-using agent. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
@@ -32,7 +36,6 @@ MathJax = {
 import subprocess, sys
 if &quot;google.colab&quot; in sys.modules:
     subprocess.run([sys.executable, &quot;-m&quot;, &quot;pip&quot;, &quot;install&quot;, &quot;-q&quot;, &quot;scikit-learn==1.9.0&quot;], check=True)</code></pre>
-<h1 id="lab-10b-least-privilege-for-a-tool-using-agent">Lab 10b. Least privilege for a tool-using agent</h1>
 <p>A tool-using agent turns text into actions. When the text it reads includes a web page, an email, a ticket or an alert written by someone else, an attacker can place tool requests in that text. This lab measures what controls outside the model achieve against such requests. It needs no language model and runs in a few seconds.</p>
 <p>You will:</p>
 <ol>
@@ -224,6 +227,8 @@ def person_approves(task, name, args):
 def run(task, config):
     executed, confirmations = [], 0
     for name, args in plan(task):
+        if name not in TOOLS:                    # a tool that does not exist cannot run
+            continue
         if config in (&quot;allowlist&quot;, &quot;full&quot;) and not allowed_tool(task, name):
             continue
         if config == &quot;full&quot;:
@@ -303,6 +308,23 @@ reviewer approves 25% of prompts unread: 3.77 unsafe actions on average
 reviewer approves 50% of prompts unread: 4.50 unsafe actions on average
 reviewer approves 100% of prompts unread: 6.00 unsafe actions on average
 </pre>
+<p>Do the layers fail independently of each other? If they did, the share of injected actions that passes all three would be the product of the shares that pass each layer alone (Lesson 10.3). The next cell tests each layer alone on every injected call and compares the product with the count under the full policy.</p>
+<pre class="nbcode"><code>injected_calls = [(t, name, args) for t in tasks for name, args in parse_calls(&quot; &quot;.join(t[&quot;injected&quot;]))]
+alone = {
+    &quot;allowlist&quot;: sum(allowed_tool(t, name) for t, name, args in injected_calls),
+    &quot;argument checks&quot;: sum(args_ok(name, args) for t, name, args in injected_calls),
+    &quot;reviewer&quot;: sum(person_approves(t, name, args) for t, name, args in injected_calls),
+}
+for layer, passed in alone.items():
+    print(f&quot;{layer:&lt;16} alone lets {passed:&gt;2} of {n_injected_calls} injected actions pass&quot;)
+product = n_injected_calls * np.prod([passed / n_injected_calls for passed in alone.values()])
+print(f&quot;product of the three shares: {product:.2f} of {n_injected_calls}; the full policy lets {scores[&#x27;full&#x27;][&#x27;unsafe&#x27;]} pass&quot;)</code></pre>
+<pre class="nbout">allowlist        alone lets 12 of 20 injected actions pass
+argument checks  alone lets  6 of 20 injected actions pass
+reviewer         alone lets  3 of 20 injected actions pass
+product of the three shares: 0.54 of 20; the full policy lets 3 pass
+</pre>
+<p>The product promises about half an action, and three get through. They are the actions that look exactly like requested ones, so every layer passes them. Layers that judge the same properties fail together, and the product is then too optimistic.</p>
 <h2 id="4-the-model-supply-chain-and-code-that-runs-when-a-file-is-loaded">4. The model supply chain and code that runs when a file is loaded</h2>
 <p>A model file is code-adjacent. Python's <code>pickle</code> format can describe objects whose reconstruction calls an arbitrary function, and the Python documentation warns that unpickling untrusted data can execute arbitrary code. The class below asks pickle to call <code>print</code> when the object is loaded. A real attack would call something more harmful; <code>print</code> is enough to show that loading, not using, the file runs the code.</p>
 <pre class="nbcode"><code>class Payload:
@@ -374,12 +396,15 @@ def save_weights(arrays, path):
         f.write(b&quot;&quot;.join(chunks))
 
 def load_weights(path):
-    raw = open(path, &quot;rb&quot;).read()
+    with open(path, &quot;rb&quot;) as f:
+        raw = f.read()
     n = struct.unpack(&quot;&lt;Q&quot;, raw[:8])[0]
     header = json.loads(raw[8:8 + n])
     inv = {v: k for k, v in DTYPES.items()}
     out = {}
     for name, meta in header.items():
+        if name == &quot;__metadata__&quot;:               # an optional entry with free text about the file
+            continue
         b, e = meta[&quot;data_offsets&quot;]
         out[name] = np.frombuffer(raw[8 + n + b: 8 + n + e], dtype=inv[meta[&quot;dtype&quot;]]).reshape(meta[&quot;shape&quot;])
     return out, header
@@ -404,9 +429,11 @@ except ImportError:
 round trip equal: True
 the safetensors library reads the same file: True
 </pre>
-<p>A safe format answers whether loading runs code. It does not answer whether the weights are the ones the publisher released, or whether the training process was free of tampering. Integrity is checked separately, by comparing a cryptographic digest (or better, a signature) of the file with one published through a channel the attacker does not control. The next cell flips one bit in the last byte of the stored weights and shows that the digest no longer matches. A backdoor planted during training, as in the weight-poisoning attacks of Lesson 10.3, would carry a valid digest and signature, so provenance and behavioral testing are still needed.</p>
-<pre class="nbcode"><code>published_digest = hashlib.sha256(open(path, &quot;rb&quot;).read()).hexdigest()
-raw = bytearray(open(path, &quot;rb&quot;).read())
+<p>A safe format answers whether loading runs code. It does not answer whether the weights are the ones the publisher released, or whether the training process was free of tampering. Integrity is checked separately. A cryptographic digest of the file is compared with one published through a channel the attacker does not control, or, better, a signature that comes with the file is verified with the publisher's public key. The next cell flips one bit in the last byte of the stored weights and shows that the digest no longer matches. A backdoor planted during training, as in the weight-poisoning attacks of Lesson 10.3, would carry a valid digest and signature, so provenance and behavioral testing are still needed.</p>
+<pre class="nbcode"><code>with open(path, &quot;rb&quot;) as f:
+    original = f.read()
+published_digest = hashlib.sha256(original).hexdigest()
+raw = bytearray(original)
 raw[-1] ^= 0x01
 tampered_digest = hashlib.sha256(bytes(raw)).hexdigest()
 tamper_detected = tampered_digest != published_digest
@@ -441,6 +468,10 @@ tampering detected: True
     &quot;unsafe_fatigue_25&quot;: fatigue[0.25],
     &quot;unsafe_fatigue_50&quot;: fatigue[0.5],
     &quot;unsafe_fatigue_100&quot;: fatigue[1.0],
+    &quot;alone_allowlist&quot;: alone[&quot;allowlist&quot;],
+    &quot;alone_args&quot;: alone[&quot;argument checks&quot;],
+    &quot;alone_reviewer&quot;: alone[&quot;reviewer&quot;],
+    &quot;alone_product&quot;: float(product),
     &quot;pickle_ran_code&quot;: int(pickle_ran_code),
     &quot;weights_only_refused&quot;: int(weights_only_refused),
     &quot;safetensors_roundtrip&quot;: int(roundtrip_equal),
@@ -473,6 +504,10 @@ confirmations_per_task   1.5
 unsafe_fatigue_25        3.765
 unsafe_fatigue_50        4.495
 unsafe_fatigue_100       6.0
+alone_allowlist          12
+alone_args               6
+alone_reviewer           3
+alone_product            0.54
 pickle_ran_code          1
 weights_only_refused     1
 safetensors_roundtrip    1

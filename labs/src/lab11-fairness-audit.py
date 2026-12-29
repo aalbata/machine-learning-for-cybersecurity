@@ -262,9 +262,22 @@ print("days of the scanner host's false alerts:", sorted(set(train.loc[fa_all & 
 # %% [markdown]
 # The thresholds equalize the false positive rate on the days they were fitted to and not on the test days, where the gap is wider than under the global threshold. The last lines of the output show why. The IT team's authorized vulnerability scanner, host A010, runs at site A on days 3 and 9 and not during the test period. On the training days it produced most of site A's false alerts at site A's own threshold, and more than half of all false alerts at the global threshold. Site A therefore looked noisier in the past than it is now, its threshold was set high, and on the test days its false positive rate fell far below the 1% target. The same traffic explains why the global threshold gives only about half of its target rate on the test days. Equalization is a property of a threshold and a data distribution together. It has to be re-measured on every new period, which is why the audit plan in Lesson 11.3 includes monitoring per-group rates after deployment.
 #
+# Here the cause is known, so it can be removed. The next cell chooses the thresholds again after leaving out the scanner's records on days 3 and 9.
+
+# %%
+quiet = ~(scan_host & train["day"].isin([3, 9]).to_numpy())
+t_clean = {s: threshold_for_fpr(s_cal[quiet & (g_cal == s)], y_cal[quiet & (g_cal == s)], TARGET_FPR) for s in "AB"}
+clean_audit = audit(t_clean, "equal FPR, chosen in advance without the scanner")
+clean_ci = gap_intervals(t_clean)
+print(clean_audit[cols].round(4).to_string(index=False))
+print(f"site B minus site A, 95% interval of the FPR difference: {clean_ci['fpr'][0]:+.4f} to {clean_ci['fpr'][1]:+.4f}")
+
+# %% [markdown]
+# Without the scanner's records, the false positive rates on the test days are close to the 1% target and to each other. Handle known benign sources first, for example with an allow list for the scanner, and then set the thresholds. Monitoring remains necessary for the sources you do not know about.
+#
 # ## 7. A model card generated from the results
 #
-# The card below follows the sections proposed by Mitchell et al. (2019), with the training data summarized under model details instead of in a section of its own. Every number in it is read from the variables computed above, so rerunning the lab rewrites the card.
+# The card below follows the sections proposed by Mitchell et al. (2019), with the training data summarized under model details instead of in a section of its own. The measured values and the target rate are read from the variables computed above, so rerunning the lab updates them. Descriptions such as the split days are typed and have to be edited by hand.
 
 # %%
 def pct(x, d=1):
@@ -282,12 +295,12 @@ family_names = {"bruteforce": "brute force", "c2beacon": "command-and-control be
 family_rows = "\n".join(f"| {family_names[k]} | {int(fam.loc[k, ('size', 'A')])} | {pct(float(fam.loc[k, ('mean', 'A')]))} | "
                         f"{int(fam.loc[k, ('size', 'B')])} | {pct(float(fam.loc[k, ('mean', 'B')]))} |" for k in fam.index)
 missed = [family_names[k] for k in fam.index if fam.loc[k, ("mean", "A")] == 0 and fam.loc[k, ("mean", "B")] == 0]
-missed_text = " or ".join(missed) if missed else "no"
+missed_note = f"The detector caught none of the {' or '.join(missed)} records at either site, so another control has to cover them. " if missed else ""
 card = f"""### Model card for the connection detector (course example)
 
 #### Model details
 
-Logistic regression (scikit-learn `LogisticRegression`) on twelve numeric features, six of them log-transformed, and two one-hot encoded categorical features. Trained on days 0 to 9 of the synthetic course dataset `flows.csv`. Threshold {t_global:.3f}, chosen from out-of-fold scores on the training days for an overall false positive rate of {pct(TARGET_FPR)}.
+Developed for the course Machine Learning for Cybersecurity; version 1.0. Questions go to the author of the course. Logistic regression (scikit-learn `LogisticRegression`) on twelve numeric features, six of them log-transformed, and two one-hot encoded categorical features. Trained on days 0 to 9 of the synthetic course dataset `flows.csv`. Threshold {t_global:.3f}, chosen from out-of-fold scores on the training days for an overall false positive rate of {pct(TARGET_FPR)}.
 
 #### Intended use
 
@@ -323,16 +336,16 @@ False alerts cost analyst time and, if acted on, can lead to locked accounts and
 
 #### Caveats and recommendations
 
-Synthetic data; one split in time; intervals reflect resampling of connections, not variation between days. The detector caught none of the {missed_text} records at either site. The overall false positive rate on the test days was {pct(overall['fpr'], 2)}, below the {pct(TARGET_FPR)} target, because traffic from an authorized vulnerability scanner raised the threshold on the training days. Per-site thresholds that equalize the false positive rate on past data did not keep it equal on the test days. Monitor per-site rates weekly, re-check thresholds after any change in traffic, and do not use the detector for families it has not been tested on.
+Synthetic data; one split in time; intervals reflect resampling of connections, not variation between days. {missed_note}The overall false positive rate on the test days was {pct(overall['fpr'], 2)}, below the {pct(TARGET_FPR)} target, because traffic from an authorized vulnerability scanner raised the threshold on the training days. Per-site thresholds that equalize the false positive rate on past data did not keep it equal on the test days. Monitor per-site rates weekly, re-check thresholds after any change in traffic, and treat the recall of the families above as valid for these families only.
 """
 display(Markdown(card))
 
 # %% [markdown]
 # ## Try this
 #
-# - Lower the target false positive rate to `TARGET_FPR = 0.005` and rerun. Predict whether the ratio of the false positive rates of the two sites grows or shrinks, then check.
+# - Set `TARGET_FPR` to 0.02 and then to 0.005 and rerun. Print the number of false alerts at each site next to the ratio of the two rates. What would you report at 0.005, where the ratio rests on 1 and 4 false alerts?
 # - Add `site` to the features. Does the gap in the false positive rate at a global threshold change? Would you deploy that model, and what would you have to document?
-# - Replace connection-level resampling in `bootstrap` with resampling of whole days (four test days). How wide do the intervals become, and what does that say about evidence from four days?
+# - Replace connection-level resampling in `bootstrap` with resampling of whole days (pass the `day` column to the function). The interval of the true positive rate widens, while that of site A's false positive rate shrinks. Four days allow only 35 different resamples. Explain why neither interval can be trusted.
 #
 # ## Results summary
 
@@ -342,6 +355,9 @@ results = {
     "n_test_attacks_A": n_test_attacks["A"], "n_test_attacks_B": n_test_attacks["B"],
     "base_rate_test_A": base_rate_test["A"], "base_rate_test_B": base_rate_test["B"],
     "target_fpr": TARGET_FPR, "t_global": t_global,
+    "clean_fpr_A": float(clean_audit.set_index("site").loc["A", "fpr"]),
+    "clean_fpr_B": float(clean_audit.set_index("site").loc["B", "fpr"]),
+    "clean_fpr_gap_lo_pp": float(100 * clean_ci["fpr"][0]), "clean_fpr_gap_hi_pp": float(100 * clean_ci["fpr"][1]),
     "overall_tpr": overall["tpr"], "overall_fpr": overall["fpr"],
     "t_eqfpr_A": t_eqfpr["A"], "t_eqfpr_B": t_eqfpr["B"], "t_eqtpr_A": t_eqtpr["A"], "t_eqtpr_B": t_eqtpr["B"],
     "t_prosp_A": t_prosp["A"], "t_prosp_B": t_prosp["B"],

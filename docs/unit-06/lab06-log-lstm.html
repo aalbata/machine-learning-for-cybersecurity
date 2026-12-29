@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lab 6b. Detecting anomalous log sequences with an LSTM | Machine Learning for Cybersecurity</title>
+<meta name="description" content="Lab 6b. Detecting anomalous log sequences with an LSTM. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Lab 6b. Detecting anomalous log sequences with an LSTM | Machine Learning for Cybersecurity">
+<meta property="og:description" content="Lab 6b. Detecting anomalous log sequences with an LSTM. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
@@ -32,7 +36,6 @@ MathJax = {
 import subprocess, sys
 if &quot;google.colab&quot; in sys.modules:
     subprocess.run([sys.executable, &quot;-m&quot;, &quot;pip&quot;, &quot;install&quot;, &quot;-q&quot;, &quot;scikit-learn==1.9.0&quot;], check=True)</code></pre>
-<h1 id="lab-6b-detecting-anomalous-log-sequences-with-an-lstm">Lab 6b. Detecting anomalous log sequences with an LSTM</h1>
 <p>This lab builds a next-event model of system logs and uses it to flag anomalous sequences. It follows the idea behind DeepLog (Lesson 6.2), which learns what event usually follows a short history of events and flags any event that falls outside the model's top predictions. We compare a count-based n-gram baseline with a small LSTM, on synthetic logs with several kinds of injected anomalies, and report precision and recall.</p>
 <p>You will:</p>
 <ol>
@@ -109,8 +112,8 @@ example: BOS LOGIN AUTH_OK LIST_DIR LOGOUT EOS
 <p>We build anomalous sequences of three kinds, each a plausible deviation an intruder might cause.</p>
 <ul>
 <li>In <code>out_of_order</code>, two adjacent, different events of a normal sequence are swapped, for example a file written before the directory listing that should precede it. A swap is kept only if the resulting sequence contains at least one transition that the workflow cannot produce; otherwise the swapped sequence would be an ordinary normal sequence carrying an anomaly label.</li>
-<li>In <code>rare_transition</code>, the privileged step <code>RUN_PRIV</code> is repeated three to five times directly after authentication, a transition the normal workflow never produces.</li>
-<li>In <code>priv_without_auth</code>, a privileged action (<code>RUN_PRIV</code>) is reached without the preceding <code>REQUEST_PRIV</code> and <code>GRANT_PRIV</code>, modeling a privilege escalation that skips authorization.</li>
+<li>In <code>rare_transition</code>, the privileged step <code>RUN_PRIV</code> is repeated three to five times directly after authentication, a transition the normal workflow never produces. The rest of the session is ordinary.</li>
+<li>In <code>priv_without_auth</code>, one privileged action (<code>RUN_PRIV</code>) is inserted into a session that never contains <code>REQUEST_PRIV</code> and <code>GRANT_PRIV</code>, modeling a privilege escalation that skips authorization.</li>
 </ul>
 <pre class="nbcode"><code>def event_name(i):
     return &quot;BOS&quot; if i == BOS else (&quot;EOS&quot; if i == EOS else EVENTS[i])
@@ -134,17 +137,16 @@ def make_out_of_order():
 
 
 def make_rare_transition():
-    s = [BOS, E[&quot;LOGIN&quot;], E[&quot;AUTH_OK&quot;]]
-    for _ in range(rng.integers(3, 6)):
-        s.append(E[&quot;RUN_PRIV&quot;])  # running a privileged step repeatedly without ever requesting it
-    s += [E[&quot;LOGOUT&quot;], EOS]
-    return s
+    s = sample_normal()  # BOS, LOGIN, AUTH_OK, then the rest of an ordinary session
+    return s[:3] + [E[&quot;RUN_PRIV&quot;]] * int(rng.integers(3, 6)) + s[3:]
 
 
 def make_priv_without_auth():
-    s = [BOS, E[&quot;LOGIN&quot;], E[&quot;AUTH_OK&quot;], E[&quot;LIST_DIR&quot;]]
-    s += [E[&quot;RUN_PRIV&quot;], E[&quot;WRITE_FILE&quot;], E[&quot;LOGOUT&quot;], EOS]
-    return s
+    while True:
+        s = sample_normal()
+        if E[&quot;REQUEST_PRIV&quot;] not in s:
+            i = int(rng.integers(3, len(s) - 2))  # any event between authentication and logout
+            return s[:i + 1] + [E[&quot;RUN_PRIV&quot;]] + s[i + 1:]
 
 
 KINDS = [&quot;out_of_order&quot;, &quot;rare_transition&quot;, &quot;priv_without_auth&quot;]
@@ -158,8 +160,11 @@ for k in KINDS:
     for _ in range(n_anom_each):
         anom_seqs.append(MAKERS[k]())
         anom_kinds.append(k)
-print(f&quot;generated {len(anom_seqs)} anomalous sequences, {n_anom_each} of each kind&quot;)</code></pre>
+print(f&quot;generated {len(anom_seqs)} anomalous sequences, {n_anom_each} of each kind&quot;)
+distinct = {k: len({tuple(s) for s, kind in zip(anom_seqs, anom_kinds) if kind == k}) for k in KINDS}
+print(&quot;distinct sequences per kind:&quot;, distinct)</code></pre>
 <pre class="nbout">generated 600 anomalous sequences, 200 of each kind
+distinct sequences per kind: {&#x27;out_of_order&#x27;: 105, &#x27;rare_transition&#x27;: 137, &#x27;priv_without_auth&#x27;: 117}
 </pre>
 <h2 id="3-train-and-test-sets">3. Train and test sets</h2>
 <p>The models see only normal sequences during training, as a detector would when normal behavior is known but attacks are not. The test set mixes held-out normal sequences with the anomalies.</p>
@@ -252,27 +257,30 @@ for ep in range(EPOCHS):
 
 
 @torch.no_grad()
-def lstm_flags(seq, g):
+def lstm_probs(seq):
+    &quot;&quot;&quot;Predicted probability of every possible next event at each position of the sequence.&quot;&quot;&quot;
     model.eval()
     x = torch.tensor(seq[:-1], dtype=torch.long).unsqueeze(0)
-    logits = model(x)[0]
-    topg = logits.topk(g, dim=-1).indices.numpy()
+    return model(x)[0].softmax(dim=-1)
+
+
+def lstm_flags(seq, g, floor=0.0):
+    &quot;&quot;&quot;Flag a sequence if an event is outside the top g or has a predicted probability below the floor.&quot;&quot;&quot;
+    probs = lstm_probs(seq)
+    topg = probs.topk(g, dim=-1).indices.numpy()
     targets = np.array(seq[1:])
     for t in range(len(targets)):
-        if targets[t] not in topg[t]:
+        if targets[t] not in topg[t] or probs[t, targets[t]] &lt; floor:
             return True
     return False</code></pre>
-<pre class="nbout">epoch 1: mean batch loss 1.4204
+<pre class="nbout">epoch 1: mean batch loss 1.4173
+epoch 2: mean batch loss 0.7365
 </pre>
-<pre class="nbout">epoch 2: mean batch loss 0.7393
+<pre class="nbout">epoch 3: mean batch loss 0.7082
+epoch 4: mean batch loss 0.7042
 </pre>
-<pre class="nbout">epoch 3: mean batch loss 0.7078
-</pre>
-<pre class="nbout">epoch 4: mean batch loss 0.7037
-</pre>
-<pre class="nbout">epoch 5: mean batch loss 0.7042
-</pre>
-<pre class="nbout">epoch 6: mean batch loss 0.7011
+<pre class="nbout">epoch 5: mean batch loss 0.7032
+epoch 6: mean batch loss 0.7000
 </pre>
 <h2 id="6-precision-and-recall-for-several-g">6. Precision and recall for several g</h2>
 <p>A larger <code>g</code> makes each model more permissive, because more continuations count as normal and fewer sequences are flagged. We sweep g and report precision and recall for both models, treating a flagged sequence as a positive prediction.</p>
@@ -300,11 +308,11 @@ for g in G_VALUES:
     print(f&quot;g={g}  n-gram P={pn:.3f} R={rn:.3f}   LSTM P={pl:.3f} R={rl:.3f}&quot;)</code></pre>
 <pre class="nbout">g=1  n-gram P=0.231 R=1.000   LSTM P=0.231 R=1.000
 </pre>
-<pre class="nbout">g=2  n-gram P=0.253 R=1.000   LSTM P=0.285 R=1.000
+<pre class="nbout">g=2  n-gram P=0.253 R=1.000   LSTM P=0.279 R=1.000
 </pre>
 <pre class="nbout">g=3  n-gram P=0.431 R=1.000   LSTM P=0.462 R=1.000
 </pre>
-<pre class="nbout">g=4  n-gram P=1.000 R=1.000   LSTM P=1.000 R=0.953
+<pre class="nbout">g=4  n-gram P=1.000 R=1.000   LSTM P=1.000 R=0.977
 </pre>
 <p>Recall per anomaly kind shows which deviations each model catches. The cell below prints it at g = 2 and at g = 4, the largest number of successors any event has in the workflow.</p>
 <pre class="nbcode"><code>_, _, kn2, _ = evaluate(ngram_flags, 2)
@@ -313,15 +321,27 @@ _, _, kn4, _ = evaluate(ngram_flags, 4)
 _, _, kl4, _ = evaluate(lstm_flags, 4)
 for k in KINDS:
     print(f&quot;{k:&lt;18} g=2: n-gram {kn2[k]:.2f}  LSTM {kl2[k]:.2f}   g=4: n-gram {kn4[k]:.2f}  LSTM {kl4[k]:.2f}&quot;)</code></pre>
-<pre class="nbout">out_of_order       g=2: n-gram 1.00  LSTM 1.00   g=4: n-gram 1.00  LSTM 0.86
+<pre class="nbout">out_of_order       g=2: n-gram 1.00  LSTM 1.00   g=4: n-gram 1.00  LSTM 0.93
 rare_transition    g=2: n-gram 1.00  LSTM 1.00   g=4: n-gram 1.00  LSTM 1.00
 priv_without_auth  g=2: n-gram 1.00  LSTM 1.00   g=4: n-gram 1.00  LSTM 1.00
 </pre>
+<h2 id="7-does-the-model-or-the-rule-make-the-difference">7. Does the model or the rule make the difference?</h2>
+<p>The two models do not use quite the same rule. The n-gram model rejects every event it never counted after the current history, however large g is. The LSTM gives every event some probability, so its top g always contains g events, even after <code>LOGIN</code>, which has a single possible successor. A lower limit on the probability gives the LSTM the same kind of rejection. The limit can be set without any anomaly. The cell finds the smallest probability that the LSTM gives to an event of a normal training sequence and then uses a limit well below it.</p>
+<pre class="nbcode"><code>min_train_prob = min(float(lstm_probs(s)[range(len(s) - 1), s[1:]].min()) for s in train_seqs)
+FLOOR = 0.01
+print(f&quot;smallest probability of an event in a normal training sequence: {min_train_prob:.3f}; limit: {FLOOR}&quot;)
+p_floor, r_floor, k_floor, _ = evaluate(lambda s, g: lstm_flags(s, g, FLOOR), 4)
+print(f&quot;g=4  LSTM with the limit: P={p_floor:.3f} R={r_floor:.3f}&quot;, {k: round(v, 2) for k, v in k_floor.items()})</code></pre>
+<pre class="nbout">smallest probability of an event in a normal training sequence: 0.094; limit: 0.01
+</pre>
+<pre class="nbout">g=4  LSTM with the limit: P=1.000 R=1.000 {&#x27;out_of_order&#x27;: 1.0, &#x27;rare_transition&#x27;: 1.0, &#x27;priv_without_auth&#x27;: 1.0}
+</pre>
+<p>Compare this line with the g = 4 results above. The difference between the two models came from the decision rule, not from what they learned.</p>
 <h2 id="try-this">Try this</h2>
 <ul>
 <li>Change the history length <code>W</code> of the n-gram model to 1 and predict, before running it, whether its recall on out-of-order anomalies can change (every kept swap contains a transition that never occurs in training); then compare its precision at g = 2 and g = 3 with the values above.</li>
-<li>Add a fourth anomaly kind that repeats a normal event many more times than usual and check which model notices.</li>
-<li>Reduce the training set to 500 sequences and compare how the two models degrade.</li>
+<li>Add a fourth anomaly kind that repeats a normal event 15 to 24 times. Predict, before running it, whether either model notices at g = 4. (The top-g rule judges one event at a time.) Then flag every sequence in which an event occurs more often than in any training sequence, and compare.</li>
+<li>Reduce the training set to 500 sequences with <code>train_seqs = normal_seqs[:500]</code> and compare how the two models degrade. Leave <code>split</code> alone, because it also defines the test set. Then raise <code>EPOCHS</code> to 48, which gives the LSTM as many weight updates as before, and compare again.</li>
 </ul>
 <h2 id="results-summary">Results summary</h2>
 <p>These are the numbers quoted in the lesson text.</p>
@@ -357,6 +377,9 @@ results = {
     &quot;lstm_recall_ooo_g4&quot;: float(kl4[&quot;out_of_order&quot;]),
     &quot;lstm_recall_rare_g4&quot;: float(kl4[&quot;rare_transition&quot;]),
     &quot;lstm_recall_priv_g4&quot;: float(kl4[&quot;priv_without_auth&quot;]),
+    &quot;distinct_ooo&quot;: distinct[&quot;out_of_order&quot;], &quot;distinct_rare&quot;: distinct[&quot;rare_transition&quot;], &quot;distinct_priv&quot;: distinct[&quot;priv_without_auth&quot;],
+    &quot;min_train_prob&quot;: min_train_prob, &quot;floor&quot;: FLOOR,
+    &quot;lstm_p_g4_floor&quot;: float(p_floor), &quot;lstm_r_g4_floor&quot;: float(r_floor),
 }
 for k, v in results.items():
     print(f&quot;{k:&lt;22} {v}&quot;)
@@ -391,12 +414,12 @@ ngram_p_g2             0.2528445006321112
 ngram_r_g2             1.0
 lstm_p_g1              0.23076923076923078
 lstm_r_g1              1.0
-lstm_p_g2              0.285442435775452
+lstm_p_g2              0.27945971122496505
 lstm_r_g2              1.0
 lstm_p_g3              0.4618937644341801
 lstm_r_g3              1.0
 lstm_p_g4              1.0
-lstm_r_g4              0.9533333333333334
+lstm_r_g4              0.9766666666666667
 ngram_p_g4             1.0
 ngram_r_g4             1.0
 ngram_p_g3             0.43103448275862066
@@ -410,9 +433,16 @@ lstm_recall_priv_g2    1.0
 ngram_recall_ooo_g4    1.0
 ngram_recall_rare_g4   1.0
 ngram_recall_priv_g4   1.0
-lstm_recall_ooo_g4     0.86
+lstm_recall_ooo_g4     0.93
 lstm_recall_rare_g4    1.0
 lstm_recall_priv_g4    1.0
+distinct_ooo           105
+distinct_rare          137
+distinct_priv          117
+min_train_prob         0.09392391890287399
+floor                  0.01
+lstm_p_g4_floor        1.0
+lstm_r_g4_floor        1.0
 </pre>
 
 <nav class="pager" aria-label="Course pages"><a href="../index.html">Contents</a>

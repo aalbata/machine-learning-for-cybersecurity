@@ -1,3 +1,23 @@
+hollmann2025:
+  type: article
+  authors: ["Hollmann, Noah", "Müller, Samuel", "Purucker, Lennart", "Krishnakumar, Arjun", "Körfer, Max", "Hoo, Shi Bin", "Schirrmeister, Robin Tibor", "Hutter, Frank"]
+  year: 2025
+  title: "Accurate predictions on small data with a tabular foundation model"
+  venue: "Nature"
+  volume: 637
+  issue: 8045
+  pages: "319-326"
+  doi: "10.1038/s41586-024-08328-6"
+
+erickson2025:
+  type: inproceedings
+  authors: ["Erickson, Nick", "Purucker, Lennart", "Tschalzev, Andrej", "Holzmüller, David", "Desai, Prateek Mutalik", "Salinas, David", "Hutter, Frank"]
+  year: 2025
+  title: "TabArena: A living benchmark for machine learning on tabular data"
+  venue: "Advances in Neural Information Processing Systems 38 (NeurIPS 2025), Datasets and Benchmarks Track"
+  pages: "17285-17350"
+  doi: "10.52202/085713-0519"
+
 arp2022:
   type: inproceedings
   authors: ["Arp, Daniel", "Quiring, Erwin", "Pendlebury, Feargus", "Warnecke, Alexander", "Pierazzi, Fabio", "Wressnegger, Christian", "Cavallaro, Lorenzo", "Rieck, Konrad"]

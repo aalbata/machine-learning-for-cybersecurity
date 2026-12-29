@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Unit 5 exercises | Machine Learning for Cybersecurity</title>
+<meta name="description" content="Unit 5 exercises. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Unit 5 exercises | Machine Learning for Cybersecurity">
+<meta property="og:description" content="Unit 5 exercises. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
@@ -70,7 +74,7 @@ c &amp;= W_2 b_1 + b_2 \\
 <p>For the stochastic solvers, <code>max_iter</code> counts epochs, and <code>loss_curve_</code> gets one value per epoch, the training loss averaged over that epoch (including the L2 penalty). It has 20 values, and its horizontal axis is the epoch, not the iteration.</p>
 </li>
 <li>
-<p><code>MLPClassifier</code> indeed has no dropout. It can still be regularized, through the L2 penalty <code>alpha</code> and through <code>early_stopping=True</code>, which holds out a random, stratified validation fraction of the training data. For time-ordered security data that random fraction is not a good validation set, so training for a fixed number of epochs and choosing among models on a later validation period is safer.</p>
+<p><code>MLPClassifier</code> indeed has no dropout. It can still be regularized, through the L2 penalty <code>alpha</code> and through <code>early_stopping=True</code>, which holds out a random, stratified validation fraction of the training data and watches the accuracy on it. For time-ordered security data that random fraction is not a good validation set, and accuracy says little when attacks are rare, so training for a fixed number of epochs and choosing among models on a later validation period is safer.</p>
 </li>
 </ol></details>
 
@@ -98,13 +102,14 @@ v_2 &amp;= 0.999 \times 0.00004 \\
 <h2 id="exercise-5-writing-a-gradient-check">Exercise 5. Writing a gradient check</h2>
 <p>Write a function that takes a PyTorch model, a batch <span class="arithmatex">\((X, y)\)</span> and a loss function, and compares the autograd gradient of randomly chosen parameters with a central-difference estimate. Use double precision. Test it on a small network.</p>
 <details class="answer"><summary>Show the answer</summary><p>The function below perturbs one parameter entry at a time by <span class="arithmatex">\(\pm\epsilon\)</span>, where <span class="arithmatex">\(\epsilon\)</span> is the finite-difference step (the argument <code>eps</code>, <span class="arithmatex">\(10^{-6}\)</span> by default, unrelated to the Adam constant of Exercise 4), recomputes the loss without tracking gradients, and compares the central difference with the gradient from <code>backward()</code>.</p>
-<div class="code"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<div class="code"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">copy</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">torch</span><span class="w"> </span><span class="kn">import</span> <span class="n">nn</span>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">grad_check</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">loss_fn</span><span class="p">,</span> <span class="n">eps</span><span class="o">=</span><span class="mf">1e-6</span><span class="p">,</span> <span class="n">n_checks</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Compare autograd gradients with central differences</span>
 <span class="sd">    at randomly chosen parameter entries."""</span>
-    <span class="n">model</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">double</span><span class="p">()</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">model</span><span class="p">)</span><span class="o">.</span><span class="n">double</span><span class="p">()</span>
     <span class="n">X</span><span class="p">,</span> <span class="n">y</span> <span class="o">=</span> <span class="n">X</span><span class="o">.</span><span class="n">double</span><span class="p">(),</span> <span class="n">y</span><span class="o">.</span><span class="n">double</span><span class="p">()</span>
     <span class="n">model</span><span class="o">.</span><span class="n">zero_grad</span><span class="p">()</span>
     <span class="n">loss_fn</span><span class="p">(</span><span class="n">model</span><span class="p">(</span><span class="n">X</span><span class="p">)</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">y</span><span class="p">)</span><span class="o">.</span><span class="n">backward</span><span class="p">()</span>
@@ -145,7 +150,7 @@ v_2 &amp;= 0.999 \times 0.00004 \\
 </ol>
 <details class="answer"><summary>Show the answer</summary><ol>
 <li>
-<p>The 100 alerts contain 80 attacks and 20 normal records. Over the four test days that is 5 false alerts per day.</p>
+<p>The 100 alerts contain 80 attacks and 20 normal records. Over the four test days that is on average 5 false alerts per day.</p>
 </li>
 <li>
 <p>Dividing the number of false alerts by the share of normal records above the threshold gives the number of normal records, about ten thousand. Lab 4 reports 10,063 normal records in the same test period (both labs use the same deduplicated records and days). A rate that rounds to a fraction of a percent still produces a large share of the alerts, because the normal class is more than 20 times larger than the attack class.</p>

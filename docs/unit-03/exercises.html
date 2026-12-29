@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Unit 3 exercises | Machine Learning for Cybersecurity</title>
+<meta name="description" content="Unit 3 exercises. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Unit 3 exercises | Machine Learning for Cybersecurity">
+<meta property="og:description" content="Unit 3 exercises. Machine Learning for Cybersecurity, a free course by Dr. Ali Al Bataineh.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
@@ -120,7 +124,7 @@ b &amp;= -1 - 0.5 \times 0.0578 \\
 (c) Which points are support vectors, which violate the margin, and which are misclassified?</p>
 <details class="answer"><summary>Show the answer</summary><p>(a) <span class="arithmatex">\(\lVert\mathbf{w}\rVert = \sqrt{5} = 2.236\)</span>, so the margin is <span class="arithmatex">\(2/\sqrt5 \approx 0.894\)</span>.</p>
 <p>(b) The values <span class="arithmatex">\(f(\mathbf{x}) = 2x_1 - x_2 - 1\)</span> are 2, 1, 0.5, <span class="arithmatex">\(-1\)</span>, <span class="arithmatex">\(-0.5\)</span> and 0.5, so <span class="arithmatex">\(y f\)</span> is 2, 1, 0.5, 1, 0.5 and <span class="arithmatex">\(-0.5\)</span>, and the hinge losses <span class="arithmatex">\(\max(0, 1 - yf)\)</span> are 0, 0, 0.5, 0, 0.5 and 1.5.</p>
-<p>(c) Points (1, 0) and (0, 0) lie exactly on the margin (<span class="arithmatex">\(yf = 1\)</span>). Points (1.5, 1.5) and (1, 1.5) are inside the margin but on the correct side (<span class="arithmatex">\(0 &lt; yf &lt; 1\)</span>). Point (1, 0.5) is misclassified (<span class="arithmatex">\(yf &lt; 0\)</span>). If these <span class="arithmatex">\(\mathbf{w}\)</span> and <span class="arithmatex">\(b\)</span> solved the soft-margin problem, the support vectors would be among the five points on or inside the margin (the three strictly inside it certainly), and point (2, 1), beyond the margin, would not affect the solution. Whether they are optimal for some <span class="arithmatex">\(C\)</span> is a separate question; the exercise only evaluates them.</p></details>
+<p>(c) Points (1, 0) and (0, 0) lie exactly on the margin (<span class="arithmatex">\(yf = 1\)</span>). Points (1.5, 1.5) and (1, 1.5) are inside the margin but on the correct side (<span class="arithmatex">\(0 &lt; yf &lt; 1\)</span>). Point (1, 0.5) is misclassified (<span class="arithmatex">\(yf &lt; 0\)</span>). These three points, with <span class="arithmatex">\(yf &lt; 1\)</span>, violate the margin. If these <span class="arithmatex">\(\mathbf{w}\)</span> and <span class="arithmatex">\(b\)</span> solved the soft-margin problem, the support vectors would be among the five points on or inside the margin (the three strictly inside it certainly), and point (2, 1), beyond the margin, would not affect the solution. Whether they are optimal for some <span class="arithmatex">\(C\)</span> is a separate question; the exercise only evaluates them.</p></details>
 
 <h2 id="exercise-4-choosing-a-split">Exercise 4. Choosing a split</h2>
 <p>A tree node holds 200 connections, 40 of them attacks. Three candidate splits are available. The table below gives, for each split, the number of records in each child and, in parentheses, the number of attacks among them.</p>

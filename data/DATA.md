@@ -26,7 +26,7 @@ Connection records from two office sites over 14 days, 37,873 rows in all, of wh
 | `packets` | Packets in both directions |
 | `failed_logins` | Failed login attempts within the connection |
 | `count` | Connections from the same source to the same destination in a short preceding window |
-| `srv_count` | Connections from the same source to the same service in that window |
+| `srv_count` | How many of those connections went to the same service, at most `count` |
 | `serror_rate` | Share of those connections with SYN errors |
 | `rerror_rate` | Share of those connections rejected |
 | `same_srv_rate` | Share of those connections to the same service |
@@ -50,7 +50,7 @@ Properties built into the data on purpose:
 
 - Benign activity that resembles attacks, namely an authorized vulnerability scanner at site A on two days, nightly backups that upload large volumes, administrators who sometimes mistype passwords, and a misconfigured service that retries a closed port.
 - Stealthy attacks. A share of each attack family is blended toward the benign behavior it imitates, so the classes overlap.
-- A new family. `c2beacon` (periodic check-ins from a compromised host) first appears on day 10, so a detector trained on earlier days has never seen it.
+- A new family. `c2beacon` (check-ins from a compromised host, at random times) first appears on day 10, so a detector trained on earlier days has never seen it.
 - Different base rates at the two sites, used in Unit 11.
 - Collector retransmissions. 1,103 records are exact duplicates of other records, used in Unit 2 to show how duplicates leak across random splits.
 

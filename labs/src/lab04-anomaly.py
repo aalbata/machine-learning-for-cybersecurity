@@ -164,13 +164,13 @@ dbscan_noise_normal = float(noise[lab2 == 0].mean())
 dbscan_noise_attack = float(noise[lab2 == 1].mean())
 
 # %% [markdown]
-# Attacks are more likely than normal records to be labeled noise, but most noise points are still normal, because normal records are far more numerous. This pattern returns in every detector below.
+# Attacks are more likely than normal records to be labeled noise, but most noise points are still normal, because normal records are far more numerous. The detectors below show the same pattern once the list of alerts is as long as the number of attacks (section 8).
 #
 # ## 5. Three anomaly detectors in two training settings
 #
 # In the novelty setting each detector is trained on the normal records of days 0 to 9 only. This assumes someone has labeled the training period, which in practice means it has been reviewed. In the contaminated setting it is trained on all records of days 0 to 9, attacks included, as happens when nobody has reviewed the data. Both are scored on days 10 to 13. For every detector a higher score means more anomalous; we use the negative of scikit-learn's `score_samples`.
 #
-# The training time of the one-class SVM grows at least quadratically with the number of training records, so it is trained on a random sample of 5,000 records in each setting.
+# The training time of the one-class SVM grows at least quadratically with the number of training records, so it is trained on a random sample of 5,000 records in each setting. Its parameter `nu` is fixed at 0.05 in both settings and was not tuned; that is above the share of attacks in the contaminated training data. Both settings share the scaler of section 1, which was fitted on all training records, so they differ only in the records the detectors are fitted on.
 
 # %%
 settings = {"novelty": train_mask & (y == 0), "contaminated": train_mask}
@@ -196,7 +196,29 @@ print(table.round(3))
 print(f"test base rate (about the AP of a random ranking): {y_test.mean():.3f}")
 
 # %% [markdown]
-# Compare each row. Contamination of the training data lowers the AP of LOF sharply and that of the one-class SVM less, while the isolation forest scores slightly higher in the contaminated setting. LOF compares the density around a point with the density around its training neighbors. When the training data contains attacks of the same kind, a test attack finds those attacks among its neighbors and no longer looks locally sparse; section 9 shows this most clearly for denial of service.
+# Compare each row. Contamination of the training data lowers the AP of LOF sharply and that of the one-class SVM less, while the isolation forest scores slightly higher in the contaminated setting. The next cell checks whether that small rise means anything. LOF compares the density around a point with the density around its training neighbors. When the training data contains attacks of the same kind, a test attack finds those attacks among its neighbors and no longer looks locally sparse; section 9 shows this most clearly for denial of service.
+#
+# The isolation forest and the one-class SVM draw random subsamples, so each value above comes from one draw. The next cell repeats both with 20 seeds and also records the precision among the 100 highest-scored records and the share of the denial-of-service records found there.
+
+# %%
+draws = []
+for setting, mask in settings.items():
+    X_fit = Z[mask]
+    for seed in range(20):
+        sub = np.random.default_rng(seed).choice(len(X_fit), 5000, replace=False)
+        for name, m in [("isolation forest", IsolationForest(n_estimators=200, random_state=seed, n_jobs=-1).fit(X_fit)),
+                        ("one-class SVM", OneClassSVM(kernel="rbf", gamma="scale", nu=0.05).fit(X_fit[sub]))]:
+            s = -m.score_samples(Z_test)
+            top = np.zeros(len(s), bool)
+            top[np.argsort(-s, kind="stable")[:100]] = True
+            draws.append(dict(detector=name, setting=setting, seed=seed, ap=average_precision_score(y_test, s),
+                              p100=y_test[top].mean(), dos=top[(test["attack_type"] == "dos").to_numpy()].mean()))
+draws = pd.DataFrame(draws)
+draw_stats = draws.groupby(["detector", "setting"])[["ap", "p100", "dos"]].agg(["mean", "std"])
+print(draw_stats.round(3).to_string())
+
+# %% [markdown]
+# The forest's AP differs between seeds by about as much as between the two settings, so one run cannot show whether contamination changes it. The fall of the one-class SVM is many times larger than its variation between draws. LOF has no random component, and its fall is larger still. At the top of the list the forest does change. With contaminated training data it finds more of the denial-of-service records among its first 100 alerts.
 #
 # ## 6. The contamination parameter moves the threshold only
 #
@@ -302,7 +324,7 @@ for key, s in scores.items():
 #
 # ## 9. Recall per attack family at an alert budget
 #
-# Now fix an alert budget of 25 alerts per day, 100 over the four test days. Which attacks do the 100 highest-scored records contain?
+# Now fix a budget of 100 alerts over the four test days, 25 per day on average. Which attacks do the 100 highest-scored records contain?
 
 # %%
 BUDGET = 100
@@ -318,13 +340,37 @@ print(rf.round(2))
 # %% [markdown]
 # Recall differs sharply by family and by detector. Every detector trained on clean data finds part of the denial-of-service records, which flood a target with half-open connections. The `c2beacon` family is new in the test period, the situation anomaly detection is often said to be made for, yet its small, regular connections resemble ordinary web traffic, and the cell above shows how few of them reach the top 100 of any ranking. Being new in the test period did not make these records unusual in feature space.
 #
+# This budget ignores the days. All denial-of-service records of the test period fall on one day, and such a burst can take far more than 25 alerts there. A team that reviews 25 alerts every day would instead take the 25 highest-scored records of each day.
+
+# %%
+def top_per_day(score, per_day):
+    """Flag the per_day highest-scored records of each test day."""
+    flagged = np.zeros(len(score), bool)
+    for d in np.unique(test["day"]):
+        i = np.flatnonzero((test["day"] == d).to_numpy())
+        flagged[i[np.argsort(-score[i], kind="stable")[:per_day]]] = True
+    return flagged
+
+
+print("denial-of-service records by day:", test.loc[test["attack_type"] == "dos", "day"].value_counts().to_dict())
+daily = {}
+for (setting, name), s in scores.items():
+    pooled_days = test.loc[np.argsort(-s, kind="stable")[:BUDGET], "day"].value_counts()
+    flagged = top_per_day(s, BUDGET // 4)
+    daily[(setting, name)] = {"busiest day, pooled": int(pooled_days.max()), "precision": float(y_test[flagged].mean()),
+                              **{f: float(flagged[(test["attack_type"] == f).to_numpy()].mean()) for f in families}}
+print(pd.DataFrame(daily).T.round(2).to_string())
+
+# %% [markdown]
+# With 25 alerts each day, no detector can find more than half of the 50 denial-of-service records, because they all fall on one day. The other days give their alerts to lower-ranked records, so precision falls for almost every detector. Report which of the two budgets you used, because they answer different questions.
+#
 # ## Try this
 #
 # - Add `hour` as a feature and predict what happens to the backup false alarms. Then run it.
 # - Remove the IT scanner records from the novelty training set and refit. Does recall on the `scan` family rise for any detector?
 # - Change `n_neighbors` of LOF from 20 to 100 in the contaminated setting. Does the larger neighborhood dilute the training attacks enough to recover AP?
 # - Set the budget to 25 alerts in total and recompute the per-family recall.
-# - Fit k-means with k equal to the number of attack families plus one and cross-tabulate the clusters against `attack_type`.
+# - Fit k-means with k = 10 and cross-tabulate the clusters against `attack_type`. Does any cluster with many attacks become pure?
 #
 # ## Results summary
 #
@@ -388,6 +434,18 @@ results = {
 }
 for (setting, name), v in ap.items():
     results["ap_" + key_name(setting, name)] = float(v)
+exfil_cluster = (tr["cluster"] == tr.loc[tr["attack_type"] == "exfil", "cluster"].mode()[0]).to_numpy()
+results["exfil_cluster_exfil"] = int((tr_behavior[exfil_cluster] == "exfil").sum())
+results["exfil_cluster_backup"] = int((tr_behavior[exfil_cluster] == "backup").sum())
+for (name, setting), row in draw_stats.iterrows():
+    for metric in ["ap", "p100", "dos"]:
+        results[f"draws_{metric}_{key_name(setting, name)}"] = float(row[(metric, "mean")])
+        results[f"draws_{metric}_sd_{key_name(setting, name)}"] = float(row[(metric, "std")])
+for (setting, name), row in daily.items():
+    results[f"day_max_{key_name(setting, name)}"] = row["busiest day, pooled"]
+    results[f"day_p_{key_name(setting, name)}"] = row["precision"]
+    results[f"day_dos_{key_name(setting, name)}"] = row["dos"]
+results["dos_day"] = int(test.loc[test["attack_type"] == "dos", "day"].iloc[0])
 for (setting, name), p in prec_k.items():
     kn = key_name(setting, name)
     results[f"p50_{kn}"] = float(p[50 - 10])

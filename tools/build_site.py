@@ -246,6 +246,32 @@ def number_figures():
                 FIG_NUMBERS[name] = (f"{u}.{n}", f"../{unit_id}/{lesson['slug']}.html#fig-{name}")
 
 
+def plain_math(text):
+    """Write the simple TeX of a caption in plain characters."""
+    ref = r"\\eqref\{[^}]+\}"
+    text = re.sub(rf", equation {ref}(,|(?=\.))", "", text)
+    text = re.sub(rf"equations {ref} and {ref}", "the equations in the text", text)
+    text = re.sub(rf"equation {ref}", "the equation in the text", text)
+    text = re.sub(rf"\s*{ref}", "", text)
+    text = re.sub(r"\\\(|\\\)|\\left|\\right|\\,", "", text)
+    text = re.sub(r"\\(?:text|mathrm)\{([^}]*)\}", r"\1", text).replace("\\varepsilon", "epsilon")
+    text = re.sub(r"\\([A-Za-z]+)", r"\1", text)
+    return re.sub(r"([_^])\{([^{}]*)\}", r"\1\2", text)
+
+
+def figure_alt(caption, where):
+    """The text alternative of a figure: its number and the first sentence of its caption.
+
+    The whole caption follows the image, so the alternative stays short and is never cut."""
+    text = html.unescape(re.sub(r"<[^>]+>", "", caption)).strip()
+    number, _, rest = text.partition(". ")
+    first = re.split(r"(?<=\.)(?<!al\.)(?<!vs\.)\s+(?=[A-Z(\\])", rest)[0]
+    alt = plain_math(f"{number}. {first}")
+    if re.search(r"[\\{}]|\[\+?@|\[\[", alt):
+        fail(f"{where}: the first sentence of the caption of {number} has markup that a text alternative cannot show")
+    return html.escape(alt)
+
+
 def blocks(text, where, depth):
     """Expand ::: blocks before Markdown conversion."""
     out = []
@@ -279,7 +305,7 @@ def blocks(text, where, depth):
             src = f"{depth}figures/{arg}.svg"
             cap = inner.strip()
             cap = re.sub(r"^<p>", f"<p><span class=\"fignum\">Figure {num}.</span> ", cap, count=1)
-            alt = html.escape(re.sub(r"<[^>]+>", "", cap))[:300]
+            alt = figure_alt(cap, where)
             out.append(f'\n<figure id="fig-{arg}"><a href="{src}"><img src="{src}" alt="{alt}" loading="lazy"></a>'
                        f"<figcaption>{cap}</figcaption></figure>\n")
         elif kind == "answer":
@@ -367,7 +393,8 @@ def render_notebook(lab, out_dir):
         if cell["cell_type"] == "markdown":
             if "colab-badge" in src or "colab.research.google.com" in src:
                 continue
-            parts.append(md(src))
+            # The page already shows the title of the lab, so the notebook's own title is left out.
+            parts.append(md(re.sub(r"\A# .*\n*", "", src)))
             continue
         if cell["cell_type"] != "code":
             continue
@@ -395,8 +422,14 @@ def render_notebook(lab, out_dir):
 PAGE = (ASSETS / "page.html").read_text(encoding="utf-8")
 
 
-def page(title, heading, body, depth, kicker="", pager="", refs_html=""):
+def page(title, heading, body, depth, kicker="", pager="", refs_html="", summary=""):
+    """Fill the page template. The summary is what search engines and shared links show."""
+    if not summary:
+        lesson = re.search(r"Lesson [\d.]+$", kicker)
+        lesson = f"{lesson.group(0)}. " if lesson else ""
+        summary = f'{lesson}{title.split(" | ")[0]}. {COURSE["title"]}, a free course by {COURSE["author"]}.'
     return (PAGE.replace("{{title}}", html.escape(title))
+                .replace("{{summary}}", html.escape(summary))
                 .replace("{{site_title}}", html.escape(COURSE["title"]))
                 .replace("{{kicker}}", kicker)
                 .replace("{{heading}}", heading)
@@ -545,7 +578,8 @@ def build_unit(unit_id, unit):
             + (f"<h2>Practice</h2><ul class=\"practice\">{''.join(extra)}</ul>" if extra else ""))
     path = f"{unit_id}/index.html"
     write(path, page(f"Unit {u}. {unit['title']} | {COURSE['title']}", f"Unit {u}. {html.escape(unit['title'])}",
-                     body, depth, kicker=f'<a href="../index.html">Contents</a>', pager=pager(path, depth)))
+                     body, depth, kicker=f'<a href="../index.html">Contents</a>', pager=pager(path, depth),
+                     summary=unit["summary"]))
     return unit_keys
 
 
@@ -563,7 +597,9 @@ def quiz_html(path, unit_id):
     data = json.dumps(qs).replace("</", "<\\/")
     return ('<p class="quiz-intro">These questions check your understanding of the unit. Choose an answer for each, '
             'then select Check answers to see which you got right and why. Nothing is recorded or sent anywhere.</p>'
-            f'<div id="quiz"></div><script id="quiz-data" type="application/json">{data}</script>'
+            f'<div id="quiz"></div><noscript><p>The quiz needs JavaScript. Its questions, answers and explanations are also in '
+            f'<a href="{GITHUB}/blob/main/content/{unit_id}/quiz.yaml">the source file on GitHub</a>.</p></noscript>'
+            f'<script id="quiz-data" type="application/json">{data}</script>'
             '<script src="../assets/quiz.js"></script>')
 
 
@@ -599,7 +635,8 @@ def build_index():
                  '<li><a href="references.html">All references</a></li></ul>')
     body = "\n".join(parts)
     html_text = page(COURSE["title"], html.escape(COURSE["title"]), body, "",
-                     kicker=html.escape(COURSE["subtitle"]), pager="")
+                     kicker=html.escape(COURSE["subtitle"]), pager="",
+                     summary=f'{COURSE["subtitle"]}, by {COURSE["author"]}.')
     write("index.html", html_text)
 
 

@@ -264,7 +264,11 @@
   "unseen_n": 8,
   "unseen_recall_char_lr": 1.0,
   "unseen_recall_word_nb": 1.0,
+  "verify_all": 0.02597620244679068,
+  "verify_all_with_id": 0.25,
+  "verify_phish": 0.27827648114901254,
+  "verify_phish_with_id": 0.25,
   "vocab_char": 10572
  },
- "seconds": 6.5
+ "seconds": 14.3
 }

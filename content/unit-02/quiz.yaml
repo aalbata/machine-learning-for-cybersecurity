@@ -5,14 +5,14 @@
     - "Standardizing every numeric column to mean 0 and standard deviation 1"
     - "Removing outliers more than three standard deviations from the column mean"
   answer: 1
-  explain: "Deduplication decides about each row without estimating any statistic, so it cannot let the test set shape the training data, and doing it first keeps copies of test rows out of training. The median, the scaling constants and the outlier rule all learn statistics from the data, so they must be fitted on the training set only. The outlier rule is tempting because it looks like cleaning, but Arp et al. (2022) give exactly this case as an example of selective snooping."
+  explain: "Deduplication decides about each row without estimating any statistic, so it cannot let the test set shape the training data, and doing it first keeps copies of test rows out of training. The median and the scaling constants are statistics, so they must be fitted on the training set only. The outlier rule is tempting because it looks like cleaning, but Arp et al. (2022) give exactly this case as an example of selective snooping. In detection it is a poor idea even when fitted on the training set, because the outliers are often the attacks."
 
 - q: "A colleague says frequency encoding of a categorical feature (replacing each category by its share of training rows) leaks the label. Is that right?"
   options:
-    - "Yes, because rare categories are more often attacks"
-    - "Yes, unless the encoding is cross-fitted"
-    - "No, frequency encoding uses no labels, although the shares should still be computed on training data"
-    - "No, and the shares may be computed on all data because they do not use labels"
+    - "Yes, because rare categories are more often attacks than common ones"
+    - "Yes, unless the encoding is cross-fitted within the training data"
+    - "No, but the shares should still be computed on the training data"
+    - "No, and the shares may be computed on all data, because they use no labels"
   answer: 2
   explain: "Frequency encoding counts categories and never looks at the label, so it cannot leak the label. It is still a statistic learned from data, so the shares belong to the fitted pipeline and are computed on the training data. Rare categories may well be more often attacks, but that is a real signal the encoding captures, not leakage; target encoding, which does use labels, is the one that needs cross-fitting."
 
@@ -37,20 +37,20 @@
 - q: "Two papers report AP for intrusion detectors on different datasets, 0.45 on a dataset with 30% attacks and 0.25 on a dataset with 0.5% attacks. What can you conclude?"
   options:
     - "The first detector ranks attacks better, because its AP is higher"
-    - "Nothing about relative ranking quality from AP alone, because AP depends on the base rate"
+    - "Nothing, because AP depends on the base rate"
     - "The second detector is better, because AP rises when attacks are rare"
     - "Both are poor, because AP below 0.5 is worse than random"
   answer: 1
-  explain: "A random ranking has AP about equal to the base rate, so 0.45 at 30% attacks is modest while 0.25 at 0.5% attacks is fifty times the random baseline. AP values computed at different base rates cannot be compared; ROC curves, which do not depend on the base rate, or AP recomputed at a common base rate, can. AP is not compared with 0.5, because the random baseline of AP is the base rate, not one half."
+  explain: "A random ranking has AP about equal to the base rate, so 0.45 at 30% attacks is modest while 0.25 at 0.5% attacks is fifty times the random baseline. AP values computed at different base rates cannot be compared. ROC curves do not depend on the base rate, but they cannot rank these two detectors either, because two datasets also differ in the kinds of attacks and of normal traffic they contain. Both detectors would have to be tested on the same data. AP is not compared with 0.5, because the random baseline of AP is the base rate, not one half."
 
 - q: "Which statement about ROC and precision-recall curves is correct?"
   options:
     - "The ROC curve is untrustworthy when attacks are rare and should not be reported"
     - "If one detector's ROC curve lies above another's everywhere, its precision-recall curve can still lie below"
-    - "The ROC curve does not change with the base rate, while the precision-recall curve does, which makes the latter more informative about analyst workload under imbalance"
-    - "AP is the area under the ROC curve weighted by the base rate"
+    - "The precision-recall curve changes with the base rate, while the ROC curve does not"
+    - "Average precision is the area under the ROC curve, weighted by the base rate"
   answer: 2
-  explain: "True and false positive rates are computed within each class, so the ROC curve is invariant to the class mix (Fawcett, 2006), while precision mixes the classes. Davis and Goadrich (2006) proved that one curve dominates another in ROC space if and only if it dominates in precision-recall space, so a detector whose ROC curve lies above another's everywhere cannot have a precision-recall curve that lies below. The ROC curve remains a valid description of the ranking when attacks are rare; it simply hides the effect of the base rate on the share of real alerts."
+  explain: "True and false positive rates are computed within each class, so the ROC curve is invariant to the class mix (Fawcett, 2006), while precision mixes the classes. Davis and Goadrich (2006) proved that one curve dominates another in ROC space if and only if it dominates in precision-recall space, so a detector whose ROC curve lies above another's everywhere cannot have a precision-recall curve that lies below. The ROC curve remains a valid description of the ranking when attacks are rare; it simply hides the effect of the base rate on the share of real alerts, which is why the precision-recall curve says more about analyst workload."
 
 - q: "Analysts can investigate 25 alerts per day. A detector is evaluated on 6 test days. Which single threshold uses exactly the total alert budget of those days?"
   options:
@@ -72,18 +72,18 @@
 
 - q: "In Lab 2, fitting the scaler on all fourteen days instead of on the training days changed the logistic regression's AP by {{res:lab02-leakage.ap_scaler_diff:+.4f}}, while target-encoding a random identifier on all days raised the gradient boosting detector's AP substantially. Why the difference?"
   options:
-    - "The scaler learns only a mean and a standard deviation per column, while the target encoder copies part of the test labels into the features"
-    - "Logistic regression is immune to leakage, while gradient boosting is not"
-    - "The scaler was fitted with cross-fitting, while the encoder was not"
-    - "The test days have no missing values, so the scaler cannot leak"
+    - "The target encoder copies part of the test labels into the features, and the scaler does not"
+    - "Logistic regression is immune to this kind of leakage, while gradient boosting is not"
+    - "The scaler was fitted with cross-fitting on the training days, while the encoder was not"
+    - "The test days have no missing values, so a scaler fitted on them cannot leak anything"
   answer: 0
   explain: "A mean and a standard deviation summarize the test rows weakly and barely move when they are added, and a rescaling affects a logistic regression only through its penalty. A target encoding computed on all days stores, for each identifier, the average label of rows that include the test rows themselves, so the test features contain test labels. Logistic regression is not immune to leakage, as the ticket_opened experiment in the same lab shows."
 
 - q: "Which split best estimates how a network detector will perform after deployment when new attack tools keep appearing?"
   options:
-    - "Stratified ten-fold cross-validation over all records"
-    - "A random 70/30 split after removing duplicates"
-    - "Training on earlier days and testing on later days, with hyperparameters chosen on a validation period at the end of the training days"
+    - "Stratified ten-fold cross-validation over all records, so that every record is tested once"
+    - "A random 70/30 split, stratified by label, after removing duplicates"
+    - "Training on the earlier days and testing on the later days"
     - "Training on later days and testing on earlier days, so the model sees the newest attacks"
   answer: 2
-  explain: "Deployment means learning from the past and being judged on the future, including families absent from training, as c2beacon is in the course data. Temporal training consistency is the first constraint of Pendlebury et al. (2019). Random splits and ordinary cross-validation mix past and future and let near-copies of test attacks into training, which inflates the score; training on later data and testing on earlier data uses future knowledge."
+  explain: "Deployment means learning from the past and being judged on the future, including families absent from training, as c2beacon is in the course data. Temporal training consistency is the first constraint of Pendlebury et al. (2019). Hyperparameters are then chosen on a validation period at the end of the training days. Random splits and ordinary cross-validation mix past and future and let near-copies of test attacks into training, which inflates the score; training on later data and testing on earlier data uses future knowledge."

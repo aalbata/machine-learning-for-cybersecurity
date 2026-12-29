@@ -133,6 +133,7 @@ section.references { margin-top: 3rem; border-top: 1px solid var(--rule); }
 #quiz input { margin-right: .55rem; }
 #quiz .right { border-color: #2E7D4F; background: #EEF7F1; }
 #quiz .wrong { border-color: var(--signal); background: #FBEFEB; }
+#quiz .tag { font-family: var(--sans); font-weight: 600; font-size: .82rem; margin-left: .6rem; white-space: nowrap; }
 #quiz .explain { font-size: .94rem; background: var(--note-bg); padding: .6rem .9rem .1rem; margin: .5rem 0 .8rem; }
 #quiz .verdict { font-family: var(--sans); font-weight: 600; font-size: .9rem; margin: .4rem 0; }
 #quiz button { font: 600 .95rem var(--sans); background: var(--accent); color: #fff; border: 0; border-radius: 4px; padding: .6rem 1.1rem; margin: 1rem .6rem 0 0; cursor: pointer; }

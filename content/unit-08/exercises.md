@@ -9,7 +9,7 @@ An attack is evaluated on 1,000 members and 1,000 non-members of a model's train
 ::: answer
 At \(\tau_1\), \(\mathrm{TPR} = 300/1{,}000 = 0.30\) and \(\mathrm{FPR} = 100/1{,}000 = 0.10\), so the advantage is 0.20, the balanced accuracy is \((1 + 0.20)/2 = 0.60\), and \(300/400 = 75\%\) of the member guesses are right. At \(\tau_2\), \(\mathrm{TPR} = 0.02\), \(\mathrm{FPR} = 0.002\), the advantage is 0.018, the balanced accuracy is 0.509, and \(20/22 \approx 91\%\) of the member guesses are right.
 
-Advantage and balanced accuracy favor \(\tau_1\). The stricter threshold is the greater violation for the 20 people it identifies, because the attacker is right about them nine times in ten, whereas at \(\tau_1\) one guess in four is wrong and the attacker cannot tell which. This is why [+@carlini2022] evaluate attacks by the true positive rate at a low false positive rate, here 2% at 0.2%.
+Advantage and balanced accuracy favor \(\tau_1\). The stricter threshold is the greater violation for the 20 people it identifies, because the attacker is right about them nine times in ten, whereas at \(\tau_1\) one guess in four is wrong and the attacker cannot tell which. (These shares hold when half of the candidates are members, as in this evaluation.) This is why [+@carlini2022] evaluate attacks by the true positive rate at a low false positive rate, here 2% at 0.2%.
 :::
 
 ## Exercise 2. What a privacy budget guarantees
